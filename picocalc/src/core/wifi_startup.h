@@ -8,14 +8,13 @@
 static inline bool wifi_startup_enabled(void) {
     fat_file_t file;
     char value[3];
-    return fat_open(WIFI_STARTUP_PATH,&file)==FAT_OK &&
-        file.size==sizeof value &&
-        fat_read(&file,value,sizeof value)==(int32_t)sizeof value &&
-        memcmp(value,"on\n",sizeof value)==0;
+    return fat_open(WIFI_STARTUP_PATH, &file) == FAT_OK && file.size == sizeof value &&
+           fat_read(&file, value, sizeof value) == (int32_t)sizeof value &&
+           memcmp(value, "on\n", sizeof value) == 0;
 }
 static inline bool wifi_startup_set(bool on) {
-    const char *value=on?"on\n":"off\n";
-    return fat_write_atomic(WIFI_STARTUP_PATH,(const uint8_t *)value,
-                            (uint32_t)strlen(value))==FAT_OK;
+    const char *value = on ? "on\n" : "off\n";
+    return fat_write_atomic(WIFI_STARTUP_PATH, (const uint8_t *)value, (uint32_t)strlen(value)) ==
+           FAT_OK;
 }
 #endif

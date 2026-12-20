@@ -46,7 +46,7 @@ static void run_sample(const char *name) {
 
 void test_basic(void) {
     reset_card();
-    CHECK(put_file("/S.BAS","REM @app-name: Test\r\nrem metadata\r\n10 PRINT 49\r\n20 END\r\n"));
+    CHECK(put_file("/S.BAS", "REM @app-name: Test\r\nrem metadata\r\n10 PRINT 49\r\n20 END\r\n"));
     app_basic("/S.BAS");
     CHECK(printed("49"));
     CHECK(!printed("BASIC:"));
