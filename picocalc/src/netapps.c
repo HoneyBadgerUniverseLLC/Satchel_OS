@@ -14,6 +14,7 @@
 #include "credential_vault.h"
 #include "core/sha256.h"
 #include "core/hb_life.h"
+#include "core/wifi_scan_list.h"
 #include "mbedtls/platform_util.h"
 #include "hardware/watchdog.h"
 
@@ -167,15 +168,45 @@ int net_app_wifi_autoconnect(void) {
 /* ============================================================
  * wifi — connect, disconnect, scan, status
  * ============================================================ */
-static void _scan_print_cb(const char *ssid, int rssi, int auth, void *ctx) {
-    (void)ctx;
-    const char *astr = "OPEN";
-    if (auth == 2) astr = "WPA";
-    if (auth == 3) astr = "WPA2";
-    char line[64];
-    snprintf(line, sizeof line, "  %-24s %4d dBm  %s", ssid, rssi, astr);
-    sys_print(line);
-    sys_putchar('\n');
+static void _scan_collect_cb(const char *ssid, int rssi, int auth, void *ctx) {
+    wifi_scan_add((wifi_scan_list *)ctx, ssid, rssi, auth);
+}
+
+static void _scan_networks(wifi_scan_list *list) {
+    memset(list,0,sizeof *list);
+    sys_print("Scanning WiFi networks...\n");
+    if (net_init()<0) { sys_print("WiFi init failed\n"); return; }
+    int rc=net_wifi_scan(_scan_collect_cb,list);
+    if (rc==PICO_ERROR_TIMEOUT) sys_print("Scan timed out; partial results.\n");
+    else if (rc==PICO_ERROR_RESOURCE_IN_USE) sys_print("Previous scan still active.\n");
+    else if (rc!=0) sys_print("WiFi scan failed.\n");
+    for (unsigned i=0;i<list->count;i++) {
+        const wifi_scan_row *row=&list->rows[i];
+        const char *auth=row->auth==0?"OPEN":row->auth==2?"WPA":row->auth==3?"WPA2":"SECURED";
+        char name[33], line[64];
+        wifi_scan_display(name,row->ssid);
+        snprintf(line,sizeof line,"%u. %s\n   %d dBm %s\n",i+1,name,row->rssi,auth);
+        sys_print(line);
+    }
+    if (!list->count) sys_print("No visible networks.\n");
+    else if (list->count==WIFI_SCAN_MAX) sys_print("Top 8 shown; M for others.\n");
+}
+
+static bool _wifi_pick(char *ssid) {
+    wifi_scan_list list;
+    for (;;) {
+        _scan_networks(&list);
+        for (;;) {
+            char choice[16]={0};
+            if (_net_readline("Number, R=rescan, M=manual, 0=cancel: ",choice,sizeof choice,false)<0) return false;
+            int n=wifi_scan_choice(choice,list.count);
+            if (!n) return false;
+            if (n==-1) break;
+            if (n==-2) return _net_readline("SSID: ",ssid,33,false)>=0 && *ssid;
+            if (n>0) { memcpy(ssid,list.rows[n-1].ssid,33); return true; }
+            sys_print("Invalid selection. Try again.\n");
+        }
+    }
 }
 
 void net_app_wifi(const char *arg) {
@@ -215,12 +246,9 @@ void net_app_wifi(const char *arg) {
     }
 
     if (!strcmp(arg, "scan")) {
-        sys_print("Scanning WiFi networks...\n");
-        if (net_init() < 0) { sys_print("WiFi init failed\n"); return; }
-        int rc = net_wifi_scan(_scan_print_cb, NULL);
-        if (rc == PICO_ERROR_TIMEOUT) sys_print("WiFi scan timed out; results may be incomplete.\n");
-        else if (rc == PICO_ERROR_RESOURCE_IN_USE) sys_print("Previous WiFi scan is still active.\n");
-        else if (rc != 0) sys_print("WiFi scan failed.\n");
+        wifi_scan_list list;
+        _scan_networks(&list);
+        sys_print("Use wifi connect or wifi once to select.\n");
         return;
     }
 
@@ -310,16 +338,18 @@ void net_app_wifi(const char *arg) {
         } else sys_print("Vault erase failed.\n");
         return;
     }
-    if (!strcmp(arg,"connect") || !strcmp(arg,"once")) {
-        bool remember = !strcmp(arg,"connect");
+    if (!strcmp(arg,"connect") || !strcmp(arg,"once") ||
+        !strcmp(arg,"connect manual") || !strcmp(arg,"once manual")) {
+        bool remember = !strncmp(arg,"connect",7), manual = strstr(arg," manual")!=NULL;
         char ssid[33] = "", pass[65] = "";
-        if (_net_readline("SSID: ",ssid,sizeof ssid,false)<0 ||
-            _net_readline("Password: ",pass,sizeof pass,true)<0) {
+        bool selected=manual ? _net_readline("SSID: ",ssid,sizeof ssid,false)>=0 && *ssid : _wifi_pick(ssid);
+        if (!selected || _net_readline("Password: ",pass,sizeof pass,true)<0) {
             mbedtls_platform_zeroize(pass,sizeof pass); return;
         }
 
         sys_print("Connecting to ");
-        sys_print(ssid);
+        char printable[33]; wifi_scan_display(printable,ssid);
+        sys_print(printable);
         sys_print("...\n");
 
         if (net_init() < 0) { sys_print("WiFi init failed\n"); mbedtls_platform_zeroize(pass,sizeof pass); return; }

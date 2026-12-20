@@ -368,7 +368,7 @@ wifi scan
 wifi once
 ```
 
-Choose your own network and supply the requested credentials. The
+The scan shows up to eight distinct network/security entries, strongest first.\nChoose a numbered network, R to rescan, M to enter the name manually, or 0 to cancel.\nEnter the requested credentials. The
 `once` option does not remember the network. Use `wifi connect` instead
 to save a connection in the onboard vault. Then try:
 
