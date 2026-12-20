@@ -12,6 +12,8 @@ on:
       - '!v3.2.0'
       # 4.0.0 is packaged manually to preserve the exact qualified Golden UF2s.
       - '!v4.0.0'
+      # Preserve the exact firmware qualified on Satchel for the Ready-to-Go Edition.
+      - '!v4.0.1'
 
 jobs:
   release:

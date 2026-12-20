@@ -63,6 +63,8 @@ void test_workbench(void);
 void test_probe_util(void);
 void test_fuzz(void);
 void test_net_readline(void);
+void test_wifi_scan_list(void);
+void test_wifi_startup(void);
 
 int main(void) {
     RUN(test_strutil);
@@ -119,6 +121,8 @@ int main(void) {
     RUN(test_probe_util);
     RUN(test_fuzz);
     RUN(test_net_readline);
+    RUN(test_wifi_scan_list);
+    RUN(test_wifi_startup);
 
     printf("\n%d checks, %d failure(s)\n", test_checks, test_failures);
     return test_failures == 0 ? 0 : 1;

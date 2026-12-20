@@ -1018,7 +1018,7 @@ static void cmd_help(const char *arg) {
     if (!strcmp(topic, "net") || !strcmp(topic, "network") || !strcmp(topic, "wifi")) {
         out_str("Network commands (Pico 2W only):\n");
         out_str("  wifi scan                Scan for networks\n");
-        out_str("  wifi connect             Connect (hidden password prompt)\n  wifi reconnect           Retry saved networks\n");
+        out_str("  wifi connect             Connect (hidden password prompt)\n  wifi reconnect           Retry saved networks\n  wifi startup on|off      Opt in/out of startup WiFi\n");
         out_str("  wifi status              Connection status\n");
         out_str("  wifi diag [on|off]       Verbose connection trace (off by default)\n");
         out_str("  ping HOST                ICMP echo\n");
@@ -3921,7 +3921,22 @@ int main(void) {
     watchdog_hw->scratch[3] = 0;
     const bool profile_failed = startup_watchdog_reset &&
         watchdog_hw->scratch[2] == 0x5052464Cu;
+    const bool wifi_startup_failed = startup_watchdog_reset &&
+        watchdog_hw->scratch[2] == 0x57494649u;
     watchdog_hw->scratch[2] = 0;
+#if defined(PICO_CYW43_SUPPORTED) && !defined(PICOOS_SD_READ_ONLY)
+    if (_fat_mounted && !wifi_startup_failed) {
+        watchdog_hw->scratch[2] = 0x57494649u;
+        watchdog_enable(8000, true);
+        net_app_wifi_startup();
+        watchdog_hw->scratch[2] = 0;
+        watchdog_update();
+    } else if (wifi_startup_failed) {
+        out_str("BOOT: WiFi startup skipped after watchdog reset.\n");
+    }
+#else
+    (void)wifi_startup_failed;
+#endif
     if (_fat_mounted && !profile_failed) {
         watchdog_hw->scratch[2] = 0x5052464Cu;
         watchdog_enable(8000, true);

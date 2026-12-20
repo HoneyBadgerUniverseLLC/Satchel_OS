@@ -1464,11 +1464,17 @@ static void basic_run_program(void) {
 }
 void app_basic_source(char *file_buf) {
         bool numbered = false;
-        for (char *p = file_buf; *p; p++) {
-            if (!isspace((unsigned char)*p)) {
-                numbered = isdigit((unsigned char)*p);
-                break;
+        for (char *p = file_buf; *p;) {
+            while (*p && isspace((unsigned char)*p)) p++;
+            if (toupper((unsigned char)p[0])=='R' &&
+                toupper((unsigned char)p[1])=='E' &&
+                toupper((unsigned char)p[2])=='M' &&
+                (p[3]==0 || isspace((unsigned char)p[3]))) {
+                while (*p && *p!='\n') p++;
+                continue;
             }
+            numbered = isdigit((unsigned char)*p);
+            break;
         }
 
         if (numbered) {

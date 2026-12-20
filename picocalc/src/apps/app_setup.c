@@ -26,6 +26,7 @@
 
 #ifdef PICO_CYW43_SUPPORTED
 #include "netapps.h"
+#include "net.h"
 #endif
 
 #define SETUP_MARKER "/SETUP.DONE"
@@ -176,8 +177,8 @@ static void _step_network(void) {
     if (ch == 'y' || ch == 'Y') {
         sys_clear();
         /* The network app owns its own prompts, including the password. */
-        net_app_wifi("scan");
-        _state.network_configured = true;
+        net_app_wifi("connect");
+        _state.network_configured = net_is_connected();
     }
 }
 #endif

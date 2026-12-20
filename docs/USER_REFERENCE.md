@@ -751,7 +751,7 @@ wifi scan
 wifi connect
 ```
 
-You will be prompted for the SSID and password. Use `wifi once` for an unsaved connection, `wifi saved` to list remembered networks, and `wifi vault-reset` to erase the vault after confirmation. Once connected, the device has a full TCP/IP stack.
+The scan lists up to eight distinct SSID/security entries, strongest first. Choose a number, R to rescan, M to enter an SSID manually, or 0 to cancel. Use `wifi connect manual` or `wifi once manual` to bypass scanning. You will then be prompted for the password. Use `wifi once` for an unsaved connection, `wifi saved` to list remembered networks, and `wifi vault-reset` to erase the vault after confirmation. Once connected, the device has a full TCP/IP stack. Startup is offline/on-demand by default. `wifi startup on` opts into one attempt at the most recently saved network (up to 30 seconds); `wifi startup off` disables it. `wifi startup` shows the preference. The non-secret preference is stored in /WIFIAUTO.CFG; credentials remain in the onboard vault.
 
 `wifi diag on` enables a verbose connection trace on the serial console for troubleshooting. It is off by default and never prints the SSID, password, or saved credentials; use `wifi diag off` to quiet it again.
 
