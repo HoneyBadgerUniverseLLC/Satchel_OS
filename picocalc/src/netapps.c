@@ -15,6 +15,7 @@
 #include "core/sha256.h"
 #include "core/hb_life.h"
 #include "core/wifi_scan_list.h"
+#include "core/wifi_startup.h"
 #include "mbedtls/platform_util.h"
 #include "hardware/watchdog.h"
 
@@ -38,6 +39,7 @@ typedef struct {
     bool used;
 } _wifi_ap_t;
 static _wifi_ap_t _wifi_aps[WIFI_AP_MAX];
+static bool _wifi_vault_loaded;
 
 #define WIFI_CFG_FILE "/WIFI.CFG"
 
@@ -122,10 +124,36 @@ static bool _wifi_ap_remember(const char *ssid, const char *pass) {
     return _wifi_ap_save();
 }
 
+static void _wifi_ensure_loaded(void) {
+    if (!_wifi_vault_loaded) { _wifi_ap_load(); _wifi_vault_loaded=true; }
+}
+
+/* Only try the most recently remembered network once at startup; do not
+ * stall the shell through the longer manual multi-network retry sequence. */
+void net_app_wifi_startup(void) {
+    if (!wifi_startup_enabled() || net_is_connected()) return;
+    _wifi_ensure_loaded();
+    for (int i=0;i<WIFI_AP_MAX;i++) {
+        if (!_wifi_aps[i].used) continue;
+        sys_print("WiFi: startup connection (up to 30 s)...\n");
+        int rc=net_init();
+        if (rc==0) rc=net_wifi_connect(_wifi_aps[i].ssid,
+            _wifi_aps[i].pass[0]?_wifi_aps[i].pass:NULL,30000);
+        if (rc==0 && net_is_connected()) {
+            snprintf(_wifi_ssid,sizeof _wifi_ssid,"%.32s",_wifi_aps[i].ssid);
+            sys_print("WiFi: startup connected.\n");
+        } else {
+            net_wifi_disconnect();
+            sys_print("WiFi: startup unavailable; use wifi reconnect.\n");
+        }
+        return;
+    }
+    sys_print("WiFi: startup enabled but no saved network.\n");
+}
+
 /* Public: try to connect to any saved AP (returns 0 on success). */
 int net_app_wifi_autoconnect(void) {
-    static bool loaded = false;
-    if (!loaded) { _wifi_ap_load(); loaded = true; }
+    _wifi_ensure_loaded();
     bool any = false;
     for (int i=0;i<WIFI_AP_MAX;i++) if (_wifi_aps[i].used) any=true;
     if (!any) return -1;
@@ -224,7 +252,7 @@ void net_app_wifi(const char *arg) {
         } else {
             sys_print("WiFi: not connected\n");
         }
-        sys_print("Usage: wifi connect|reconnect|once|disconnect|scan|status|saved|forget|vault-reset|diag\n");
+        sys_print("Usage: wifi connect|reconnect|once|disconnect|scan|status|saved|forget|startup|vault-reset|diag\n");
         sys_print("  Credentials saved in onboard encrypted vault.\n");
         return;
     }
@@ -242,6 +270,20 @@ void net_app_wifi(const char *arg) {
         }
         sys_print(net_diag_enabled() ? "WiFi diagnostic trace: on\n"
                                      : "WiFi diagnostic trace: off\n");
+        return;
+    }
+
+    if (!strcmp(arg,"startup") || !strcmp(arg,"startup on") ||
+        !strcmp(arg,"startup off")) {
+        if (strcmp(arg,"startup")) {
+            bool on=!strcmp(arg,"startup on");
+            if (!wifi_startup_set(on)) {
+                sys_print("WiFi: startup preference not saved; check SD.\n");
+                return;
+            }
+        }
+        sys_print(wifi_startup_enabled() ? "WiFi startup: on\n" :
+                                          "WiFi startup: off (on demand)\n");
         return;
     }
 
@@ -277,6 +319,7 @@ void net_app_wifi(const char *arg) {
             sys_print("Usage: wifi forget <SSID>\n");
             return;
         }
+        _wifi_ensure_loaded();
         bool found = false;
         for (int i = 0; i < WIFI_AP_MAX; i++) {
             if (_wifi_aps[i].used && strcmp(_wifi_aps[i].ssid, rest) == 0) {
@@ -290,6 +333,7 @@ void net_app_wifi(const char *arg) {
     }
 
     if (!strcmp(arg, "saved")) {
+        _wifi_ensure_loaded();
         bool any = false;
         for (int i = 0; i < WIFI_AP_MAX; i++) {
             if (!_wifi_aps[i].used) continue;
@@ -333,6 +377,7 @@ void net_app_wifi(const char *arg) {
         if (_net_readline("Type ERASE to destroy saved WiFi credentials: ",confirm,sizeof confirm,false)<0 || strcmp(confirm,"ERASE")) return;
         if (credential_vault_reset()) {
             mbedtls_platform_zeroize(_wifi_aps,sizeof _wifi_aps);
+            _wifi_vault_loaded=true;
             (void)fat_unlink(WIFI_CFG_FILE);
             sys_print("Onboard WiFi vault erased.\n");
         } else sys_print("Vault erase failed.\n");
@@ -341,6 +386,7 @@ void net_app_wifi(const char *arg) {
     if (!strcmp(arg,"connect") || !strcmp(arg,"once") ||
         !strcmp(arg,"connect manual") || !strcmp(arg,"once manual")) {
         bool remember = !strncmp(arg,"connect",7), manual = strstr(arg," manual")!=NULL;
+        if (remember) _wifi_ensure_loaded();
         char ssid[33] = "", pass[65] = "";
         bool selected=manual ? _net_readline("SSID: ",ssid,sizeof ssid,false)>=0 && *ssid : _wifi_pick(ssid);
         if (!selected || _net_readline("Password: ",pass,sizeof pass,true)<0) {
@@ -384,7 +430,7 @@ void net_app_wifi(const char *arg) {
     }
 
     sys_print("wifi: unknown subcommand\n");
-    sys_print("Usage: wifi connect|reconnect|once|disconnect|scan|status|saved|forget|vault-reset|diag\n");
+    sys_print("Usage: wifi connect|reconnect|once|disconnect|scan|status|saved|forget|startup|vault-reset|diag\n");
 }
 
 /* ============================================================

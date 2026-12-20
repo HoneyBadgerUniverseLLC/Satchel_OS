@@ -370,7 +370,12 @@ wifi once
 
 The scan shows up to eight distinct network/security entries, strongest first.\nChoose a numbered network, R to rescan, M to enter the name manually, or 0 to cancel.\nEnter the requested credentials. The
 `once` option does not remember the network. Use `wifi connect` instead
-to save a connection in the onboard vault. Then try:
+to save a connection in the onboard vault. Startup stays offline by default;
+network commands connect on demand, or use `wifi reconnect`. To opt in to
+connecting to the most recently saved network at boot, enter `wifi startup on`.
+It makes one attempt (up to 30 seconds); `wifi startup off` restores fast boot.
+`wifi startup` displays the preference, which lives on the SD card and contains
+no credentials. Then try:
 
 ```text
 wifi status
