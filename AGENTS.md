@@ -4,8 +4,6 @@ Follow [HBSS.md](HBSS.md) and its linked portfolio standard. Preserve existing p
 
 Follow the [HB style standard](https://github.com/HoneyBadgerUniverseLLC/.github/blob/main/STYLE-STANDARD.md): straightforward code, concise READMEs, and complete documentation where needed.
 
-## Satchel/OS 4.0 maintenance policy
+## Development and release boundaries
 
-James has designated 4.0 as the final feature release. Once 4.0 is released, accept only bug fixes and necessary corrections. Document the problem, why the change is needed, and how the fix was verified. Do not schedule further features or discretionary redesigns.
-
-**One-time 4.0.2 exception (James, 2026-12-21):** The full native graphical TesseraGrid replacement of the obsolete Life demonstration is authorized, including the pattern library, editable B/S rules, repeat analysis, and validated SD bookmarks, with the corrected LCD layout. This exception applies only to this 4.0.2 integration and its necessary fixes and qualification. It does not authorize other features, discretionary redesigns, or future feature releases. The maintenance-only policy above remains in force for everything else.
+Satchel/OS 5 is the active development line. Favor original, resource-conscious improvements that fit the PicoCalc workstation architecture; preserve RASH, Burrows Micro, BITE ABI compatibility, user data, and supported boards. Keep 4.x maintenance fixes separate from new development. Record exact build, test, and hardware qualification evidence, and obtain James's approval before publishing a release.
