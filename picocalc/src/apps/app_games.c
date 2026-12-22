@@ -12,6 +12,7 @@
 #include "apps/app_internal.h"
 #include "core/legacy_text.h"
 #include "core/sprite.h"
+#include "core/tessera_session.h"
 #include "kbd.h"
 #include "lcd.h"
 #include "syscall.h"
@@ -508,6 +509,7 @@ void app_games(const char *arg) {
         print_line("  4 snake");
         print_line("  5 HB Tetris");
         print_line("  6 HB Galaga");
+        print_line("  7 TesseraGrid");
         print_line("  q return");
         int ch = sys_getchar();
         sys_putchar('\n');
@@ -517,6 +519,7 @@ void app_games(const char *arg) {
         else if (ch == '4') app_snake("");
         else if (ch == '5') app_tetris("");
         else if (ch == '6') app_galaga("");
+        else if (ch == '7') app_tessera("");
         return;
     }
 
@@ -526,7 +529,8 @@ void app_games(const char *arg) {
     else if (ci_eq(cmd, "snake")) app_snake(s);
     else if (ci_eq(cmd, "tetris")) app_tetris(s);
     else if (ci_eq(cmd, "galaga")) app_galaga(s);
-    else print_line("usage: games [dice|coin|guess|snake|tetris|galaga]");
+    else if (ci_eq(cmd, "tessera") || ci_eq(cmd, "tesseragrid")) app_tessera(s);
+    else print_line("usage: games [dice|coin|guess|snake|tetris|galaga|tessera]");
 }
 
 /* ============================================================
@@ -665,11 +669,11 @@ restart:
 }
 
 /* ============================================================
- * New programs: life, tetris, mandelbrot, piano, forth
+ * New programs: tessera, tetris, mandelbrot, piano, forth
  * ============================================================ */
 
 /* ============================================================
- * New programs: life, tetris, mandelbrot, piano, forth
+ * New programs: tessera, tetris, mandelbrot, piano, forth
  * ============================================================ */
 
 /* 2048 */
@@ -798,72 +802,189 @@ restart:
     }
 }
 
-/* Conway's Game of Life */
-#define LIFE_W 38
-#define LIFE_H 16
-void app_life(const char *arg) {
-    (void)arg;
-    static uint8_t grid[LIFE_H][LIFE_W];
-    static uint8_t next[LIFE_H][LIFE_W];
+/* TesseraGrid: native LCD adapter for the canonical embedded engine. */
+/* 64 logical cells across 240 LCD pixels. 3/4-pixel cells are
+   distributed evenly; keep the shell status strip (y=304+) free. */
+#define TG_SIZE 240u
+#define TG_LEFT ((LCD_WIDTH-TG_SIZE)/2u)
+#define TG_TOP 24u
+#define TG_STATUS1 (TG_TOP+TG_SIZE+6u)
+#define TG_STATUS2 (TG_STATUS1+LCD_CHAR_H)
+_Static_assert(TG_STATUS2+LCD_CHAR_H <= LCD_HEIGHT-LCD_CHAR_H,
+               "TesseraGrid footer must fit above status strip");
+_Static_assert(TG_SIZE >= TG_N && TG_LEFT > 0u, "TesseraGrid geometry");
+static unsigned tg_pixel(unsigned cell) { return cell*TG_SIZE/TG_N; }
+#define TG_BG 0x101820u
+#define TG_LIVE 0x80D6A0u
+#define TG_TEXT 0xF0E9D6u
+#define TG_ACCENT 0xF4B860u
 
-    /* Random seed */
-    for (int y = 0; y < LIFE_H; y++)
-        for (int x = 0; x < LIFE_W; x++)
-            grid[y][x] = (games_rand_u32() % 3 == 0) ? 1 : 0;
+static void tessera_cell(const tg_grid *g, unsigned x, unsigned y) {
+    lcd_fill_rect((uint16_t)(TG_LEFT+tg_pixel(x)), (uint16_t)(TG_TOP+tg_pixel(y)),
+                  (uint16_t)(tg_pixel(x+1u)-tg_pixel(x)), (uint16_t)(tg_pixel(y+1u)-tg_pixel(y)),
+                  tg_get(g,x,y)?TG_LIVE:TG_BG);
+}
 
-    int gen = 0;
-    while (1) {
-        sys_clear();
-        char hdr[48];
-        snprintf(hdr, sizeof hdr, "Game of Life  gen:%d  q=quit r=reset", gen);
-        print_line(hdr);
-
-        for (int y = 0; y < LIFE_H; y++) {
-            char row[LIFE_W + 1];
-            for (int x = 0; x < LIFE_W; x++)
-                row[x] = grid[y][x] ? '#' : '.';
-            row[LIFE_W] = '\0';
-            print_line(row);
+static int tessera_rule_editor(tg_grid *g) {
+    uint16_t birth=g->birth,survive=g->survive;
+    bool editing_birth=true;
+    for(;;) {
+        char text[22];tg_rule_text(birth,survive,text);
+        lcd_cls(TG_BG);
+        lcd_draw_str(8,8,"CUSTOM RULE",TG_ACCENT,TG_BG);
+        lcd_draw_str(8,40,text,TG_TEXT,TG_BG);
+        lcd_draw_str(8,72,editing_birth?"Editing birth":"Editing survival",TG_ACCENT,TG_BG);
+        lcd_draw_str(8,104,"B / S: choose mask",TG_TEXT,TG_BG);
+        lcd_draw_str(8,128,"0-8: toggle neighbor count",TG_TEXT,TG_BG);
+        lcd_draw_str(8,152,"Enter: apply; Esc: cancel",TG_TEXT,TG_BG);
+        int k=sys_getchar();
+        if(k==27||k=='q'||k=='Q'||k==3)return 0;
+        if(k==13||k==10){g->birth=birth;g->survive=survive;return 1;}
+        if(k=='b'||k=='B')editing_birth=true;
+        if(k=='s'||k=='S')editing_birth=false;
+        if(k>='0'&&k<='8') {
+            uint16_t bit=(uint16_t)(1u<<(unsigned)(k-'0'));
+            if(editing_birth)birth^=bit;else survive^=bit;
         }
-
-        /* Check for quit or let the gen advance */
-        for (int w = 0; w < 3; w++) {
-            watchdog_update();
-            int ch = getchar_timeout_us(0);
-            if (ch == PICO_ERROR_TIMEOUT) ch = kbd_getc();
-            if (ch == 'q' || ch == 0x03) { sys_clear(); return; }
-            if (ch == 'r') {
-                for (int y2 = 0; y2 < LIFE_H; y2++)
-                    for (int x2 = 0; x2 < LIFE_W; x2++)
-                        grid[y2][x2] = (games_rand_u32() % 3 == 0) ? 1 : 0;
-                gen = 0;
-                goto life_next;
-            }
-            sleep_ms(100);
-        }
-
-        /* Next generation */
-        for (int y = 0; y < LIFE_H; y++) {
-            for (int x = 0; x < LIFE_W; x++) {
-                int neighbors = 0;
-                for (int dy = -1; dy <= 1; dy++) {
-                    for (int dx = -1; dx <= 1; dx++) {
-                        if (dx == 0 && dy == 0) continue;
-                        int ny = (y + dy + LIFE_H) % LIFE_H;
-                        int nx = (x + dx + LIFE_W) % LIFE_W;
-                        neighbors += grid[ny][nx];
-                    }
-                }
-                if (grid[y][x])
-                    next[y][x] = (neighbors == 2 || neighbors == 3) ? 1 : 0;
-                else
-                    next[y][x] = (neighbors == 3) ? 1 : 0;
-            }
-        }
-        memcpy(grid, next, sizeof grid);
-        gen++;
-        life_next:;
     }
+}
+static void tessera_canvas(void) {
+    lcd_cls(TG_BG);
+    lcd_draw_str(8,2,"TESSERAGRID",TG_ACCENT,TG_BG);
+    lcd_draw_rect(TG_LEFT-1,TG_TOP-1,TG_SIZE+2,TG_SIZE+2,TG_ACCENT);
+}
+/* Keep shared hot paths out of the UI dispatch loop. Inlining them at
+   every key action duplicated code on resource-constrained targets. */
+static __attribute__((noinline)) void tessera_step_once(tg_grid *g) {tg_step(g);}
+static __attribute__((noinline)) unsigned tessera_observe(tg_tracker *t,const tg_grid *g) {return tg_track_observe(t,g);}
+static __attribute__((noinline)) void tessera_reset_tracker(tg_tracker *t,const tg_grid *g) {tg_track_reset(t,g);}
+static __attribute__((noinline)) void tessera_random_board(tg_grid *g,uint32_t seed) {tg_random(g,seed);}
+void app_tessera(const char *arg) {
+    (void)arg;
+    static tg_grid grid;
+    static tg_tracker tracker;
+    static uint8_t shown[TG_BYTES], bookmark[TG_SAVE_BYTES+1];
+    memset(shown,0,sizeof shown);
+    unsigned x=32,y=32,ox=x,oy=y,rule=0,speed=4,pattern=4;
+    const char *notice=NULL;
+    bool running=false,tracking=false,dirty=true,first=true;
+    uint32_t fg=lcd_get_fg(),bg=lcd_get_bg();
+    bool cursor=lcd_cursor_enabled(),block=lcd_cursor_is_block();
+    uint32_t seed=sys_time_ms()^games_rand_u32(),last=sys_time_ms();
+    tg_rule(&grid,rule); grid.wrap=1; tessera_random_board(&grid,seed);
+    tessera_reset_tracker(&tracker,&grid);
+    lcd_cursor_enable(false,false);
+    tessera_canvas();
+    while(true) {
+        watchdog_update();
+        if(dirty) {
+            for(unsigned yy=0;yy<TG_N;yy++) {
+                watchdog_update();
+                for(unsigned xx=0;xx<TG_N;xx++) {
+                    unsigned i=yy*TG_N+xx;
+                    bool old=(shown[i>>3]>>(i&7u))&1u;
+                    bool v=tg_get(&grid,xx,yy);
+                    if((first&&v)||old!=v||(xx==ox&&yy==oy)||(xx==x&&yy==y))
+                        tessera_cell(&grid,xx,yy);
+                }
+            }
+            memcpy(shown,grid.cells,TG_BYTES);first=false;ox=x;oy=y;
+            lcd_draw_rect((uint16_t)(TG_LEFT+tg_pixel(x)),(uint16_t)(TG_TOP+tg_pixel(y)),
+                          (uint16_t)(tg_pixel(x+1u)-tg_pixel(x)),
+                          (uint16_t)(tg_pixel(y+1u)-tg_pixel(y)),TG_ACCENT);
+            char text[40];
+            snprintf(text,sizeof text,"G:%lu P:%lu %s %s",(unsigned long)grid.generation,
+                     (unsigned long)grid.population,rule==0?"LIFE":rule==1?"HIGH":rule==2?"SEEDS":"CUSTOM",
+                     grid.wrap?"WRAP":"EDGE");
+            lcd_fill_rect(8,TG_STATUS1,LCD_WIDTH-16,LCD_CHAR_H,TG_BG);
+            lcd_draw_str(8,TG_STATUS1,text,TG_TEXT,TG_BG);
+            snprintf(text,sizeof text,"%s S%u %s %u (%d,%d)",running?"RUN":"PAUSE",speed,
+                     tracking?"CYCLE":"     ",tracker.period,tracker.dx,tracker.dy);
+            lcd_fill_rect(8,TG_STATUS2,LCD_WIDTH-16,LCD_CHAR_H,TG_BG);
+            lcd_draw_str(8,TG_STATUS2,notice?notice:text,TG_TEXT,TG_BG);
+            lcd_draw_str(128,2,"H HELP  Q EXIT",TG_TEXT,TG_BG);
+            dirty=false;
+        }
+        int k=getchar_timeout_us(0);
+        if(k==PICO_ERROR_TIMEOUT) k=kbd_getc();
+        if(k==27) {
+            int arrow=sys_escape_key();if(arrow>0)k=arrow;else if(arrow==-1)break;
+        }
+        if(k=='q'||k=='Q'||k==3) break;
+        if(k>='A'&&k<='Z') k+='a'-'A';
+        if(k>=0) {dirty=true;notice=NULL;}
+        switch(k) {
+        case 'h': {
+            running=false;
+            lcd_cls(TG_BG);
+            lcd_draw_str(8,8,"TESSERAGRID CONTROLS",TG_ACCENT,TG_BG);
+            static const char *const lines[]={
+                "Space: run/pause; N: step",
+                "R: random; I: replay",
+                "C: clear; arrows/WASD: move",
+                "E / Enter: toggle cell",
+                "M: presets; U: custom rule",
+                "B: edges; +/-: speed",
+                "P: next pattern (replaces board)",
+                "T: repeat analysis (4 frames)",
+                "F: save; L: load SD bookmark",
+                "Q / Esc: exit; any key: back"};
+            for(unsigned i=0;i<sizeof lines/sizeof lines[0];i++)
+                lcd_draw_str(8,(uint16_t)(30+i*20),lines[i],TG_TEXT,TG_BG);
+            (void)sys_getchar();
+            tessera_canvas();
+            memset(shown,0,sizeof shown);first=true;break;
+        }
+        case ' ':running=!running;last=sys_time_ms();break;
+        case 'n':running=false;tessera_step_once(&grid);if(tracking) (void)tessera_observe(&tracker,&grid);break;
+        case 't':tracking=!tracking;tessera_reset_tracker(&tracker,&grid);break;
+        case 'r':running=false;tessera_random_board(&grid,++seed);tessera_reset_tracker(&tracker,&grid);break;
+        case 'i':running=false;tessera_random_board(&grid,seed);tessera_reset_tracker(&tracker,&grid);break;
+        case 'c':running=false;tg_clear(&grid);tessera_reset_tracker(&tracker,&grid);break;
+        case 'm':rule=(rule+1)%3;tg_rule(&grid,rule);tessera_reset_tracker(&tracker,&grid);break;
+        case 'b':grid.wrap=!grid.wrap;tessera_reset_tracker(&tracker,&grid);break;
+        case 'w':case 0xB5:y=(y+63u)&63u;break;
+        case 's':case 0xB4:y=(y+1u)&63u;break;
+        case 'a':case 0xB6:x=(x+63u)&63u;break;
+        case 'd':case 0xB7:x=(x+1u)&63u;break;
+        case 'e':case 13:running=false;tg_set(&grid,x,y,!tg_get(&grid,x,y));tessera_reset_tracker(&tracker,&grid);break;
+        case '+':case '=':if(speed<8) ++speed;break;
+        case '-':if(speed>1) --speed;break;
+        case 'p':running=false;tg_pattern_load(&grid,pattern);
+                 notice=tg_patterns[pattern].name;pattern=(pattern+1u)%TG_PATTERN_COUNT;
+                 tessera_reset_tracker(&tracker,&grid);break;
+        case 'u':running=false;if(tessera_rule_editor(&grid)){rule=3;tessera_reset_tracker(&tracker,&grid);}
+                 tessera_canvas();memset(shown,0,sizeof shown);first=true;break;
+        case 'f': {
+            running=false;
+            lcd_fill_rect(8,TG_STATUS2,LCD_WIDTH-16,LCD_CHAR_H,TG_BG);
+            lcd_draw_str(8,TG_STATUS2,"Replace SD bookmark? Y/N",TG_ACCENT,TG_BG);
+            int confirm=sys_getchar();
+            if(confirm=='y'||confirm=='Y') {
+                tg_save_encode(&grid,bookmark);
+                notice=sys_fwrite("/TESSERA.TG",bookmark,TG_SAVE_BYTES)==(int)TG_SAVE_BYTES?"Saved /TESSERA.TG":"SD save failed";
+            }else notice="Save cancelled";
+            break;
+        }
+        case 'l': {
+            running=false;
+            int size=sys_fread("/TESSERA.TG",bookmark,sizeof bookmark);
+            if(size==(int)TG_SAVE_BYTES&&tg_save_decode(&grid,bookmark,(unsigned)size)){
+                rule=grid.birth==8&&grid.survive==12?0:grid.birth==72&&grid.survive==12?1:grid.birth==4&&grid.survive==0?2:3;
+                tessera_reset_tracker(&tracker,&grid);notice="Loaded /TESSERA.TG";
+            }else notice="No valid SD bookmark";
+            break;
+        }
+        default:break;
+        }
+        uint32_t now=sys_time_ms();
+        if(running&&now-last>=(9u-speed)*40u) {
+            tessera_step_once(&grid);if(tracking&&tessera_observe(&tracker,&grid)) running=false;
+            last=now;dirty=true;
+        }
+        sleep_ms(15);
+    }
+    lcd_set_fg(fg);lcd_set_bg(bg);sys_clear();lcd_cursor_enable(cursor,block);
 }
 
 /* Graphical falling blocks. Render only changed cells; no framebuffer. */

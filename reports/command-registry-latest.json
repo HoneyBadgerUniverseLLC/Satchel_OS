@@ -116,10 +116,6 @@
     "source": "shell completion"
   },
   {
-    "name": "demos",
-    "source": "shell completion"
-  },
-  {
     "name": "df",
     "source": "shell completion"
   },
@@ -368,10 +364,6 @@
     "source": "shell completion"
   },
   {
-    "name": "life",
-    "source": "shell completion"
-  },
-  {
     "name": "lock",
     "source": "shell completion"
   },
@@ -592,10 +584,6 @@
     "source": "shell completion"
   },
   {
-    "name": "samples",
-    "source": "shell completion"
-  },
-  {
     "name": "screenshot",
     "source": "shell completion"
   },
@@ -729,6 +717,14 @@
   },
   {
     "name": "terminal",
+    "source": "shell completion"
+  },
+  {
+    "name": "tessera",
+    "source": "shell completion"
+  },
+  {
+    "name": "tesseragrid",
     "source": "shell completion"
   },
   {

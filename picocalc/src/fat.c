@@ -228,6 +228,12 @@ static bool looks_like_bpb(const bpb_t *bpb) {
     if (bpb->num_fats == 0 || bpb->num_fats > 4) return false;
     if (fat_size == 0) return false;
     if (total == 0) return false;
+    /* Reject impossible geometry before any unsigned LBA arithmetic. */
+    uint64_t root = ((uint64_t)bpb->root_entry_count * 32u + 511u) / 512u;
+    uint64_t metadata = (uint64_t)bpb->reserved_sectors +
+                        (uint64_t)bpb->num_fats * fat_size + root;
+    if (metadata >= total || (uint64_t)total - metadata < bpb->sectors_per_cluster)
+        return false;
     return true;
 }
 
@@ -490,12 +496,15 @@ fat_result_t fat_mount(void) {
     if (!looks_like_bpb(bpb) && sig == MBR_SIGNATURE) {
         mbr_part_t parts[4];
         memcpy(parts, _sector_buf + 446, sizeof parts);
-        bool found = false;
+        bool found = false, read_failed = false;
 
         for (int i = 0; i < 4; i++) {
             if (!is_fat_partition_type(parts[i].type)) continue;
             if (parts[i].lba_first == 0) continue;
-            if (read_sector(parts[i].lba_first) != FAT_OK) continue;
+            if (read_sector(parts[i].lba_first) != FAT_OK) {
+                read_failed = true;
+                continue;
+            }
 
             bpb = (const bpb_t *)_sector_buf;
             if (looks_like_bpb(bpb)) {
@@ -505,11 +514,14 @@ fat_result_t fat_mount(void) {
             }
         }
 
-        if (!found) return FAT_ERR_UNSUPPORTED;
+        if (!found) return read_failed ? FAT_ERR_IO : FAT_ERR_UNSUPPORTED;
     }
 
     bpb = (const bpb_t *)_sector_buf;
     if (!looks_like_bpb(bpb)) return FAT_ERR_UNSUPPORTED;
+    uint32_t volume_sectors = bpb->total_sectors_16 ? bpb->total_sectors_16 : bpb->total_sectors_32;
+    if ((uint64_t)_part_lba + volume_sectors > (uint64_t)UINT32_MAX + 1u)
+        return FAT_ERR_UNSUPPORTED;
 
     _spc = bpb->sectors_per_cluster;
 
@@ -738,7 +750,7 @@ const char *fat_result_str(fat_result_t r) {
     case FAT_ERR_NOTEMPTY:
         return "directory not empty";
     case FAT_ERR_UNSUPPORTED:
-        return "unsupported filesystem; use FAT32";
+        return "invalid or unsupported FAT16/FAT32 filesystem";
     case FAT_ERR_NAMETOOLONG:
         return "name too long (8.3)";
     default:

@@ -216,7 +216,7 @@ static const struct {
     {'M', "Bookmarks", "bookmarks"},
     {'G', "Games", "games"},         {'Y', "Sprite editor", "sprite"},
     {'Z', "Terminal", "term"},       {'C', "Calculator", "calc"},
-    {'S', "Samples", "samples"},     {'T', "Clock", "clock"},
+    {'S', "TesseraGrid", "tessera"}, {'T', "Clock", "clock"},
     {'H', "Home launcher", "home"},
 };
 
@@ -381,7 +381,6 @@ static const launcher_item_t _launcher_builtins[] = {
     { "Bookmarks", "bookmarks", LAUNCHER_CAT_NOTES, "b" },
     { "Calculator", "calc", LAUNCHER_CAT_TOOLS, "+" },
     { "Sprite editor", "sprite", LAUNCHER_CAT_TOOLS, "#" },
-    { "Samples", "samples", LAUNCHER_CAT_TOOLS, "?" },
     { "System info", "sysinfo", LAUNCHER_CAT_SYSTEM, "!" },
     { "Settings", "settings", LAUNCHER_CAT_SYSTEM, "=" },
     { "BASIC", "basic", LAUNCHER_CAT_LANG, ">" },
@@ -389,6 +388,7 @@ static const launcher_item_t _launcher_builtins[] = {
     { "HB PILOT", "pilot", LAUNCHER_CAT_LANG, ">" },
     { "Forth", "forth", LAUNCHER_CAT_LANG, ">" },
     { "Games", "games", LAUNCHER_CAT_GAMES, "o" },
+    { "TesseraGrid", "tessera", LAUNCHER_CAT_GAMES, "T" },
     { "Clock", "clock", LAUNCHER_CAT_SYSTEM, ":" },
     { "Terminal", "term", LAUNCHER_CAT_HARDWARE, "|" },
     { "Hardware", "hw", LAUNCHER_CAT_HARDWARE, "~" },

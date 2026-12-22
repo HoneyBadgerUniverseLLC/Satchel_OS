@@ -28,7 +28,7 @@ New to PicoCalc? The [user guide](docs/USER_GUIDE.md) walks through installing t
 
 Download the UF2 that matches the Raspberry Pi board inside your PicoCalc. Choose the file ending in `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`. Hold **BOOTSEL** while connecting USB, then copy the UF2 to the drive that appears. The board reboots automatically.
 
-Satchel/OS is designed to boot without a microSD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v4.0.0/sd_starter_pack.zip).
+Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v4.0.0/sd_starter_pack.zip).
 
 ## A first session
 

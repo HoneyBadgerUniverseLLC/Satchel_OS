@@ -221,6 +221,20 @@ static void test_terminal_editor_and_languages(void) {
     }
 }
 
+static void test_tessera_lifecycle(void) {
+    for (int i = 0; i < LIFECYCLE_CYCLES; i++) {
+        reset_env();
+        const char keys[] = {'p', 'n', 'u', 'b', '3', 's', '2', 13,
+                             'f', 'n', 'f', 'y', 'c', 'l', 'q'};
+        for (unsigned k = 0; k < sizeof keys; k++)
+            mock_apps_push_key(keys[k]);
+        app_tessera(NULL);
+        fat_file_t file;
+        CHECK_EQ(fat_open("/TESSERA.TG", &file), FAT_OK);
+        CHECK_EQ(file.size, 532u);
+        check_clean_ownership();
+    }
+}
 static void test_open_handle_accounting(void) {
     reset_env();
     const uint8_t byte = 'x';
@@ -248,5 +262,6 @@ void test_app_lifecycle(void) {
     test_timed_app_cycles();
     test_paint_and_sprite_cycles();
     test_terminal_editor_and_languages();
+    test_tessera_lifecycle();
     test_open_handle_accounting();
 }

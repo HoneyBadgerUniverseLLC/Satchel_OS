@@ -14,6 +14,8 @@ on:
       - '!v4.0.0'
       # Preserve the exact firmware qualified on Satchel for the Ready-to-Go Edition.
       - '!v4.0.1'
+      # Package exact qualified 4.0.2 UF2s manually.
+      - '!v4.0.2'
 
 jobs:
   release:

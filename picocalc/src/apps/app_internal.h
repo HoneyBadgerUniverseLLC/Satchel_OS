@@ -104,7 +104,7 @@ void app_home(const char *arg);
 void app_id(const char *arg);
 void app_journal(const char *arg);
 void app_journal_export(const char *arg);
-void app_life(const char *arg);
+void app_tessera(const char *arg);
 void app_lock(const char *arg);
 void app_mandelbrot(const char *arg);
 void app_minesweeper(const char *arg);
