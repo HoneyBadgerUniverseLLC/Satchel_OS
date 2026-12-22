@@ -42,6 +42,7 @@ void test_ramdisk(void);
 void test_json(void);
 void test_sha256(void);
 void test_hb_life(void);
+void test_tessera(void);
 void test_mpkg(void);
 void test_theme_file(void);
 void test_mapp_image(void);
@@ -100,6 +101,7 @@ int main(void) {
     RUN(test_json);
     RUN(test_sha256);
     RUN(test_hb_life);
+    RUN(test_tessera);
     RUN(test_mpkg);
     RUN(test_theme_file);
     RUN(test_mapp_image);

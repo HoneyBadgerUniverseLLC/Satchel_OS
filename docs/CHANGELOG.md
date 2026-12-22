@@ -4,6 +4,19 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
+## [4.0.2] - 2026-12-21
+
+- Embed the native 64×64 graphical TesseraGrid laboratory, with rules, patterns,
+  editing, deterministic random replay, repeat tracking and validated bookmarks.
+- Fit both simulation status lines above the system status bar on the 320×320 LCD.
+- Remove the obsolete text Life and legacy user-facing sample collection.
+  Retain HB Galaga, HB Tetris and internal SDK/test fixtures.
+- Improve FAT mount error classification and geometry validation.
+
+## [4.0.1] - 2026-12-20
+
+- Retail-ready media, first-run setup and opt-in Wi-Fi startup improvements.
+
 ## [4.0.0]
 
 - Bound SD initialization recovery and keyboard, battery and backlight retries.

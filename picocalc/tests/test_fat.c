@@ -311,7 +311,7 @@ static void test_replacement_cuts(bool wide) {
     memset(after, 0xa2, sizeof after);
     const char *path = "/Interrupted document.txt";
     if (wide) {
-        uint8_t (*image)[512] = calloc(F32_SECTORS, 512);
+        uint8_t(*image)[512] = calloc(F32_SECTORS, 512);
         CHECK(image != NULL);
         if (!image) return;
         fake_disk = image;
@@ -414,11 +414,18 @@ void test_fat(void) {
     fake_disk[0][511] = 0xAA;
     memcpy(fake_disk[32 + ROOT_DIR_LBA], "PART    TXT", 11);
     list_result_t partition_listing = {0};
+    fake_read_error_lba = 32;
+    CHECK_EQ(fat_mount(), FAT_ERR_IO);
+    fake_read_error_lba = -1;
     CHECK_EQ(fat_mount(), FAT_OK);
     CHECK_EQ(fat_ls("/", capture_entry, &partition_listing), FAT_OK);
     CHECK_EQ(partition_listing.count, 1);
     CHECK_STR_EQ(partition_listing.name, "PART.TXT");
 
+    format_fake_fat16();
+    set_u16(fake_disk[0], 19, 1); /* Metadata cannot fit in this volume. */
+    CHECK_EQ(fat_mount(), FAT_ERR_UNSUPPORTED);
+    CHECK_EQ(fat_open("/MISSING.TXT", &file), FAT_ERR_NOTMOUNTED);
     format_fake_fat16();
     CHECK_EQ(fat_mount(), FAT_OK);
     fat_usage_t usage;

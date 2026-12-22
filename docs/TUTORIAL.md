@@ -275,6 +275,6 @@ Once you are comfortable, the best next moves are:
 - keep your notes and todo list on the SD card
 - use planner and journal regularly
 - build tiny BASIC or Tiny C experiments
-- explore the file browser, hex editor, and samples library
+- explore the file browser, hex editor, and TesseraGrid
 - customize your startup workflow with settings
 - if using a Pico 2W, try the network tools for fetching data and syncing time

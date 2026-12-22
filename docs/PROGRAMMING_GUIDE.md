@@ -197,7 +197,7 @@ The sample systems are most useful when examples are:
 
 Good examples include counters, loops, conditionals, small file-oriented
 experiments, and - since the graphics mode - short animations (`GR 80`,
-`PSET`/`FCIRCLE`, `WAIT 20`; see `/apps/BOUNCE.BAS` in the starter pack).
+`PSET`/`FCIRCLE`, `WAIT 20`).
 Graphics samples should choose the smallest surface that works so RP2040
 users can run them too.
 

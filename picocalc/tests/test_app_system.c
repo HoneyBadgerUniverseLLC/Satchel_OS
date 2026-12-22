@@ -90,10 +90,10 @@ void test_app_system(void) {
     CHECK_STR_EQ(mock_apps_last_command(), "notes");
 
     /* B must not launch Browse while a dashboard report is on screen. */
-    const char *const reports[] = {"todo", "planner", "journal", "habits", "bookmarks", "samples"};
-    for (int i = 0; i < 6; i++) {
+    const char *const reports[] = {"todo", "planner", "journal", "habits", "bookmarks"};
+    for (int i = 0; i < 5; i++) {
         reset_app();
-        mock_apps_push_key("dpjums"[i]);
+        mock_apps_push_key("dpjum"[i]);
         mock_apps_push_key('b');
         mock_apps_push_key(0x1B);
         mock_apps_push_key('q');

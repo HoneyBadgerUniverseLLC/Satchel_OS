@@ -13,7 +13,7 @@ No build tools are needed for the published UF2 files.
 | Clockwork PicoCalc with Raspberry Pi Pico 2 | RP2350 | `pico2` | No |
 | Clockwork PicoCalc with Raspberry Pi Pico 2 W | RP2350 | `pico2w` | Yes |
 
-You will also need a data-capable USB cable. A microSD card is optional for
+You will also need a data-capable USB cable. A SD card is optional for
 booting but required for filesystem commands and persistent app data.
 
 ## Build prerequisites
@@ -78,7 +78,7 @@ settings are consistent.
 4. Copy the UF2 built for that exact board to the drive.
 5. Wait for the board to reboot.
 
-Firmware updates do not erase the microSD card. User files and persistent
+Firmware updates do not erase the SD card. User files and persistent
 settings remain on the card unless you explicitly remove them.
 
 ## Prepare storage
@@ -151,7 +151,7 @@ and verify that `arm-none-eabi-gcc` is on your `PATH`.
 
 ### The firmware boots but storage commands fail
 
-- Insert the microSD card fully and run `mount`.
+- Insert the SD card fully and run `mount`.
 - Confirm the card uses FAT16 or FAT32, not exFAT.
 - Try a safely ejected card known to work in another device.
 - Re-run `mount` after reinserting the card.

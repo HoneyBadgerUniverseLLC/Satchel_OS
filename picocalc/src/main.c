@@ -905,9 +905,9 @@ static void cmd_help(const char *arg) {
         out_role(UI_ACCENT, "[apps]");
         out_str("    notes journal todo planner habits bookmarks\n");
         out_str("          startx services jobs ps fg bg kill remind\n");
-        out_str("          calc basic tcc forth pilot home dashboard sysmon samples\n");
+        out_str("          calc basic tcc forth pilot home dashboard sysmon\n");
         out_str("          head tail grep sort wc cut rev tr sed md find hexdump\n");
-        out_str("          games snake tetris galaga life piano mandelbrot paint sprite\n");
+        out_str("          games snake tetris galaga tessera piano mandelbrot paint sprite\n");
         out_str("          stopwatch pomodoro clock cal theme\n\n");
 
 #ifdef PICO_CYW43_SUPPORTED
@@ -1003,7 +1003,7 @@ static void cmd_help(const char *arg) {
         out_str("  snake             Classic snake (persistent high score)\n");
         out_str("  tetris            HB Tetris\n");
         out_str("  galaga            HB Galaga\n");
-        out_str("  life              Conway's Game of Life\n");
+        out_str("  tessera           TesseraGrid cellular automata\n");
         out_str("  mandelbrot        Mandelbrot viewer\n");
         out_str("  piano             On-screen piano (PWM audio)\n");
         out_str("  paint             Pixel-art canvas\n");
@@ -2309,14 +2309,14 @@ bool sys_output_captured(void) {
     X("serial", "apps") X("rawterm", "apps") X("home", "apps") X("launcher", "apps") X("dashboard", "apps") \
     X("status", "apps") X("sysmon", "apps") X("monitor", "apps") X("prefs", "apps") X("recent", "apps") X("open", "apps") X("settings", "apps") \
     X("set", "shell") X("todo", "apps") X("tasks", "apps") X("planner", "apps") X("agenda", "apps") \
-    X("plan", "apps") X("samples", "apps") X("demos", "apps") X("clock", "time") X("cal", "time") \
+    X("plan", "apps") X("clock", "time") X("cal", "time") \
     X("calendar", "time") X("basic", "apps") X("tcc", "apps") X("tinyc", "apps") X("script", "shell") \
     X("paint", "apps") X("sleep", "system") X("id", "system") X("true", "system") X("false", "system") \
     X("fg", "system") X("bg", "system") X("services", "system") X("startx", "apps") X("remind", "system") X("jobs", "system") X("ps", "system") X("kill", "system") \
     X("shutdown", "system") X("halt", "system") X("poweroff", "system") X("version", "system") \
     X("stopwatch", "apps") X("timer", "apps") X("pomodoro", "apps") X("screenshot", "system") \
     X("unset", "shell") X("watch", "apps") X("diff", "apps") X("env", "shell") X("lock", "apps") \
-    X("xxd", "apps") X("strings", "apps") X("yes", "apps") X("tee", "apps") X("life", "apps") \
+    X("xxd", "apps") X("strings", "apps") X("yes", "apps") X("tee", "apps") X("tessera", "apps") X("tesseragrid", "apps") \
     X("tetris", "apps") X("galaga", "apps") X("mandelbrot", "apps") X("fractal", "apps") X("piano", "apps") \
     X("forth", "apps") X("pilot", "apps") X("xmodem", "apps") X("theme", "apps") X("sysinfo", "system") \
     X("cursor", "system") X("hw", "system") X("workbench", "system") \

@@ -21,7 +21,7 @@ A few ways to use the handheld:
 | Record field observations or a daily log | `journal` |
 | Find or read files on an SD card | `browse`, `recent`, `open` |
 | Do arithmetic or time a task | `calc 12*12`, `stopwatch`, `pomodoro` |
-| Learn programming away from a larger computer | `basic`, `pilot -demo`, `samples` |
+| Learn programming away from a larger computer | `basic`, `pilot` |
 | Draw pixel art or take a break | `paint`, `sprite`, `games` |
 | Use menus instead of remembering commands | `home`, `dashboard`, `startx` |
 
@@ -318,6 +318,26 @@ For something more creative, run `paint`: arrows move, Space toggles
 drawing, P changes colour, S saves, Q exits. Give a new filename when
 saving. Try `sprite` to draw small icons, or `games` for a break.
 
+### Explore TesseraGrid
+
+Type `tessera` from RASH or choose TesseraGrid in the Games menu.
+The native 64×64 graphical board supports manual editing and live evolution
+without Wi-Fi or an SD card.
+
+- **Space / N:** run or pause / advance one generation.
+- **Arrows or WASD / E:** move the cursor / toggle the selected cell.
+- **P:** cycle eight patterns, replacing the board with the selected one.
+- **M / U:** select a preset or edit a custom B/S rule; choose B or S,
+  toggle neighbor counts 0–8, then Enter to apply or Esc to cancel.
+- **B / +/-:** fixed or wrapped boundary / adjust speed.
+- **R / I / C:** new random seed / replay the last seed / clear.
+- **T:** detect repeats within four stored frames, including translations
+  of one cell per wrapped axis. A missed repeat is not proof of aperiodicity.
+- **F / L:** save the board and rule to /TESSERA.TG or load that bookmark.
+  Saving asks for confirmation before replacement. A bad or missing file
+  leaves the current board intact.
+- **H / Q:** show controls / exit.
+
 ## 7. Write your first program
 
 You can write a program directly on the handheld. Start with BASIC,
@@ -352,8 +372,7 @@ basic /WORK/COUNT.BAS
 
 BASIC supports line numbers, variables, loops and simple decisions, but
 is integer-only with single-letter numeric variables. It is not a full
-desktop BASIC. `samples` lists or writes built-in sample programs;
-`pilot -demo` tries HB PILOT. Satchel/OS also has Tiny C and Forth.
+desktop BASIC. Satchel/OS also has HB PILOT, Tiny C and Forth.
 Use the [programming guide](PROGRAMMING_GUIDE.md) for language syntax,
 interpreters, debugging and other experiments. `open` reads a program
 without executing it; only run programs you understand and trust.

@@ -285,7 +285,7 @@ without one, so the indexer always records a digest (from a published
 | `snake`                    | Classic snake (persistent high score)             |
 | `tetris`                   | Tetris                                            |
 | `galaga`                   | HB Galaga arcade shooter                          |
-| `life`                     | Conway's Game of Life                             |
+| `tessera` / `tesseragrid`   | Graphical 64×64 TesseraGrid; Space run/pause, N step, R random, I replay seed, C clear, M presets, U custom rule, B boundary, arrows/WASD move, E edit, +/- speed, P pattern library, T repeat analysis, F save, L load, Q exit |
 | `mandelbrot` / `fractal`   | Mandelbrot zoom                                   |
 | `piano`                    | On-screen piano (PWM audio)                       |
 | `dice` / `coin` / `guess`  | Quick games                                       |
@@ -294,7 +294,6 @@ without one, so the indexer always records a digest (from a published
 | `games` / `game`          | Game launcher                                        |
 | `stopwatch` / `timer`     | Elapsed time: Space start/stop, L lap, R reset       |
 | `pomodoro`                | Focus timer with work and break countdown phases     |
-| `samples` / `demos`        | Sample programs                                   |
 | `units VALUE FROM TO`      | Convert length, weight, or temperature units      |
 | `pass [N]` / `password [N]`| Generate a random password of N characters        |
 | `home` / `launcher` / `dashboard` | Launcher; dashboard is a keyed status menu          |
@@ -374,7 +373,7 @@ NOSOUND                : REM stop all voices
 `GR` allocates the indexed surface, presents centred on the panel, and the
 interpreter presents the dirty region once per program line. `TEXT`, the end
 of a program, `RUN`, or `BYE` all return to text mode and stop any voices.
-See `/apps/BOUNCE.BAS` in the starter pack for a complete example.
+Legacy starter demos are no longer shipped; write your own BASIC programs.
 
 Forth adds the hardware words plus graphics and sound:
 
@@ -406,7 +405,7 @@ nosound                  \ stop all voices
 The last argument pushed is on top of the stack, matching `gpio!` and
 `pwm!`. This Forth has no loops or conditionals, so animations are written
 as a sequence of words (each one presents) interleaved with `ms` delays.
-See `/apps/SPIRAL.FTH` in the starter pack.
+Legacy starter demos are no longer shipped; write your own Forth programs.
 
 ## Settings
 

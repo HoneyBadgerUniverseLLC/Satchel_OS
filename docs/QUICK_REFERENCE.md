@@ -138,7 +138,7 @@ Use this page for command syntax at a glance. The
 | `tcc [FILE.TC]` | Tiny C interpreter |
 | `calc [EXPR]` | Calculator / expression REPL |
 | `script FILE` | Run a script through the full shell parser |
-| `samples` | Bundled example programs |
+| `tessera` | Graphical TesseraGrid laboratory |
 
 ## Additional Shell Commands
 

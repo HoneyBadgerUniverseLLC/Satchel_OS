@@ -4,9 +4,9 @@
 Layout produced inside the archive:
 
     README.TXT          quick-start notes generated at build time
-    apps/               BASIC, Tiny C, Forth samples plus room for .bite files
+    apps/               user applications
     themes/             NAME.thm palettes for the ``theme`` command
-    bin/                shell scripts
+    bin/                user shell scripts
     docs/               offline copies of the user documentation
 
 The archive is deterministic (fixed timestamps and ordering) so release
@@ -50,7 +50,7 @@ def readme_text(version: str) -> str:
 =================================================
 
 Copy the contents of this archive to the root of a FAT16 or FAT32
-microSD card, insert it into the PicoCalc, then run:
+SD card, insert it into the PicoCalc, then run:
 
     mount
     ls /apps
@@ -58,14 +58,13 @@ microSD card, insert it into the PicoCalc, then run:
 What is here
 ------------
 
-apps/    Sample programs. BASIC (.bas), Tiny C (.c), and Forth (.fth)
-         files appear in the launcher automatically. Drop .bite modules
-         in the same folder to have them listed too.
+apps/    Your own BASIC, Tiny C, Forth and .bite applications appear
+         in the launcher automatically. Create this folder as needed.
 
 themes/  Palette files. Apply one with:   theme ocean
          Built-in palettes are always available; these are extras.
 
-bin/     Shell scripts. Run one with:     script /bin/hello.sh
+bin/     Your own shell scripts.
 
 docs/    Offline copies of the user and hardware documentation.
 
@@ -74,9 +73,7 @@ First things to try
 
     help                 list every command
     home                 open the launcher
-    basic /apps/HELLO.BAS
-    tcc /apps/PRIMES.C
-    forth /apps/SQUARES.FTH
+    tessera              graphical TesseraGrid laboratory
     theme ocean
     sysinfo              live core, heap, SD, and battery view
 
@@ -92,9 +89,7 @@ Hardware workbench
 
 From BASIC:  GPIO 5, 1     PWM 5, 1000, 50     GPIO READ 5
               GR 160         PSET/LINE/CIRCLE   SOUND 440, 100
-See /apps/PWMFADE.BAS and /apps/BOUNCE.BAS for complete examples.
 From Forth:  1 5 gpio!     50 1000 5 pwm!      5 gpio@ .
-See /apps/PWMFADE.BAS, /apps/BOUNCE.BAS, and /apps/I2CSCAN.FTH for complete examples.
 
 Writing your own app
 --------------------
@@ -143,6 +138,9 @@ def collect_starter_files() -> list[tuple[str, pathlib.Path]]:
         if not path.is_file():
             continue
         rel = path.relative_to(STARTER).as_posix()
+        # Never ship user-facing sample applications or shell scripts.
+        if rel.startswith(("apps/", "bin/")):
+            continue
         files.append((rel, path))
     return files
 
