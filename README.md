@@ -10,7 +10,7 @@ Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. Y
 
 [Release notes and known limitations](docs/release-4.0/RELEASE-NOTES.md) · [Qualification results](docs/release-4.0/GOLDEN-QUALIFICATION.md) · [Previous 3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v3.2.1)
 
-Satchel/OS is now in maintenance mode. Future updates are limited to bug fixes and necessary reliability, compatibility and security corrections. The released Pico 2 W firmware passed physical flash, rollback and an eight-hour passive hardware monitor; Pico and Pico 2 passed build, size and UF2 checks only.
+The released Pico 2 W firmware passed physical flash, rollback and an eight-hour passive hardware monitor; Pico and Pico 2 passed build, size and UF2 checks only.
 
 ## What's included
 
