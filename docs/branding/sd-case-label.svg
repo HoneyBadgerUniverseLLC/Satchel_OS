@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 340" role="img" aria-labelledby="title"><title id="title">Satchel/OS protective case label proof</title>
+<rect width="300" height="340" rx="16" fill="#F5F3EB"/>
+<g transform="translate(62 15) scale(.8)"><path d="M70 48V39C70 16 89 8 110 8S150 16 150 39V48" fill="none" stroke="#354650" stroke-width="12" stroke-linecap="round"/>
+<rect x="22" y="48" width="176" height="126" rx="18" fill="#354650"/>
+<path d="M22 78V60Q22 42 40 42H180Q198 42 198 60V78Q198 102 174 102H46Q22 102 22 78Z" fill="#A88B55" stroke="#F5F3EB" stroke-width="4"/>
+<g fill="#A88B55"><rect x="60" y="91" width="14" height="43" rx="7"/><rect x="146" y="91" width="14" height="43" rx="7"/></g>
+<g fill="#A88B55" stroke="#F5F3EB" stroke-width="4"><rect x="56" y="92" width="22" height="25" rx="5"/><rect x="142" y="92" width="22" height="25" rx="5"/></g></g>
+<text x="150" y="192" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="38" font-weight="bold" fill="#354650">Satchel/OS</text>
+<text x="150" y="224" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="600" fill="#354650">For PicoCalc</text>
+<rect x="22" y="240" width="256" height="3" fill="#A88B55"/>
+<text x="150" y="270" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="bold" fill="#354650">4 GB SDHC</text>
+<path d="M0 294H300V324Q300 340 284 340H16Q0 340 0 324Z" fill="#354650"/>
+<text x="150" y="322" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" fill="#F5F3EB">Honey Badger Universe LLC</text>
+</svg>

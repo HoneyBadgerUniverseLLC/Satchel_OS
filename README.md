@@ -1,5 +1,7 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
+[Official logo and physical-media label artwork](docs/branding/README.md)
+
 # Satchel/OS 4.0.0
 
 Released December 17, 2026. Independent of ClockworkPi and Raspberry Pi.

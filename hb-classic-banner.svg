@@ -4,9 +4,13 @@
 <path d="M8 2H952Q958 2 958 8V30H2V8Q2 2 8 2" fill="#536B79"/>
 <text x="20" y="20" font-family="monospace" font-size="13" fill="#F5F4EE">HONEY BADGER UNIVERSE LLC / SYSTEMS</text>
 <rect x="902" y="11" width="9" height="9" rx="1" fill="#DDDCD4"/><rect x="919" y="11" width="9" height="9" rx="1" fill="#DDDCD4"/><rect x="936" y="11" width="9" height="9" rx="1" fill="#DDDCD4"/>
-<rect x="25" y="45" width="5" height="63" fill="#A88B55"/>
-<text x="43" y="77" font-family="Verdana,Arial,sans-serif" font-size="33" font-weight="bold" fill="#354650">Satchel/OS</text>
-<text x="44" y="103" font-family="Verdana,Arial,sans-serif" font-size="19" fill="#354650">Handheld firmware and computing tools</text>
+<g transform="translate(23 39) scale(.38)"><path d="M70 48V39C70 16 89 8 110 8S150 16 150 39V48" fill="none" stroke="#354650" stroke-width="12" stroke-linecap="round"/>
+<rect x="22" y="48" width="176" height="126" rx="18" fill="#354650"/>
+<path d="M22 78V60Q22 42 40 42H180Q198 42 198 60V78Q198 102 174 102H46Q22 102 22 78Z" fill="#A88B55" stroke="#F5F3EB" stroke-width="4"/>
+<g fill="#A88B55"><rect x="60" y="91" width="14" height="43" rx="7"/><rect x="146" y="91" width="14" height="43" rx="7"/></g>
+<g fill="#A88B55" stroke="#F5F3EB" stroke-width="4"><rect x="56" y="92" width="22" height="25" rx="5"/><rect x="142" y="92" width="22" height="25" rx="5"/></g></g>
+<text x="126" y="77" font-family="Verdana,Arial,sans-serif" font-size="33" font-weight="bold" fill="#354650">Satchel/OS</text>
+<text x="127" y="103" font-family="Verdana,Arial,sans-serif" font-size="19" fill="#354650">Handheld firmware and computing tools</text>
 <rect x="2" y="119" width="956" height="31" rx="4" fill="#E1E3DE"/>
 <text x="24" y="139" font-family="Verdana,Arial,sans-serif" font-size="12" fill="#354650">Independent software for independent minds.</text>
 <text x="936" y="139" text-anchor="end" font-family="monospace" font-size="12" fill="#354650">CONTEMPORARY CLASSIC</text>
