@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 184" role="img" aria-labelledby="title"><title id="title">Satchel/OS logo</title>
+<path d="M70 48V39C70 16 89 8 110 8S150 16 150 39V48" fill="none" stroke="#354650" stroke-width="12" stroke-linecap="round"/>
+<rect x="22" y="48" width="176" height="126" rx="18" fill="#354650"/>
+<path d="M22 78V60Q22 42 40 42H180Q198 42 198 60V78Q198 102 174 102H46Q22 102 22 78Z" fill="#A88B55" stroke="#F5F3EB" stroke-width="4"/>
+<g fill="#A88B55"><rect x="60" y="91" width="14" height="43" rx="7"/><rect x="146" y="91" width="14" height="43" rx="7"/></g>
+<g fill="#A88B55" stroke="#F5F3EB" stroke-width="4"><rect x="56" y="92" width="22" height="25" rx="5"/><rect x="142" y="92" width="22" height="25" rx="5"/></g>
+</svg>
