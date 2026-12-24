@@ -1,6 +1,6 @@
 # Pico 2 W Wi-Fi provisioning
 
-Wi-Fi, NTP and Internet Radio are enabled in the tested Satchel/OS 5.0.0 Pico 2 W main UF2. If the separate Wi-Fi partition is already provisioned, updating the main UF2 preserves it. For a fresh Pico 2 W, use the upstream Raspberry Pi SDK to generate the separate firmware. The vendor firmware is obtained from its original upstream distribution, not embedded in the Satchel/OS download.
+Wi-Fi, NTP and Internet Radio are supported on Pico 2 W. Existing Wi-Fi setup is preserved when updating Satchel/OS. For first-time installation, use the Raspberry Pi SDK to prepare the Wi-Fi firmware.
 
 Install the build prerequisites from docs/INSTALL.md and picotool. From the source root run `make picocalc-sdk` (without an externally set PICO_SDK_PATH) to obtain the pinned SDK and apply the project patch. Then:
 
@@ -16,4 +16,4 @@ Flash the released main-only Pico 2 W UF2 via BOOTSEL first. Re-enter BOOTSEL an
 picotool load -u -v -x build/wifi-provision/qa_wifi_firmware.uf2
 ```
 
-Do not flash the helper executable itself; use only the separate `qa_wifi_firmware.uf2` output. Never erase the entire flash during a normal update. On PicoCalc, use Setup to scan Wi-Fi, connect and then launch Radio. This partition-generation method was used for the physically verified Pico 2 W. Upstream SDK: https://github.com/raspberrypi/pico-sdk/tree/055ec2725b7ccdd0c648294d9abe7e48b17fafdc
+Do not flash the helper executable itself; use only the separate `qa_wifi_firmware.uf2` output. Preserve existing data during normal updates. On PicoCalc, use Setup to scan Wi-Fi, connect and then launch Radio. This partition-generation method was used for the physically verified Pico 2 W. Upstream SDK: https://github.com/raspberrypi/pico-sdk/tree/055ec2725b7ccdd0c648294d9abe7e48b17fafdc
