@@ -44,4 +44,4 @@ Original Satchel/OS code is [GPL-3.0-only](LICENSE). Earlier MIT grants and thir
 
 ## Satchel/OS 5.0.0
 
-See the [release notes](docs/release-5.0/RELEASE-NOTES.md) and [Pico 2 W Wi-Fi provisioning guide](docs/release-5.0/WIFI.md).
+See the [release notes](docs/release-5.0/RELEASE-NOTES.md).

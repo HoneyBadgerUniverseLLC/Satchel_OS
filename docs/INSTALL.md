@@ -166,3 +166,5 @@ Press `Ctrl-L` or run `clear`.
 - [User guide](USER_GUIDE.md)
 - [Hardware reference](HARDWARE.md)
 - [Contributor guide](CONTRIBUTING.md)
+
+For first-time Pico 2 W installation, see [Wi-Fi setup](release-5.0/WIFI.md).
