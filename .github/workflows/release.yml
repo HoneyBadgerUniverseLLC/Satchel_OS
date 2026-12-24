@@ -42,7 +42,7 @@ jobs:
 
       - name: Licensing release hold
         run: |
-          echo "Licensing clearance and maintainer approval are outstanding. Local QA only." >&2
+          echo "Release approval required; see docs/LICENSING-POLICY.md." >&2
           exit 1
 
       - name: Install ARM toolchain
