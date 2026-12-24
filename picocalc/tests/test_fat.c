@@ -311,7 +311,7 @@ static void test_replacement_cuts(bool wide) {
     memset(after, 0xa2, sizeof after);
     const char *path = "/Interrupted document.txt";
     if (wide) {
-        uint8_t(*image)[512] = calloc(F32_SECTORS, 512);
+        uint8_t (*image)[512] = calloc(F32_SECTORS, 512);
         CHECK(image != NULL);
         if (!image) return;
         fake_disk = image;
@@ -387,10 +387,10 @@ static void test_replacement_cuts(bool wide) {
 }
 
 static void test_fat32_scan(void) {
-    uint8_t(*image)[512] = calloc(F32_SECTORS, 512u);
+    uint8_t (*image)[512] = calloc(F32_SECTORS, 512u);
     CHECK(image != NULL);
     if (!image) return;
-    uint8_t(*saved_disk)[512] = fake_disk;
+    uint8_t (*saved_disk)[512] = fake_disk;
     fake_disk = image;
     disk_sectors = F32_SECTORS;
     format_fake_fat32();
