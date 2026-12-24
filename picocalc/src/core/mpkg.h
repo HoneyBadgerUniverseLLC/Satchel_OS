@@ -20,6 +20,9 @@
 #define MPKG_FILE_MAX 48
 #define MPKG_URL_MAX 192
 #define MPKG_DESC_MAX 64
+#define MPKG_PUBLISHER_MAX 48
+#define MPKG_SOURCE_MAX 192
+#define MPKG_CATALOG_MAX 128
 #define MPKG_PATH_MAX 80
 #define MPKG_SHA_MAX SHA256_HEX_SIZE
 
@@ -50,6 +53,11 @@ typedef struct {
     char url[MPKG_URL_MAX];
     char sha256[MPKG_SHA_MAX];
     char description[MPKG_DESC_MAX];
+    /* Optional, self-declared provenance metadata. A digest proves the
+       artifact matches this index entry; these fields do not authenticate
+       the publisher. */
+    char publisher[MPKG_PUBLISHER_MAX];
+    char source[MPKG_SOURCE_MAX];
     mpkg_kind_t kind;
     uint32_t size;
 } mpkg_package_t;
@@ -95,6 +103,24 @@ bool mpkg_state_remove(mpkg_state_t *state, const char *name);
 
 /* Resolve the on-card destination for a package ("/apps/name.mapp"). */
 bool mpkg_package_path(const mpkg_package_t *pkg, char *out, size_t cap);
+
+/*
+ * Match a package against a whitespace-separated, case-insensitive query.
+ * Every term must appear in the name, version, kind, description, publisher
+ * or source. `kind_filter` of MPKG_KIND_UNKNOWN accepts every kind.
+ */
+bool mpkg_package_matches(const mpkg_package_t *pkg, const char *query, mpkg_kind_t kind_filter);
+
+/* Absolute SD path with no empty, "." or ".." components and no backslashes. */
+bool mpkg_catalog_path_is_safe(const char *path);
+
+/*
+ * Resolve a package artifact stored next to an SD catalogue index, e.g.
+ * "/HUB/INDEX.JSON" + "foo.bite" -> "/HUB/foo.bite". Returns false when the
+ * catalogue or file name is unsafe or the result does not fit.
+ */
+bool mpkg_local_artifact_path(const char *catalog_path, const mpkg_package_t *pkg, char *out,
+                              size_t cap);
 
 mpkg_action_t mpkg_plan(const mpkg_index_t *index, const mpkg_state_t *state, const char *name,
                         const mpkg_package_t **package);

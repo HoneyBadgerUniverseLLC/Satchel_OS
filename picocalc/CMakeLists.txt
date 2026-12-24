@@ -60,6 +60,7 @@ set(PICOOS_SOURCES
     src/apps/app_productivity.c
     src/apps/app_games.c
     src/apps/app_system.c
+    src/apps/app_workstation.c
     src/apps/app_builtins.c
     src/apps/app_tools.c
     src/apps/app_mpkg.c
@@ -86,7 +87,10 @@ set(PICOOS_SOURCES
     src/core/json.c
     src/core/sha256.c
     src/core/hb_life.c
+    src/core/hb_capture.c
+    src/core/lcd_text.c
     src/core/mpkg.c
+    src/core/mpkg_install.c
     src/core/theme_file.c
     src/core/mapp_image.c
     src/core/filehash.c
@@ -132,8 +136,16 @@ if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         PROPERTIES COMPILE_OPTIONS "${PICOOS_WARNINGS}")
     # File browser and storage commands favor size on all boards.
     set_property(SOURCE src/apps/fs.c APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
+    # The portable text-cell helpers sit on the LCD path but add little work
+    # per byte; size optimization keeps the RP2040 image inside its baseline.
+    set_property(SOURCE src/core/lcd_text.c APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
+    # The shell dispatcher is predominantly cold control flow; use the same
+    # size optimization on wireless and non-wireless targets. Keep hot media,
+    # LCD and network transport settings unchanged.
+    set_property(SOURCE src/main.c
+        APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
     if (NOT PICO_CYW43_SUPPORTED)
-        set_property(SOURCE src/core/volume.c src/main.c
+        set_property(SOURCE src/core/volume.c
             APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
     endif()
     # Leave room for the RP2350 media decoders as well.
@@ -142,8 +154,12 @@ if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         set_property(SOURCE
             src/apps/app_tools.c src/apps/app_mpkg.c src/apps/app_setup.c
             src/apps/app_util.c src/apps/app_documents.c src/apps/app_settings.c src/apps/app_editor.c
-            src/apps/app_langs.c src/apps/app_productivity.c src/apps/app_system.c
+            src/apps/app_langs.c src/apps/app_productivity.c src/apps/app_system.c src/apps/app_workstation.c
             src/apps/app_builtins.c src/apps/app_hw.c src/apps/text.c src/apps/hex.c
+            src/core/mpkg.c src/core/mpkg_install.c
+            src/ui/ui.c src/core/launcher.c src/core/json.c src/core/theme_file.c
+            src/core/organizer.c src/core/datetime.c src/apps/app_screen_edit.c
+            src/core/history.c src/core/shell_parse.c src/core/expr.c
             APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
     endif()
 endif()
@@ -207,4 +223,9 @@ endif()
 pico_enable_stdio_usb(PicoOS 1)
 pico_enable_stdio_uart(PicoOS 1)
 
+# Build the OS alone: chip firmware must already be installed separately.
+if (PICO_BOARD STREQUAL "pico2_w")
+    target_compile_definitions(PicoOS PRIVATE CYW43_USE_FIRMWARE_PARTITION=1)
+    pico_embed_pt_in_binary(PicoOS "${PICO_SDK_PATH}/src/rp2_common/pico_cyw43_driver/wifi_pt.json")
+endif()
 pico_add_extra_outputs(PicoOS)

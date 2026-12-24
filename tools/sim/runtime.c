@@ -8,7 +8,8 @@
  *
  * The runtime is headless: there is no window. Graphics surfaces render
  * through the real gfx core, and a virtual key is injected once the app has
- * run long enough (MAPP_AUTOQUIT_MS). When mapp_main returns, the last
+ * run long enough (MAPP_AUTOQUIT_MS); MAPP_KEY_SCRIPT optionally supplies
+ * timed keyboard events. When mapp_main returns, the last
  * presented surface is written to shots/NAME.png (PPM-grade PNG written
  * with zlib), which is what CI screenshots for the gallery.
  *
@@ -33,6 +34,11 @@
 #include "core/gfx.h"
 #include "core/mixer.h"
 
+#ifdef SIM_SDL_VIEWER
+#include "sdl_view.h"
+static sim_viewer_t *_viewer;
+#endif
+
 #ifndef MAPP_AUTOQUIT_MS
 #define MAPP_AUTOQUIT_MS 4000
 #endif
@@ -52,7 +58,24 @@ static uint64_t _now_ms(void) {
 }
 
 static uint32_t _sim_millis(void) { return (uint32_t)_now_ms(); }
-static void _sim_sleep(uint32_t milliseconds) { usleep((useconds_t)milliseconds * 1000u); }
+static void _sim_sleep(uint32_t milliseconds) {
+#ifdef SIM_SDL_VIEWER
+    if (_viewer) {
+        uint64_t end = _now_ms() + milliseconds;
+        for (;;) {
+            (void)sim_viewer_poll(_viewer);
+            if (sim_viewer_close_requested(_viewer)) return;
+            uint64_t now = _now_ms();
+            if (now >= end) break;
+            uint64_t remaining = end - now;
+            uint32_t slice = remaining > 16u ? 16u : (uint32_t)remaining;
+            usleep((useconds_t)slice * 1000u);
+        }
+        return;
+    }
+#endif
+    usleep((useconds_t)milliseconds * 1000u);
+}
 
 /* ---- Graphics -------------------------------------------------------- */
 
@@ -193,7 +216,6 @@ static void _sim_gfx_present(void *surface, int32_t x, int32_t y) {
     slot->origin_x = x;
     slot->origin_y = y;
     _presented = slot;
-    if (slot->surface.dirty_any) gfx_dirty_reset(&slot->surface);
 
     size_t bytes = (size_t)slot->surface.width * slot->surface.height;
     if (_last_frame_w != slot->surface.width || _last_frame_h != slot->surface.height) {
@@ -203,18 +225,104 @@ static void _sim_gfx_present(void *surface, int32_t x, int32_t y) {
         _last_frame_h = slot->surface.height;
     }
     if (_last_frame) memcpy(_last_frame, slot->surface.pixels, bytes);
+#ifdef SIM_SDL_VIEWER
+    if (_viewer) {
+        (void)sim_viewer_poll(_viewer);
+        if (!sim_viewer_close_requested(_viewer))
+            (void)sim_viewer_present(_viewer, &slot->surface, x, y);
+    }
+#endif
+    if (slot->surface.dirty_any) gfx_dirty_reset(&slot->surface);
 }
 
-/* ---- Keyboard (virtual: a key appears after MAPP_AUTOQUIT_MS) --------- */
+/* ---- Keyboard: optional bounded, timed script; legacy q fallback ---- */
 
+#define SIM_KEY_EVENTS 64u
+#define SIM_KEY_DELAY_MAX 60000u
+#define SIM_KEY_SCRIPT_MAX (SIM_KEY_EVENTS * 17u - 1u)
+
+typedef struct {
+    uint32_t elapsed_ms;
+    int32_t key;
+} sim_key_event_t;
+
+static sim_key_event_t _key_events[SIM_KEY_EVENTS];
+static size_t _key_count, _key_next;
 static uint64_t _quit_at;
 
-static int32_t _sim_keyboard_read(void) {
-    while (_now_ms() < _quit_at) _sim_sleep(5);
-    return 'q';
+/* Exact unsigned decimal, checking each digit before multiplication. */
+static int _sim_key_number(const char **cursor, uint32_t limit, uint32_t *out) {
+    const char *p = *cursor;
+    uint32_t value = 0;
+    if (*p < '0' || *p > '9') return 0;
+    do {
+        uint32_t digit = (uint32_t)(*p - '0');
+        if (value > (limit - digit) / 10u) return 0;
+        value = value * 10u + digit;
+        p++;
+    } while (*p >= '0' && *p <= '9');
+    *cursor = p;
+    *out = value;
+    return 1;
 }
 
-static int32_t _sim_keyboard_try_read(void) { return _now_ms() >= _quit_at ? 'q' : -1; }
+static int _sim_key_script_init(void) {
+    const char *p = getenv("MAPP_KEY_SCRIPT");
+    if (!p) return 1;
+    if (!*p || strnlen(p, SIM_KEY_SCRIPT_MAX + 1u) > SIM_KEY_SCRIPT_MAX)
+        goto invalid;
+    uint32_t previous = 0;
+    for (;;) {
+        uint32_t elapsed, key;
+        if (_key_count == SIM_KEY_EVENTS ||
+            !_sim_key_number(&p, SIM_KEY_DELAY_MAX, &elapsed) ||
+            *p != ':' || elapsed < previous)
+            goto invalid;
+        ++p;
+        if (!_sim_key_number(&p, INT32_MAX, &key)) goto invalid;
+        _key_events[_key_count++] = (sim_key_event_t){ elapsed, (int32_t)key };
+        previous = elapsed;
+        if (!*p) break;
+        if (*p != ',') goto invalid;
+        ++p;
+    }
+    /* Give the final event its turn even when it follows legacy autoquit. */
+    uint64_t script_end = _boot_ms + previous + 50u;
+    if (script_end > _quit_at) _quit_at = script_end;
+    return 1;
+invalid:
+    fprintf(stderr, "sim: invalid MAPP_KEY_SCRIPT (expected up to 64 elapsed-ms:keycode pairs)\n");
+    return 0;
+}
+
+static int32_t _sim_keyboard_try_read(void) {
+    uint64_t now = _now_ms();
+#ifdef SIM_SDL_VIEWER
+    if (_viewer) {
+        (void)sim_viewer_poll(_viewer);
+        if (sim_viewer_close_requested(_viewer)) return 'q';
+    }
+#endif
+    if (_key_next < _key_count) {
+        if (now - _boot_ms < _key_events[_key_next].elapsed_ms) return -1;
+        return _key_events[_key_next++].key;
+    }
+    if (_key_count > 0) return now >= _quit_at ? 'q' : -1;
+#ifdef SIM_SDL_VIEWER
+    if (_viewer) {
+        int32_t key;
+        if (sim_viewer_take_key(_viewer, &key)) return key;
+        return -1;
+    }
+#endif
+    return now >= _quit_at ? 'q' : -1;
+}
+
+static int32_t _sim_keyboard_read(void) {
+    int32_t key;
+    while ((key = _sim_keyboard_try_read()) == -1) _sim_sleep(5);
+    return key;
+}
 
 static int32_t _sim_keyboard_read_line(const char *prompt, char *buffer, uint32_t capacity) {
     (void)prompt;
@@ -371,7 +479,12 @@ static uint32_t _sim_capabilities(void) {
            MAPP_CAP_AUDIO | MAPP_CAP_AUDIO_MIXER | MAPP_CAP_YIELD;
 }
 
-static void _sim_yield(void) { (void)mixer_sample(&_sim_mixer); }
+static void _sim_yield(void) {
+#ifdef SIM_SDL_VIEWER
+    if (_viewer) (void)sim_viewer_poll(_viewer);
+#endif
+    (void)mixer_sample(&_sim_mixer);
+}
 
 /* ---- Screenshot (zlib PNG writer) -------------------------------------- */
 
@@ -476,6 +589,23 @@ extern int32_t mapp_main(const mapp_api_t *api, int32_t argc, char **argv);
 int main(int argc, char **argv) {
     _boot_ms = _now_ms();
     _quit_at = _boot_ms + MAPP_AUTOQUIT_MS;
+    if (!_sim_key_script_init()) return 2;
+
+    const char *name = strrchr(argv[0], '/');
+    name = name ? name + 1 : argv[0];
+
+#ifdef SIM_SDL_VIEWER
+    char title[160];
+    char viewer_error[256];
+    snprintf(title, sizeof title, "Satchel/OS simulator - %s", name);
+    _viewer = sim_viewer_open(title, viewer_error, sizeof viewer_error);
+    if (!_viewer) {
+        fprintf(stderr, "sim: SDL viewer unavailable: %s\n",
+                viewer_error[0] ? viewer_error : "unknown error");
+        return 3;
+    }
+#endif
+
     gfx_palette_reset();
     mixer_init(&_sim_mixer, 16000);
     (void)mkdir("build", 0755);
@@ -527,11 +657,14 @@ int main(int argc, char **argv) {
         .audio_voice_stop = _sim_audio_voice_stop,
     };
 
-    const char *name = strrchr(argv[0], '/');
-    name = name ? name + 1 : argv[0];
-
     int32_t result = mapp_main(&api, argc, argv);
     _screenshot(name);
+#ifdef SIM_SDL_VIEWER
+    if (_viewer) {
+        sim_viewer_close(_viewer);
+        _viewer = NULL;
+    }
+#endif
     fflush(stdout);
     return (int)result;
 }

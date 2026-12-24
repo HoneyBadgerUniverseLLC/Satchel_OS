@@ -618,6 +618,25 @@ percent), `%w` (WiFi state), and `%%`. The default prompt shows the
 working directory in the theme accent colour with a muted `>` separator,
 and a red `!` marker when the previous command failed.
 
+### Sound settings
+
+Preferences includes master volume, independent media volume and optional alert
+sounds. The defaults preserve existing application sounds and MP3 playback;
+system cues are off until enabled. From RASH:
+
+    settings set volume 50
+    settings set mediavolume 75
+    settings set alerts on
+
+Zero master volume silences all PWM output; zero media volume mutes MP3 and
+Internet radio without suppressing application tones. In the absence of a
+writable SD card these settings apply only for the current session. Alerts
+provide distinct short tones for reminders, Pomodoro phase changes and a
+low-battery transition; visual indicators remain available. Optional cues use
+voice 3 of the four-voice mixer. Pomodoro restores the configured backlight
+after its existing visual alert. Physical sound level and quality still require
+hardware verification.
+
 ### Themes, status bar, and menus
 
 `theme` lists the built-in palettes; `theme NAME` applies one and saves it:
@@ -630,7 +649,9 @@ theme green      # classic phosphor
 ```
 
 Available: `noir`, `paper`, `green`, `amber`, `cyan`, `blue`, `matrix`,
-`white`, `dark`, `high-contrast`.
+`white`, `dark`, `high-contrast`, `linen`, `sky`, `sage`, `lavender`, `graphite`, `deep-ocean`.
+Use `theme choose` or the Preferences theme selector for a scrollable list.
+The existing default and saved theme names are unchanged. User palettes require a unique name.
 
 Colours are semantic, so every screen follows the theme: text, muted
 text, accent, success, warning, error, borders, panels, selection bar,
@@ -771,6 +792,7 @@ ifconfig
 | `ntp` | Synchronise time from an NTP server |
 | `fetch URL` | HTTP GET or verified HTTPS GET and display the response body |
 | `wget URL FILE` | HTTP GET or verified HTTPS GET and save the response |
+| `radio URL` | Live HTTP MP3 stream on Pico 2 W; +/- volume, Esc stop |
 | `weather LOCATION` | Fetch weather data for a location |
 | `irc` | Minimal IRC client |
 | `telnet HOST [PORT]` | Minimal telnet client |
@@ -785,26 +807,41 @@ wifi disconnect
 ### Install packages with mpkg
 
 `mpkg` installs verified `.bite` modules, themes, and scripts from a
-repository you trust. It needs a PEM certificate authority at `/CA.CRT` and a
-valid clock, because every transfer is certificate-verified HTTPS.
+repository you trust. Online use needs a PEM certificate authority at
+`/CA.CRT` and a valid clock, because every HTTPS transfer is certificate
+verified. Installed files are kept in the SD card directories described in
+the storage layout; package names, versions, and digests are recorded in the
+install state.
 
 ```text
 ntp                                        # set the clock first
 mpkg repo https://example.org/index.json   # saved in /MPKG.CFG
 mpkg update                                # cache the index in /apps/repo.json
-mpkg list
-mpkg info hello
-mpkg install hello
+mpkg catalog /HUB/index.json               # or select an offline SD catalogue
+mpkg list hello                            # multi-term search; matches name/description/publisher
+mpkg info hello                            # includes provenance and local BITE compatibility
+mpkg install hello                         # prompts before native BITE; or add --trust
+mpkg install hello --local --trust         # offline artifact beside the catalogue
 mpkg upgrade --all
-mpkg verify                                # re-hash everything installed
+mpkg verify                                # re-hash and re-check installed BITE headers
 mpkg remove hello
 ```
 
 In `mpkg list`, a `*` marks an installed package and `+` marks one with a
 newer version available. Every artifact is checked against the SHA-256 in the
-index before it is written, so a truncated or tampered download is rejected
-and nothing is installed. The package manager is not present in the RP2040 or
-plain Pico 2 images.
+index and the declared size before it can replace an installed file. A
+staged copy is used with a backup swap, so an interrupted or failed upgrade
+does not destroy the previous copy; the next install/remove repairs leftover
+state. Native BITE files are also checked against the firmware ABI, firmware
+version range, architecture, capabilities, and arena budget before install,
+and require an explicit confirmation (`--trust` for scripted installs).
+Installing never runs the package.
+
+The index may include optional self-declared `publisher` and `source` text.
+Those fields are shown by `mpkg info` and matched by search, but a digest
+only proves the file matches the index; it does not authenticate the
+publisher or replace trusting the source. The package manager is not present
+in the RP2040 or plain Pico 2 images.
 
 ### User themes
 

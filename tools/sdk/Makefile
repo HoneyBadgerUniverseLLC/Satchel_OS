@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
 CC = arm-none-eabi-gcc
 PYTHON ?= python3
 # `make` builds every sample; `make APP=plasma` builds just one.

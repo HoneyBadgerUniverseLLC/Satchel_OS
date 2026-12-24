@@ -19,6 +19,7 @@ typedef enum {
     ONBOARDING_STEP_WELCOME = 0,
     ONBOARDING_STEP_NAME,
     ONBOARDING_STEP_STYLE,
+    ONBOARDING_STEP_TIMEZONE,
     ONBOARDING_STEP_NETWORK,
     ONBOARDING_STEP_DONE,
     ONBOARDING_STEP_COUNT,
@@ -56,7 +57,10 @@ void onboarding_theme_step(onboarding_state_t *state, int delta);
 /* Adjust the backlight, clamped to 0..255. */
 void onboarding_backlight_step(onboarding_state_t *state, int delta);
 
-/* How many screens this build shows (four, or five with Wi-Fi). */
+/* Apply physical PicoCalc arrows or the existing keyboard shortcuts. */
+void onboarding_style_key(onboarding_state_t *state, int key);
+
+/* How many screens this build shows (five, or six with Wi-Fi). */
 int onboarding_step_count(const onboarding_plan_t *plan);
 
 /* Human-readable progress such as "2 of 4". */

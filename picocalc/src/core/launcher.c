@@ -157,6 +157,25 @@ bool launcher_recents_push(launcher_recents_t *recents, const char *command) {
     return true;
 }
 
+bool launcher_pin_add(launcher_recents_t *pins, const char *command) {
+    if (!pins || !command || pins->count >= LAUNCHER_RECENTS ||
+        launcher_recents_find(pins, command) >= 0)
+        return false;
+    if (!_copy_command(pins->entry[pins->count].command, command)) return false;
+    ++pins->count;
+    return true;
+}
+
+bool launcher_pin_remove(launcher_recents_t *pins, const char *command) {
+    int index = launcher_recents_find(pins, command);
+    if (index < 0) return false;
+    for (int i = index; i + 1 < pins->count; ++i)
+        pins->entry[i] = pins->entry[i + 1];
+    --pins->count;
+    memset(&pins->entry[pins->count], 0, sizeof pins->entry[0]);
+    return true;
+}
+
 size_t launcher_recents_serialize(const launcher_recents_t *recents, char *out, size_t capacity) {
     if (!recents || !out || capacity == 0) return 0;
 

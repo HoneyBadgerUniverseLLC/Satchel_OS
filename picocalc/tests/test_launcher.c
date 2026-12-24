@@ -237,7 +237,33 @@ static void test_persistence(void) {
     CHECK_EQ(launcher_recents_serialize(&recents, text, 3), 0);
 }
 
+static void test_pins(void) {
+    launcher_recents_t pins, loaded;
+    launcher_recents_clear(&pins);
+    CHECK(launcher_pin_add(&pins, "control"));
+    CHECK(launcher_pin_add(&pins, "sdman"));
+    CHECK(!launcher_pin_add(&pins, "control"));
+    CHECK(!launcher_pin_add(&pins, ""));
+    CHECK(launcher_pin_add(&pins, "guide"));
+    CHECK(launcher_pin_add(&pins, "diagnostics"));
+    CHECK(launcher_pin_add(&pins, "notes"));
+    CHECK(launcher_pin_add(&pins, "clock"));
+    CHECK(!launcher_pin_add(&pins, "calc"));
+    CHECK_EQ(pins.count, 6);
+    CHECK(launcher_pin_remove(&pins, "sdman"));
+    CHECK(!launcher_pin_remove(&pins, "sdman"));
+    CHECK_STR_EQ(pins.entry[0].command, "control");
+    CHECK_STR_EQ(pins.entry[1].command, "guide");
+    CHECK(launcher_pin_add(&pins, "calc"));
+    char text[256];
+    size_t n = launcher_recents_serialize(&pins, text, sizeof text);
+    launcher_recents_parse(&loaded, text, n);
+    CHECK_EQ(loaded.count, 6);
+    CHECK_STR_EQ(loaded.entry[5].command, "calc");
+}
+
 int test_launcher(void) {
+    test_pins();
     const char *reports[] = {"todo",    "planner",  "journal", "habits", "bookmarks",
                              "sysinfo", "settings", "hw",      "mpkg"};
     for (size_t i = 0; i < sizeof reports / sizeof reports[0]; ++i)

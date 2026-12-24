@@ -59,7 +59,9 @@
 #include "core/shell_parse.h"
 #include "core/lfn.h"
 #include "core/pinmap.h"
+#include "core/hb_capture.h"
 #include "hal/hal.h"
+#include "hal/hw_ops.h"
 #include "pipe.h"
 #include "metrics.h"
 #include "ramdisk.h"
@@ -908,15 +910,27 @@ static void cmd_help(const char *arg) {
         out_str("          calc basic tcc forth pilot home dashboard sysmon\n");
         out_str("          head tail grep sort wc cut rev tr sed md find hexdump\n");
         out_str("          games snake tetris galaga tessera piano mandelbrot paint sprite\n");
-        out_str("          stopwatch pomodoro clock cal theme\n\n");
+        out_str("          stopwatch pomodoro clock cal theme\n");
+        out_str("          control sdman quick guide diagnostics\n\n");
 
 #ifdef PICO_CYW43_SUPPORTED
         out_role(UI_ACCENT, "[net]");
-        out_str("     wifi ping ifconfig ntp dns fetch wget weather irc telnet\n\n");
+        out_str("     wifi ping ifconfig ntp dns fetch wget radio weather irc telnet\n\n");
 #endif
 
         out_role(UI_MUTED, "Keys: UP/DOWN=history  Tab=complete  Ctrl-U=clear  Ctrl-L=redraw\n");
         out_str("Tip:  append  | more  to long commands for paging.\n");
+        return;
+    }
+
+    if (!strcmp(topic,"control") || !strcmp(topic,"sdman") || !strcmp(topic,"quick") ||
+        !strcmp(topic,"guide") || !strcmp(topic,"diagnostics")) {
+        out_str("Satchel/OS workstation tools:\n"
+                "  control               Control Center (prefs)\n"
+                "  sdman [usage|check]   SD tools and read-only checks\n"
+                "  quick [list|pin APP|unpin APP]  Pinned apps\n"
+                "  guide [QUERY]         Search offline help\n"
+                "  diagnostics [show|export]  Metrics and safe report\n");
         return;
     }
 
@@ -1006,6 +1020,9 @@ static void cmd_help(const char *arg) {
         out_str("  tessera           TesseraGrid cellular automata\n");
         out_str("  mandelbrot        Mandelbrot viewer\n");
         out_str("  piano             On-screen piano (PWM audio)\n");
+#ifdef SATCHEL_MEDIA
+        out_str("  music [FOLDER]    Graphical MP3 player (mp3 alias)\n");
+#endif
         out_str("  paint             Pixel-art canvas\n");
         out_str("  sprite            indexed 16x16 sprite editor\n");
         out_str("  dice [N] [S]      Roll N dice with S sides\n");
@@ -1033,6 +1050,7 @@ static void cmd_help(const char *arg) {
         out_str("  hblink HOST:PORT/h/ROOM PATH  Shared LAN applications\n");
         out_str("  fetch URL                HTTP GET to display\n");
         out_str("  wget URL                 HTTP GET to file\n");
+        out_str("  radio HTTP-MP3-URL       Internet radio\n");
         out_str("  weather [location]       Fetch weather\n");
         out_str("  irc HOST PORT NICK CHAN  IRC client\n");
         out_str("  telnet HOST PORT         Telnet client\n");
@@ -1133,7 +1151,10 @@ static void editor_services(void) {
     service_copy(false);
     reminder_t due;
     uint32_t now=sys_time_ms();
-    if(!ui_notice() && job_take_due(&reminders,now,&due))ui_notify(due.message);
+    if (!ui_notice() && job_take_due(&reminders, now, &due)) {
+        ui_notify(due.message);
+        audio_alert(AUDIO_ALERT_REMINDER);
+    }
     if(!ui_fullscreen() && now-refreshed>=1000) {
         refreshed=now;
         _draw_status_bar();
@@ -2093,7 +2114,10 @@ static void cmd_sdcheck(const char *arg) {
         sdcheck_poll_t poll = {sys_time_ms(), sys_time_ms()};
         volume_check_stats_t stats = {0};
         volume_copy_opts_t opts = {.cancelled = _sdcheck_cancelled, .cancelled_ctx = &poll};
+        // The scan is read-only; use the same scoped fast transport as media.
+        sd_media_fast_begin();
         volume_result_t vr = volume_integrity_check(VOLUME_SD, &opts, &stats);
+        sd_media_fast_end();
         out_str("\n");
         if (vr == VOLUME_ERR_CANCELLED) {
             out_str("sdcheck: cancelled, scan incomplete\n");
@@ -2197,6 +2221,66 @@ static void cmd_sleep(void) {
     }
     kbd_set_backlight(saved);
     out_str("\x1b[2J\x1b[H");
+}
+
+/* Stream one explicit, versioned LCD text snapshot over the serial console. */
+static int _hbcapture_write(void *ctx, const uint8_t *data, size_t len) {
+    (void)ctx;
+    if (!g_hw || !g_hw->cdc_write) return -1;
+    size_t done = 0;
+    while (done < len) {
+        size_t remaining = len - done;
+        int n = g_hw->cdc_write(data + done, (uint32_t)remaining);
+        if (n <= 0 || (size_t)n > remaining) return -1;
+        done += (size_t)n;
+        watchdog_update();
+    }
+    return 0;
+}
+
+static bool _hbcapture_cell(void *ctx, uint16_t col, uint16_t row,
+                            uint8_t glyph[HB_CAPTURE_GLYPH_BYTES], uint32_t *fg, uint32_t *bg) {
+    (void)ctx;
+    char ch = ' ';
+    if (!lcd_get_cell_state((int)col, (int)row, &ch, fg, bg)) return false;
+    const uint8_t *font = lcd_font_glyph(ch);
+    if (!font) font = lcd_font_glyph(' ');
+    if (!font) return false;
+    memcpy(glyph, font, HB_CAPTURE_GLYPH_BYTES);
+    return true;
+}
+
+static bool _hbcapture_cancel(void *ctx) {
+    (void)ctx;
+    int c = getchar_timeout_us(0);
+    return c == 0x03 || c == 0x18;
+}
+
+static void cmd_hbcapture(const char *arg) {
+    if (arg && *arg) {
+        out_str("usage: hbcapture\n");
+        _last_exit = 1;
+        return;
+    }
+    if (!g_hw || !g_hw->cdc_write) {
+        out_str("hbcapture: no serial\n");
+        _last_exit = 1;
+        return;
+    }
+    hb_capture_stream_t stream = {
+        .write = _hbcapture_write,
+        .cell = _hbcapture_cell,
+        .cancel = _hbcapture_cancel,
+        .width = LCD_WIDTH,
+        .height = LCD_HEIGHT,
+        .cols = LCD_COLS,
+        .rows = LCD_ROWS,
+    };
+    hb_capture_result_t result = hb_capture_send(&stream);
+    if (result == HB_CAPTURE_OK) return;
+    if (result == HB_CAPTURE_ERR_CANCELLED) out_str("\nhbcapture: cancelled\n");
+    else out_str("\nhbcapture: failed\n");
+    _last_exit = 1;
 }
 
 /* Save the current text-mode display contents to a file (default /SCREEN.TXT). */
@@ -2308,6 +2392,7 @@ bool sys_output_captured(void) {
     X("snake", "apps") X("sprite", "apps") X("terminal", "apps") X("term", "apps") X("tty", "apps") \
     X("serial", "apps") X("rawterm", "apps") X("home", "apps") X("launcher", "apps") X("dashboard", "apps") \
     X("status", "apps") X("sysmon", "apps") X("monitor", "apps") X("prefs", "apps") X("recent", "apps") X("open", "apps") X("settings", "apps") \
+    X("control", "system") X("sdman", "fs") X("quick", "apps") X("guide", "system") X("diagnostics", "system") \
     X("set", "shell") X("todo", "apps") X("tasks", "apps") X("planner", "apps") X("agenda", "apps") \
     X("plan", "apps") X("clock", "time") X("cal", "time") \
     X("calendar", "time") X("basic", "apps") X("tcc", "apps") X("tinyc", "apps") X("script", "shell") \
@@ -2315,6 +2400,7 @@ bool sys_output_captured(void) {
     X("fg", "system") X("bg", "system") X("services", "system") X("startx", "apps") X("remind", "system") X("jobs", "system") X("ps", "system") X("kill", "system") \
     X("shutdown", "system") X("halt", "system") X("poweroff", "system") X("version", "system") \
     X("stopwatch", "apps") X("timer", "apps") X("pomodoro", "apps") X("screenshot", "system") \
+    X("hbcapture", "system") \
     X("unset", "shell") X("watch", "apps") X("diff", "apps") X("env", "shell") X("lock", "apps") \
     X("xxd", "apps") X("strings", "apps") X("yes", "apps") X("tee", "apps") X("tessera", "apps") X("tesseragrid", "apps") \
     X("tetris", "apps") X("galaga", "apps") X("mandelbrot", "apps") X("fractal", "apps") X("piano", "apps") \
@@ -2331,7 +2417,7 @@ bool sys_output_captured(void) {
 #ifdef PICO_CYW43_SUPPORTED
 #define NET_COMMAND_LIST(X) \
     X("wifi", "net") X("ping", "net") X("ifconfig", "net") X("ntp", "net") X("dns", "net") \
-    X("fetch", "net") X("wget", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
+    X("fetch", "net") X("wget", "net") X("radio", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
     X("telnet", "net") X("mpkg", "net") \
     X("hbdir", "net") X("hblink", "net") X("hbget", "net") X("hbput", "net") \
     X("hblife", "net") X("hblifework", "net")
@@ -2339,16 +2425,24 @@ bool sys_output_captured(void) {
 #define NET_COMMAND_LIST(X)
 #endif
 
+#ifdef SATCHEL_MEDIA
+#define MEDIA_COMMAND_LIST(X) X("music", "apps") X("mp3", "apps")
+extern void media_music_app(const char *arg);
+#else
+#define MEDIA_COMMAND_LIST(X)
+#endif
 #define CMD_META_ENTRY(_name, _group) { _name, _group },
 
 static const cmd_meta_t _cmd_registry[] = {
     SHELL_COMMAND_LIST(CMD_META_ENTRY)
     NET_COMMAND_LIST(CMD_META_ENTRY)
+    MEDIA_COMMAND_LIST(CMD_META_ENTRY)
     { NULL, NULL }
 };
 
 #undef CMD_META_ENTRY
 #undef NET_COMMAND_LIST
+#undef MEDIA_COMMAND_LIST
 #undef SHELL_COMMAND_LIST
 
 static const char *palette_pending;
@@ -3286,7 +3380,7 @@ static bool _lazy_link_attempted;
 
 static bool _command_needs_link(const char *cmd) {
     static const char *const names[] = {
-        "ping", "ntp", "dns", "fetch", "wget", "weather", "irc", "telnet",
+        "ping", "ntp", "dns", "fetch", "wget", "radio", "weather", "irc", "telnet",
         "hbdir", "hbget", "hbput", "hblife", "hblifework", "hblink", "mpkg",
     };
     if (!cmd) return false;
@@ -3342,7 +3436,7 @@ static void dispatch_single_no_glob(char *line) {
     /* Separate command from optional argument */
     char *arg = split_arg(line);
 #ifdef PICO_CYW43_SUPPORTED
-    _ensure_link_for(line);
+    if (strcmp(line, "radio") || (arg && *arg)) _ensure_link_for(line);
 #endif
 
     /* Default to success for the chained-operator (&&, ||) bookkeeping.
@@ -3427,6 +3521,10 @@ static void dispatch_single_no_glob(char *line) {
              !strcmp(line, "poweroff")) cmd_shutdown();
     else if (!strcmp(line, "sleep") && (!arg || !*arg)) cmd_sleep();
     else if (!strcmp(line, "screenshot")) cmd_screenshot(arg);
+    else if (!strcmp(line, "hbcapture")) cmd_hbcapture(arg);
+#ifdef SATCHEL_MEDIA
+    else if (!strcmp(line, "music") || !strcmp(line, "mp3")) media_music_app(arg);
+#endif
 #ifdef PICO_CYW43_SUPPORTED
     else if (!strcmp(line, "wifi"))       net_app_wifi(arg);
     else if (!strcmp(line, "ping"))       net_app_ping(arg);
@@ -3441,6 +3539,7 @@ static void dispatch_single_no_glob(char *line) {
     else if (!strcmp(line, "hblink"))     net_app_hblink(arg);
     else if (!strcmp(line, "fetch"))      net_app_fetch(arg);
     else if (!strcmp(line, "wget"))       net_app_wget(arg);
+    else if (!strcmp(line, "radio"))      media_radio_play(arg);
     else if (!strcmp(line, "weather"))    net_app_weather(arg);
     else if (!strcmp(line, "irc"))        net_app_irc(arg);
     else if (!strcmp(line, "netstat"))    net_app_netstat(arg);
@@ -3809,6 +3908,10 @@ int main(void) {
     }
 
     hal_init();
+    /* Bind the workbench and CDC operations before SD probing so serial
+       commands such as hbcapture work on a cardless boot. FAT-backed
+       application settings are still initialized only after a mount. */
+    hw_init();
 
 #ifdef PICO_CYW43_SUPPORTED
     /* GP23 is WL_REG_ON on wireless boards; leave it to the CYW43 SDK. */
@@ -3998,6 +4101,7 @@ int main(void) {
         reminder_t due;
         if (!ui_notice() && job_take_due(&reminders, sys_time_ms(), &due)) {
             ui_notify(due.message);
+            audio_alert(AUDIO_ALERT_REMINDER);
             printf("\r\nReminder %lu: %s\r\n", (unsigned long)due.id, due.message);
         }
         audio_service_poll();
@@ -4008,7 +4112,10 @@ int main(void) {
             int percent = kbd_battery_percent();
             if (percent >= 0) {
                 bool low = percent <= 15 && !kbd_is_charging();
-                if (low && !low_battery) ui_notify("Low battery - save your work");
+                if (low && !low_battery) {
+                    ui_notify("Low battery - save your work");
+                    audio_alert(AUDIO_ALERT_BATTERY);
+                }
                 low_battery = low;
             }
             metrics_sample_battery();

@@ -95,6 +95,12 @@ void lcd_draw_cell(int col, int row, char c, uint32_t fg, uint32_t bg);
 
 /* Read a single text-buffer cell (returns ' ' for out-of-range). */
 char lcd_get_cell(int col, int row);
+/* Read one text cell's character and foreground/background colours as a
+   single Core 1 operation. Returns false for out-of-range cells. */
+bool lcd_get_cell_state(int col, int row, char *ch, uint32_t *fg, uint32_t *bg);
+/* Read the foreground/background colours stored for a text cell. Returns
+   false for out-of-range cells. */
+bool lcd_get_cell_colors(int col, int row, uint32_t *fg, uint32_t *bg);
 
 /* Cross-core serialisation. After Core 1 starts, public LCD operations are
    executed there through its request queue. Use these to keep multi-call

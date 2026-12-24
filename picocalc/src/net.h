@@ -62,6 +62,8 @@ typedef struct net_tcp net_tcp_t;
 net_tcp_t *net_tcp_connect(uint32_t ip, uint16_t port, int timeout_ms);
 int        net_tcp_send(net_tcp_t *conn, const void *data, size_t len);
 int        net_tcp_recv(net_tcp_t *conn, void *buf, size_t cap, int timeout_ms);
+/* >0 bytes, 0 EOF, -1 error, -2 timeout. */
+int        net_tcp_recv_status(net_tcp_t *conn, void *buf, size_t cap, int timeout_ms);
 void       net_tcp_close(net_tcp_t *conn);
 
 /* ---- HTTP GET (simple) ---- */

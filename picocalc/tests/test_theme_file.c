@@ -112,7 +112,7 @@ void test_theme_file(void) {
 
     /* The table is capped; extra palettes are dropped, not overrun. */
     while (scan.count < THEME_SCAN_MAX) {
-        char name[16];
+        char name[24];
         snprintf(name, sizeof name, "T%d.THM", scan.count);
         CHECK(theme_scan_visit(&scan, name, NULL, false));
     }

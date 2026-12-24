@@ -2,6 +2,7 @@
  * apps/app_games.c — Games and toys.
  */
 #include "apps.h"
+#include "audio.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -22,6 +23,15 @@
 #define SNAKE_W          16
 #define SNAKE_H          10
 #define SNAKE_MAX_CELLS  (SNAKE_W * SNAKE_H)
+
+typedef enum { GAME_MOVE, GAME_ACTION, GAME_SCORE, GAME_LOSS, GAME_WIN } game_sound_t;
+static void game_sound(game_sound_t cue) {
+    static const uint16_t hz[] = {440, 740, 988, 130, 1047};
+    static const uint16_t ms[] = {35, 70, 120, 220, 250};
+    audio_note(cue == GAME_LOSS ? AUDIO_WAVE_NOISE : AUDIO_WAVE_TRIANGLE,
+               hz[cue], ms[cue], 100, 3, 30, 0);
+    if (cue == GAME_WIN) audio_note(AUDIO_WAVE_TRIANGLE, 1319, 250, 80, 10, 60, 1);
+}
 
 static uint32_t games_rand_u32(void) {
     static uint32_t state = 0xA5A5F00Du;
@@ -45,6 +55,7 @@ void app_dice(const char *arg) {
         return;
     }
 
+    game_sound(GAME_ACTION);
     int total = 0;
     for (int i = 0; i < count; i++) {
         int roll = (int)(games_rand_u32() % (uint32_t)sides) + 1;
@@ -69,6 +80,7 @@ void app_coin(const char *arg) {
         return;
     }
 
+    game_sound(GAME_ACTION);
     int heads = 0;
     for (int i = 0; i < count; i++) {
         bool is_heads = (games_rand_u32() & 1u) != 0;
@@ -101,10 +113,11 @@ void app_guess(const char *arg) {
         }
 
         turns++;
-        if (guess < target) print_line("Too low");
-        else if (guess > target) print_line("Too high");
+        if (guess < target) { game_sound(GAME_MOVE); print_line("Too low"); }
+        else if (guess > target) { game_sound(GAME_ACTION); print_line("Too high"); }
         else {
             char out[64];
+            game_sound(GAME_WIN);
             snprintf(out, sizeof out, "Correct in %d turns", turns);
             print_line(out);
             return;
@@ -212,6 +225,7 @@ void app_snake(const char *arg) {
             sleep_ms(10);
         }
 
+        if (last_dir >= 0) game_sound(GAME_MOVE);
         if (last_dir == 0) { dx = 0; dy = -1; }
         else if (last_dir == 1) { dx = 0; dy = 1; }
         else if (last_dir == 2) { dx = -1; dy = 0; }
@@ -220,11 +234,13 @@ void app_snake(const char *arg) {
         int nx = sx[0] + dx;
         int ny = sy[0] + dy;
         if (nx < 0 || nx >= SNAKE_W || ny < 0 || ny >= SNAKE_H) {
+            game_sound(GAME_LOSS);
             print_line("snake: wall hit; game over");
             goto snake_done;
         }
         for (int i = 0; i < len; i++) {
             if (sx[i] == nx && sy[i] == ny) {
+                game_sound(GAME_LOSS);
                 print_line("snake: self collision; game over");
                 goto snake_done;
             }
@@ -241,6 +257,7 @@ void app_snake(const char *arg) {
         len = new_len;
 
         if (grow) {
+            game_sound(GAME_SCORE);
             score++;
             snake_spawn_food(&food_x, &food_y, sx, sy, len);
             /* Speed up every 5 points */
@@ -640,28 +657,31 @@ restart:
 
         int ch = sys_getchar();
         if (ch == 'q' || ch == 0x03) return;
-        if (ch == 'r') goto restart;
+        if (ch == 'r') { game_sound(GAME_ACTION); goto restart; }
 
         if (!game_over) {
-            if      (ch == 0xB5 && cy > 0)        cy--;
-            else if (ch == 0xB4 && cy < MS_H - 1) cy++;
-            else if (ch == 0xB6 && cx > 0)        cx--;
-            else if (ch == 0xB7 && cx < MS_W - 1) cx++;
+            if      (ch == 0xB5 && cy > 0)        { cy--; game_sound(GAME_MOVE); }
+            else if (ch == 0xB4 && cy < MS_H - 1) { cy++; game_sound(GAME_MOVE); }
+            else if (ch == 0xB6 && cx > 0)        { cx--; game_sound(GAME_MOVE); }
+            else if (ch == 0xB7 && cx < MS_W - 1) { cx++; game_sound(GAME_MOVE); }
             else if (ch == 'f') {
+                game_sound(GAME_ACTION);
                 if      (state[cy][cx] == 0) state[cy][cx] = 2;
                 else if (state[cy][cx] == 2) state[cy][cx] = 0;
             } else if (ch == '\r' || ch == '\n') {
                 if (state[cy][cx] == 2) continue;
                 if (board[cy][cx] == 9) {
                     state[cy][cx] = 1;
+                    game_sound(GAME_LOSS);
                     game_over = true;
                 } else {
+                    game_sound(GAME_ACTION);
                     ms_reveal_flood(state, board, cx, cy);
                     int still_hidden = 0;
                     for (int y = 0; y < MS_H; y++)
                         for (int x = 0; x < MS_W; x++)
                             if (state[y][x] == 0 && board[y][x] != 9) still_hidden++;
-                    if (still_hidden == 0) { won = true; game_over = true; }
+                    if (still_hidden == 0) { game_sound(GAME_WIN); won = true; game_over = true; }
                 }
             }
         }
@@ -798,7 +818,7 @@ restart:
                 }
             }
         }
-        if (moved) g2048_add_tile(board);
+        if (moved) { game_sound(GAME_ACTION); g2048_add_tile(board); }
     }
 }
 
@@ -935,8 +955,8 @@ void app_tessera(const char *arg) {
             tessera_canvas();
             memset(shown,0,sizeof shown);first=true;break;
         }
-        case ' ':running=!running;last=sys_time_ms();break;
-        case 'n':running=false;tessera_step_once(&grid);if(tracking) (void)tessera_observe(&tracker,&grid);break;
+        case ' ':game_sound(GAME_ACTION);running=!running;last=sys_time_ms();break;
+        case 'n':game_sound(GAME_MOVE);running=false;tessera_step_once(&grid);if(tracking) (void)tessera_observe(&tracker,&grid);break;
         case 't':tracking=!tracking;tessera_reset_tracker(&tracker,&grid);break;
         case 'r':running=false;tessera_random_board(&grid,++seed);tessera_reset_tracker(&tracker,&grid);break;
         case 'i':running=false;tessera_random_board(&grid,seed);tessera_reset_tracker(&tracker,&grid);break;
@@ -947,7 +967,7 @@ void app_tessera(const char *arg) {
         case 's':case 0xB4:y=(y+1u)&63u;break;
         case 'a':case 0xB6:x=(x+63u)&63u;break;
         case 'd':case 0xB7:x=(x+1u)&63u;break;
-        case 'e':case 13:running=false;tg_set(&grid,x,y,!tg_get(&grid,x,y));tessera_reset_tracker(&tracker,&grid);break;
+        case 'e':case 13:game_sound(GAME_ACTION);running=false;tg_set(&grid,x,y,!tg_get(&grid,x,y));tessera_reset_tracker(&tracker,&grid);break;
         case '+':case '=':if(speed<8) ++speed;break;
         case '-':if(speed>1) --speed;break;
         case 'p':running=false;tg_pattern_load(&grid,pattern);
@@ -1085,12 +1105,12 @@ void app_tetris(const char *arg) {
         }
         if(paused) { sleep_ms(15); continue; }
         int dx=(ch=='a'||ch=='A'||ch==0xB6)?-1:(ch=='d'||ch=='D'||ch==0xB7)?1:0;
-        if(dx && block_fits(board,t,r,px+dx,py)) { px+=dx;dirty=true; }
+        if(dx && block_fits(board,t,r,px+dx,py)) { game_sound(GAME_MOVE);px+=dx;dirty=true; }
         if(ch=='w'||ch=='W'||ch==0xB5) {
             int nr=(r+1)%4;
             const int kicks[]={0,-1,1,-2,2};
             for(unsigned i=0;i<sizeof kicks/sizeof kicks[0];i++)
-                if(block_fits(board,t,nr,px+kicks[i],py)) { px+=kicks[i];r=nr;dirty=true;break; }
+                if(block_fits(board,t,nr,px+kicks[i],py)) { game_sound(GAME_ACTION);px+=kicks[i];r=nr;dirty=true;break; }
         }
         uint32_t interval=lines/10>=14?100:800-50*(lines/10);
         bool hard=ch==' ', soft=ch=='s'||ch=='S'||ch==0xB4;
@@ -1113,6 +1133,7 @@ void app_tetris(const char *arg) {
                     if(full) {memmove(board[1],board[0],(size_t)y*BW);memset(board[0],0,BW);cleared++;y++;}
                 }
                 const unsigned points[]={0,100,300,500,800};
+                game_sound(cleared ? GAME_SCORE : GAME_ACTION);
                 score+=points[cleared]*(1+lines/10); lines+=cleared;
                 t=next;next=block_next(bag,&at);r=0;px=3;py=0;
                 over=!block_fits(board,t,r,px,py);
@@ -1122,6 +1143,7 @@ void app_tetris(const char *arg) {
         sleep_ms(10);
     }
     if(over) {
+        game_sound(GAME_LOSS);
         block_label(166,284,"GAME OVER");
         block_label(166,300,"Press any key");
         (void)sys_getchar();
@@ -1191,7 +1213,7 @@ void app_galaga(const char *arg) {
         uint32_t now=sys_time_ms();
         if(ch==' ' && now-fire>=100) {
             for(int i=0;i<4;i++) if(!shots[i].live) {
-                shots[i]=(hb_shot_t){ship+7,278,true};fire=now;break;
+                game_sound(GAME_ACTION);shots[i]=(hb_shot_t){ship+7,278,true};fire=now;break;
             }
         }
         if(now-last<45) {sleep_ms(5);continue;}
@@ -1218,7 +1240,7 @@ void app_galaga(const char *arg) {
         if(dive>=0) {
             dy+=3; dx+=(ship>dx?1:ship<dx?-1:0);
             if(dy>=280) {
-                if(dx<ship+16&&dx+16>ship) {lives--;gal_hud(score,wave,lives);}
+                if(dx<ship+16&&dx+16>ship) {game_sound(GAME_LOSS);lives--;gal_hud(score,wave,lives);}
                 dive=-1;
             }
         }
@@ -1230,7 +1252,7 @@ void app_galaga(const char *arg) {
         if(enemy.live) {
             enemy.y+=4;
             if(enemy.y>=280&&enemy.y<296&&enemy.x>=ship&&enemy.x<ship+16) {
-                enemy.live=false;if(lives) lives--;gal_hud(score,wave,lives);
+                enemy.live=false;game_sound(GAME_LOSS);if(lives) lives--;gal_hud(score,wave,lives);
             } else if(enemy.y>294) enemy.live=false;
         }
         for(int j=0;j<4;j++) if(shots[j].live) {
@@ -1239,7 +1261,7 @@ void app_galaga(const char *arg) {
             for(int i=0;i<GN;i++) if(alive[i]) {
                 int ax=i==dive?dx:fx+(i%8)*30, ay=i==dive?dy:fy+(i/8)*25;
                 if(shots[j].x>=ax&&shots[j].x<ax+16&&shots[j].y<ay+16&&shots[j].y+7>=ay) {
-                    alive[i]=false;shots[j].live=false;remaining--;
+                    game_sound(GAME_SCORE);alive[i]=false;shots[j].live=false;remaining--;
                     score+=(i==dive?150:50+(2-i/8)*25);
                     if(i==dive) dive=-1;
                     gal_hud(score,wave,lives);break;
@@ -1247,6 +1269,7 @@ void app_galaga(const char *arg) {
             }
         }
         if(!remaining) {
+            game_sound(GAME_WIN);
             wave++;remaining=GN;memset(alive,1,sizeof alive);dive=-1;
             fx=32;dir=1;gal_hud(score,wave,lives);
         }

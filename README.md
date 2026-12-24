@@ -1,16 +1,14 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-[Official logo and physical-media label artwork](docs/branding/README.md)
-
 # Satchel/OS 4.0.0
 
 Released December 17, 2026. Independent of ClockworkPi and Raspberry Pi.
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
 
-[Download 4.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v4.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
+[Download 5.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
 
-[Release notes and known limitations](docs/release-4.0/RELEASE-NOTES.md) · [Qualification results](docs/release-4.0/GOLDEN-QUALIFICATION.md) · [Previous 3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v3.2.1)
+[Release notes and known limitations](docs/release-4.0/RELEASE-NOTES.md) · [Qualification results](docs/release-4.0/QUALIFICATION.md) · [Previous 3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v3.2.1)
 
 The released Pico 2 W firmware passed physical flash, rollback and an eight-hour passive hardware monitor; Pico and Pico 2 passed build, size and UF2 checks only.
 
@@ -30,7 +28,7 @@ New to PicoCalc? The [user guide](docs/USER_GUIDE.md) walks through installing t
 
 Download the UF2 that matches the Raspberry Pi board inside your PicoCalc. Choose the file ending in `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`. Hold **BOOTSEL** while connecting USB, then copy the UF2 to the drive that appears. The board reboots automatically.
 
-Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v4.0.0/sd_starter_pack.zip).
+Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v5.0.0/Satchel-OS-5.0.0-SD.zip).
 
 ## A first session
 
@@ -43,3 +41,7 @@ Use `prefs` to change display and editor settings or enable [draft recovery](doc
 Listed under its former name, Pico/OS, in [Awesome PicoCalc](https://github.com/jblanked/awesome-pico-calc#community-projects).
 
 Original Satchel/OS code is [GPL-3.0-only](LICENSE). Earlier MIT grants and third-party licenses remain in effect. See the [legacy license](LICENSE-MIT-LEGACY) and the separate [minimp3 CC0 notice](picocalc/src/media/LICENSE.minimp3). Firmware dependency terms remain applicable.
+
+## Satchel/OS 5.0.0
+
+See the [release notes](docs/release-5.0/RELEASE-NOTES.md) and [Pico 2 W Wi-Fi provisioning guide](docs/release-5.0/WIFI.md).

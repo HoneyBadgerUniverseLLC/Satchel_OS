@@ -10,12 +10,19 @@
 #include <string.h>
 
 #include "apps/app_internal.h"
+#include "audio.h"
+#include "core/audio_levels.h"
+#include "core/datetime.h"
 #include "core/onboarding.h"
 #include "core/theme_file.h"
 #include "kbd.h"
 #include "lcd.h"
 #include "syscall.h"
 #include "ui/ui.h"
+#ifdef PICO_CYW43_SUPPORTED
+#include "net.h"
+#include "netapps.h"
+#endif
 
 #define SETTINGS_FILE    "/SETTINGS.CFG"
 static app_settings_state_t g_settings;
@@ -24,6 +31,7 @@ static bool settings_read_failed;
 static void settings_reset_defaults(void) {
     memset(&g_settings, 0, sizeof g_settings);
     g_settings.backlight = 128;
+    g_settings.master_volume = g_settings.media_volume = 100;
     g_settings.editor_numbers = true;
     g_settings.browser_preview = true;
     g_settings.track_recent = true;
@@ -49,7 +57,10 @@ static void settings_apply_pair(const char *key, const char *value) {
     const char *v = skip_ws(value ? value : "");
     if (!key || !*key) return;
 
-    if (ci_eq(key, "recovery")) {
+    if (ci_eq(key, "timezone")) {
+        int zone = datetime_zone_find(v);
+        if (zone >= 0) g_settings.timezone = (uint8_t)zone;
+    } else if (ci_eq(key, "recovery")) {
         g_settings.recovery = ci_eq(v, "on");
     } else if (ci_eq(key, "recent")) {
         if (ci_eq(v, "on") || ci_eq(v, "off")) g_settings.track_recent = ci_eq(v, "on");
@@ -59,6 +70,12 @@ static void settings_apply_pair(const char *key, const char *value) {
         if (ci_eq(v, "on") || ci_eq(v, "off")) g_settings.browser_preview = ci_eq(v, "on");
     } else if (ci_eq(key, "numbers")) {
         if (ci_eq(v, "on") || ci_eq(v, "off")) g_settings.editor_numbers = ci_eq(v, "on");
+    } else if (ci_eq(key, "volume")) {
+        (void)audio_level_parse(v, &g_settings.master_volume);
+    } else if (ci_eq(key, "mediavolume")) {
+        (void)audio_level_parse(v, &g_settings.media_volume);
+    } else if (ci_eq(key, "alerts")) {
+        if (ci_eq(v, "on") || ci_eq(v, "off")) g_settings.alert_sounds = ci_eq(v, "on");
     } else if (ci_eq(key, "backlight")) {
         /* A damaged preference must not turn off the display on boot. */
         if (!*v) return;
@@ -108,6 +125,8 @@ static void settings_apply_live(void) {
     if (g_settings.backlight < 0) g_settings.backlight = 0;
     if (g_settings.backlight > 255) g_settings.backlight = 255;
     kbd_set_backlight((uint8_t)g_settings.backlight);
+    audio_set_preferences(g_settings.master_volume, g_settings.media_volume,
+                          g_settings.alert_sounds);
     if (*g_settings.home_path) (void)sys_chdir(g_settings.home_path);
     (void)theme_apply_by_name(*g_settings.theme ? g_settings.theme : "noir");
 }
@@ -160,7 +179,8 @@ static bool settings_write(const app_settings_state_t *st, bool verbose) {
     int n = snprintf(buf, APP_READ_MAX,
                      "# Satchel/OS settings\n"
                      "NAME=%s\n"
-                     "BACKLIGHT=%d\n"
+                     "BACKLIGHT=%d\nTIMEZONE=%s\n"
+                     "VOLUME=%u\nMEDIAVOLUME=%u\nALERTS=%s\n"
                      "HOME=%s\n"
                      "NOTES=%s\n"
                      "STARTUP=%s\n"
@@ -172,7 +192,8 @@ static bool settings_write(const app_settings_state_t *st, bool verbose) {
                      "RECENT=%s\n"
                      "RECOVERY=%s\n",
                      *st->device_name ? st->device_name : "PicoCalc",
-                     st->backlight,
+                     st->backlight, datetime_zones[st->timezone],
+                     st->master_volume, st->media_volume, st->alert_sounds ? "on" : "off",
                      *st->home_path ? st->home_path : "/",
                      *st->notes_path ? st->notes_path : "/NOTES.TXT",
                      *st->startup_app ? st->startup_app : "none",
@@ -202,6 +223,27 @@ static bool settings_save(bool verbose) {
     return true;
 }
 
+static void control_wifi(void) {
+#ifdef PICO_CYW43_SUPPORTED
+    const char *rows[] = {"Connect and save", "Connect once", "Reconnect saved",
+                          "Disconnect", "Back"};
+    for (;;) {
+        int pick = ui_menu_accel("Wi-Fi", net_is_connected() ? "Connected" : "Offline",
+                                 rows, "CSRDB", 5, 0);
+        if (pick < 0 || pick == 4) return;
+        static const char *commands[] = {"connect", "once", "reconnect", "disconnect"};
+        sys_clear();
+        net_app_wifi(commands[pick]);
+        ui_line(UI_MUTED, "Press a key to return");
+        kbd_suppress_held();
+        (void)sys_getchar();
+    }
+#else
+    ui_line(UI_MUTED, "Wi-Fi requires Pico 2 W.");
+    (void)sys_getchar();
+#endif
+}
+
 void app_prefs(const char *arg) {
     (void)arg;
     app_settings_state_t *draft = malloc(sizeof *draft);
@@ -209,7 +251,7 @@ void app_prefs(const char *arg) {
     *draft = g_settings;
     int sel = 0, theme = ui_theme_current();
     for (;;) {
-        char labels[7][40];
+        char labels[11][40];
         snprintf(labels[0], 40, "Theme          %.22s", draft->theme);
         snprintf(labels[1], 40, "Backlight      %d", draft->backlight);
         snprintf(labels[2], 40, "Line numbers   %s", draft->editor_numbers ? "On" : "Off");
@@ -217,14 +259,30 @@ void app_prefs(const char *arg) {
         snprintf(labels[4], 40, "Text files     %s", draft->edit_text ? "Editor" : "Reader");
         snprintf(labels[5], 40, "Recent files   %s", draft->track_recent ? "On" : "Off");
         snprintf(labels[6], 40, "SD draft copy  %s", draft->recovery ? "On" : "Off");
-        const char *rows[] = {labels[0], labels[1], labels[2], labels[3], labels[4], labels[5], labels[6],
-                              "Save and close", "Cancel"};
-        sel = ui_menu("Preferences", "Enter changes value", rows, 9, sel);
-        ui_clear();
-        if (sel < 0 || sel == 8) break;
+        snprintf(labels[7], 40, "Master volume  %u%%", draft->master_volume);
+        snprintf(labels[8], 40, "Media volume   %u%%", draft->media_volume);
+        snprintf(labels[9], 40, "Alert sounds   %s", draft->alert_sounds ? "On" : "Off");
+        snprintf(labels[10], 40, "Time zone      %.23s", datetime_zones[draft->timezone]);
+        const char *rows[] = {labels[0], labels[1], labels[2], labels[3], labels[4],
+                              labels[5], labels[6], labels[7], labels[8], labels[9],
+                              labels[10], "Wi-Fi connections", "Save and close", "Cancel"};
+        char status[40];
+        int battery = kbd_battery_percent();
+        const char *wifi = "No Wi-Fi";
+#ifdef PICO_CYW43_SUPPORTED
+        wifi = net_is_connected() ? "Wi-Fi on" : "Wi-Fi off";
+#endif
+        if (battery >= 0 && battery <= 100)
+            snprintf(status, sizeof status, "Battery %d%%  %s", battery, wifi);
+        else snprintf(status, sizeof status, "Battery ?  %s", wifi);
+        sel = ui_menu("Control Center", status, rows, 14, sel);
+        if (sel < 0 || sel == 13) break;
         if (sel == 0 && ui_theme_count() > 0) {
-            theme = (theme+1) % ui_theme_count();
-            copy_cstr(draft->theme, sizeof draft->theme, ui_theme_name(theme));
+            int chosen = ui_theme_choose(theme);
+            if (chosen >= 0) {
+                theme = chosen;
+                copy_cstr(draft->theme, sizeof draft->theme, ui_theme_name(theme));
+            }
         } else if (sel == 1) {
             draft->backlight = draft->backlight >= 255 ? 0 :
                 draft->backlight >= 224 ? 255 : draft->backlight + 32;
@@ -233,12 +291,23 @@ void app_prefs(const char *arg) {
         else if (sel == 4) draft->edit_text = !draft->edit_text;
         else if (sel == 5) draft->track_recent = !draft->track_recent;
         else if (sel == 6) draft->recovery = !draft->recovery;
-        else if (sel == 7) {
+        else if (sel == 7) draft->master_volume = (draft->master_volume + 25) > 100 ?
+            0 : draft->master_volume + 25;
+        else if (sel == 8) draft->media_volume = (draft->media_volume + 25) > 100 ?
+            0 : draft->media_volume + 25;
+        else if (sel == 9) draft->alert_sounds = !draft->alert_sounds;
+        else if (sel == 10) {
+            int zone = ui_menu("Time zone", "Local clock", datetime_zones, DATETIME_ZONE_COUNT, draft->timezone);
+            if (zone >= 0) draft->timezone = (uint8_t)zone;
+        } else if (sel == 11) control_wifi();
+        else if (sel == 12) {
             if (settings_write(draft, true)) {
                 g_settings = *draft;
                 g_settings.loaded = true;
                 if (!g_settings.track_recent) documents_clear();
                 kbd_set_backlight((uint8_t)g_settings.backlight);
+                audio_set_preferences(g_settings.master_volume, g_settings.media_volume,
+                                      g_settings.alert_sounds);
                 (void)theme_apply_by_name(g_settings.theme);
             }
             break;
@@ -254,6 +323,12 @@ static void settings_show(void) {
     ui_label_value("name", *g_settings.device_name ? g_settings.device_name : "PicoCalc");
     snprintf(value, sizeof value, "%d", g_settings.backlight);
     ui_label_value("backlight", value);
+    snprintf(value, sizeof value, "%u%%", g_settings.master_volume);
+    ui_label_value("volume", value);
+    snprintf(value, sizeof value, "%u%%", g_settings.media_volume);
+    ui_label_value("mediavolume", value);
+    ui_label_value("alerts", g_settings.alert_sounds ? "on" : "off");
+    ui_label_value("timezone", datetime_zones[g_settings.timezone]);
     ui_label_value("recovery", g_settings.recovery ? "on" : "off");
     ui_label_value("recent", g_settings.track_recent ? "on" : "off");
     ui_label_value("text", g_settings.edit_text ? "edit" : "read");
@@ -302,10 +377,31 @@ void app_settings(const char *arg) {
 
     s = skip_ws(s);
     if (!*key || !*s) {
-        print_line("usage: settings set [backlight|home|notes|startup|autorun|theme|numbers|preview|text|recent] VALUE");
+        print_line("usage: settings set [backlight|home|notes|startup|autorun|theme|numbers|preview|text|recent|volume|mediavolume|alerts] VALUE");
         return;
     }
 
+    if (ci_eq(key, "timezone")) {
+        int zone = datetime_zone_find(s);
+        if (zone < 0) { print_line("settings: choose a supported time zone in prefs"); return; }
+        uint8_t prev = g_settings.timezone;
+        g_settings.timezone = (uint8_t)zone;
+        if (!settings_save(true)) g_settings.timezone = prev;
+        return;
+    }
+    if (ci_eq(key, "volume") || ci_eq(key, "mediavolume") || ci_eq(key, "alerts")) {
+        unsigned level;
+        bool alerts = ci_eq(key, "alerts");
+        if (alerts ? (!ci_eq(s, "on") && !ci_eq(s, "off")) : !audio_level_parse(s, &level)) {
+            print_line("usage: settings set [volume|mediavolume] 0..100 or alerts on|off");
+            return;
+        }
+        settings_apply_pair(key, s);
+        audio_set_preferences(g_settings.master_volume, g_settings.media_volume,
+                              g_settings.alert_sounds);
+        if (!settings_save(true)) print_line("Sound settings applied for this session.");
+        return;
+    }
     if (ci_eq(key, "text") || ci_eq(key, "recent")) {
         bool text = ci_eq(key, "text");
         if (text ? (!ci_eq(s, "edit") && !ci_eq(s, "read")) : (!ci_eq(s, "on") && !ci_eq(s, "off"))) {
@@ -353,10 +449,15 @@ void app_theme(const char *arg) {
             ui_printf(cur ? UI_SUCCESS : UI_TEXT, "  %c %s\n",
                       cur ? '*' : ' ', n);
         }
-        ui_line(UI_MUTED, "  theme NAME to apply");
+        ui_line(UI_MUTED, "  theme NAME or theme choose");
         return;
     }
 
+    if (strcmp(name, "choose") == 0) {
+        int selected = ui_theme_choose(ui_theme_current());
+        if (selected < 0) { ui_clear(); return; }
+        name = ui_theme_name(selected);
+    }
     if (strcmp(name, "default") == 0) name = "noir";
 
     if (!ui_theme_set(name)) {
@@ -436,7 +537,8 @@ bool app_settings_is_fresh(void) {
     return fat_open(SETTINGS_FILE, &file) == FAT_ERR_NOTFOUND;
 }
 
-bool app_settings_apply_onboarding(const char *name, const char *theme, int backlight) {
+bool app_settings_apply_onboarding(const char *name, const char *theme, int backlight, uint8_t timezone) {
+    if (timezone < DATETIME_ZONE_COUNT) g_settings.timezone = timezone;
     if (name && onboarding_name_valid(name))
         copy_cstr(g_settings.device_name, sizeof g_settings.device_name, name);
     if (theme && *theme) copy_cstr(g_settings.theme, sizeof g_settings.theme, theme);

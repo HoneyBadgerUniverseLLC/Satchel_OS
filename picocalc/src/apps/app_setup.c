@@ -19,6 +19,7 @@
 
 #include "apps/app_internal.h"
 #include "core/onboarding.h"
+#include "core/datetime.h"
 #include "kbd.h"
 #include "lcd.h"
 #include "syscall.h"
@@ -36,16 +37,17 @@ static onboarding_plan_t _plan;
 
 static void _draw_lines(const char *title, const char *progress, const char *const *lines,
                         int count) {
-    ui_clear();
     ui_header(title, progress);
-    for (int i = 0; i < count && i < LCD_ROWS - 4; i++) ui_line(UI_TEXT, lines[i]);
+    for (int i = 0; i < LCD_ROWS - 2; ++i)
+        ui_row(i + 1, i < count ? lines[i] : "", UI_TEXT);
     ui_footer("enter continue  esc skip");
 }
 
 /* Draw the phrase the user is typing, with a caret. */
-static void _draw_name_editor(const char *progress) {
+static void _draw_name_editor(const char *progress, bool initial) {
     char line[LCD_COLS + 1];
     snprintf(line, sizeof line, "> %s_", _state.name);
+    if (!initial) { ui_row(4, line, UI_TEXT); return; }
     const char *const lines[] = {
         "",
         "What should this device be called?",
@@ -76,14 +78,14 @@ static void _step_name(void) {
     char progress[12];
     onboarding_progress(ONBOARDING_STEP_NAME, &_plan, progress, sizeof progress);
 
+    _draw_name_editor(progress, true);
     for (;;) {
-        _draw_name_editor(progress);
         int ch = sys_getchar();
         if (ch == '\r' || ch == '\n') return;
         if (ch == 0x1B || ch == 0x03) return; /* keep the current name */
         if (ch == 0x7F || ch == 0x08) {
             size_t len = strlen(_state.name);
-            if (len > 0) _state.name[len - 1] = '\0';
+            if (len > 0) { _state.name[len - 1] = '\0'; _draw_name_editor(progress, false); }
             continue;
         }
         if (ch < 0x20 || ch > 0x7E) continue;
@@ -98,6 +100,7 @@ static void _step_name(void) {
            never hold something the settings file would reject. */
         if (onboarding_name_valid(candidate)) {
             snprintf(_state.name, sizeof _state.name, "%s", candidate);
+            _draw_name_editor(progress, false);
         }
     }
 }
@@ -106,6 +109,7 @@ static void _step_style(void) {
     char progress[12];
     onboarding_progress(ONBOARDING_STEP_STYLE, &_plan, progress, sizeof progress);
 
+    bool full = true;
     for (;;) {
         const char *theme_name = ui_theme_name(_state.theme_index);
         char theme_line[LCD_COLS + 1];
@@ -132,28 +136,20 @@ static void _step_style(void) {
             "",
             "left/right palette, up/down light",
         };
-        _draw_lines("Appearance", progress, lines, (int)(sizeof lines / sizeof lines[0]));
+        if (full) _draw_lines("Appearance", progress, lines, (int)(sizeof lines / sizeof lines[0]));
+        else { ui_row(4, theme_line, UI_TEXT); ui_row(5, light_line, UI_TEXT); ui_row(7, bar, UI_TEXT); }
 
+        int previous_theme = _state.theme_index;
+        int previous_light = _state.backlight;
         int ch = sys_getchar();
         if (ch == '\r' || ch == '\n' || ch == 0x1B || ch == 0x03) return;
-        if (ch == 0x11 || ch == 'd' || ch == 'l') {
-            onboarding_theme_step(&_state, 1);
-        } else if (ch == 0x12 || ch == 'a' || ch == 'h') {
-            onboarding_theme_step(&_state, -1);
-        } else if (ch == 0x10 || ch == 'w' || ch == 'k') {
-            onboarding_backlight_step(&_state, 32);
-        } else if (ch == 0x0E || ch == 's' || ch == 'j') {
-            onboarding_backlight_step(&_state, -32);
-        } else if (ch == '=' || ch == '+') {
-            onboarding_backlight_step(&_state, 16);
-        } else if (ch == '-' || ch == '_') {
-            onboarding_backlight_step(&_state, -16);
-        }
+        onboarding_style_key(&_state, ch);
 
         /* Live preview: apply the palette and brightness as they change. */
         const char *name = ui_theme_name(_state.theme_index);
-        if (name) (void)ui_theme_set(name);
-        kbd_set_backlight((uint8_t)_state.backlight);
+        full = previous_theme != _state.theme_index;
+        if (full && name) (void)ui_theme_set(name);
+        if (previous_light != _state.backlight) kbd_set_backlight((uint8_t)_state.backlight);
     }
 }
 
@@ -204,9 +200,9 @@ static void _step_done(void) {
     (void)sys_getchar();
 }
 
-static void _finish(void) {
+static void _finish(uint8_t timezone) {
     const char *theme_name = ui_theme_name(_state.theme_index);
-    if (!app_settings_apply_onboarding(_state.name, theme_name, _state.backlight))
+    if (!app_settings_apply_onboarding(_state.name, theme_name, _state.backlight, timezone))
         ui_error("setup", "settings could not be saved; changes apply until reboot");
     (void)write_text_file(SETUP_MARKER, "1\n", "setup");
 }
@@ -225,15 +221,23 @@ void app_setup(const char *arg) {
                     settings->backlight);
     _state.network_configured = false;
 
+    bool old_fullscreen = ui_fullscreen();
+    ui_set_fullscreen(true);
     _step_welcome();
     _step_name();
     _step_style();
+    char progress[12];
+    onboarding_progress(ONBOARDING_STEP_TIMEZONE, &_plan, progress, sizeof progress);
+    int timezone = ui_menu("Time zone", progress, datetime_zones, DATETIME_ZONE_COUNT, settings->timezone);
+    if (timezone < 0) timezone = settings->timezone;
+    ui_set_fullscreen(true);
 #ifdef PICO_CYW43_SUPPORTED
     if (_plan.network) _step_network();
 #endif
     _step_done();
-    _finish();
+    _finish((uint8_t)timezone);
 
+    ui_set_fullscreen(old_fullscreen);
     sys_clear();
     ui_ok("Setup complete");
 }

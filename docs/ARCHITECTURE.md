@@ -229,8 +229,10 @@ hal/hw_ops.h       function-pointer table: uart_*, i2c_*, gpio_*, pwm_*, cdc_*
 hal/hw_pico.c      the only file that calls the Pico SDK for these
 ```
 
-`g_hw` is installed by `hw_init()` in the firmware and by
-`tests/mock_peripherals.c` on the host. The mock keeps real state: output
+`g_hw` is installed by `hw_init()` during early firmware boot, before SD
+probing and independently of the FAT-backed application settings, and by
+`tests/mock_peripherals.c` on the host. This keeps serial workbench commands
+such as `hbcapture` usable when no SD card is mounted. The mock keeps real state: output
 latches, direction bits, pull registers, PWM frequency/duty per pin, UART
 FIFOs, and an I2C device table per bus. `test_workbench.c` drives
 `wb_gpio("5 high")` and friends and then asserts on those registers, so the
@@ -351,8 +353,18 @@ launches it through the `/apps` catalogue (`mapp_run`).
 - `core/json.c` parses the repository index and the install state inside a
   caller-provided arena, so a document is released in one step.
 - `core/mpkg.c` owns the data model: version ordering, kind-to-directory
-  mapping, install-state serialisation, and upgrade planning. It has no
+  mapping, install-state serialisation, upgrade planning, multi-term search,
+  provenance metadata, and safe SD catalogue/artifact path helpers. It has no
   network, filesystem, or display dependency and is covered by host tests.
+- `core/mpkg_install.c` checks a staged BITE header against the running
+  loader's ABI, firmware range, architecture, capabilities, and arena, and
+  runs the staged-file/backup swap transaction with interruption recovery.
+  It also owns the FAT-backed swap context and local-catalogue install path
+  used by the firmware, and host integration tests exercise that same path
+  against the in-memory SD card so every rollback and checksum boundary is
+  covered without a board.
+- `tools/hub/offline_catalog.py` builds an SD catalogue from an index plus
+  artifacts after checking sizes, digests, and path safety.
 - `core/sha256.c` verifies artifacts. It is self-contained rather than
   routed through the TLS library so the digest is independent of the
   mbedTLS configuration. `core/filehash.c` streams a whole file through it,
@@ -434,6 +446,8 @@ run or pay for:
   from hashing the artifact otherwise, because `core/mpkg.c` rejects an entry
   without one.
 - `gallery.py` renders a static catalogue from that index.
+- `offline_catalog.py` verifies and copies an index plus artifacts into a
+  self-contained SD directory for `mpkg catalog PATH` offline installs.
 - `mpkg_check.c` links `core/json.c` and `core/mpkg.c` on the host, so the
   Hub tests load generated output through the firmware's own parser. That
   caught a schema mismatch (unsigned entries being silently dropped) before

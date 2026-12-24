@@ -55,4 +55,58 @@ HB Tetris and HB Galaga are new graphical firmware applications on the developme
 
 ZMODEM, resumable transfers, standalone app deployment, cross-platform qualification, session logging and further integration are future work, not claims about the current release. Native modules are not sandboxed; install only trusted code.
 
+## Opt-in screen capture
+
+`hbcapture` is an explicit firmware shell command that streams one versioned
+snapshot of the LCD text-cell grid over the serial console. Nothing is sent
+unless the command is invoked; there is no background screen stream, timer or
+automatic upload. The capture command is available on every board over the
+existing USB/UART console, not just Wi-Fi builds, and does not require a
+mounted SD card: the hardware/CDC operations are bound during early boot,
+before FAT probing.
+
+Capture the current screen from the host as a PNG:
+
+```sh
+python tools/hb-link/hblink.py --port /dev/cu.usbserial-11220 capture screen.png
+python tools/hb-link/hblink.py --port /dev/cu.usbserial-11220 capture screen.png --timeout 20
+```
+
+The host requests one snapshot, validates a 24-byte big-endian header and a
+4-byte payload CRC-32, renders the 8x16 cell glyphs and RGB666 colours, and
+writes the PNG atomically. Existing destinations are refused before the
+capture request is sent. Wire format version 1 uses magic `HBSN`, kind `1`
+(glyph cells), bounds of 40x20 cells (320x320 pixels), and 22 bytes per cell
+(16-byte glyph bitmap plus foreground and background RGB666). Header and
+payload CRCs, bounded geometry and bounded preamble scanning reject
+corruption, wrong versions and noise. On timeout, corruption or disconnect the
+host does not write a partial file; it cancels an in-flight frame with Ctrl-C
+(or drains a rejected complete frame) and drains the shell prompt so a later
+capture can retry. `make hblink-test` covers the protocol, rendering, PNG
+output, timeout, corruption, disconnect and recovery against synthetic streams.
+
+The text-cell grid tracks each cell's character, foreground and background
+through scrolling and cursor erase/redraw, including a reserved status row:
+clear/scroll operations leave that row's stored cells untouched when the
+status bar is reserved, and the status bar itself is captured as ordinary
+text cells. The host waits for the shell prompt to end with `>`; the default
+`<path> > ` prompt and `PROMPT='%c> '` meet this, while a custom `PROMPT` that
+does not end in `>` times out and is recovered with Ctrl-C.
+
+Limitations: the snapshot covers the LCD text-cell layer (shell text and UI
+cells drawn through the cell buffer). The blinking terminal cursor is an
+overlay drawn after the cell; capture records the stored cell glyph and
+colours, not the cursor pixels, so a frame captured while the block or
+underscore cursor is visible at one cell may differ from the panel at that
+instant. Apps that draw arbitrary pixels directly to the panel or through
+`.mapp` graphics surfaces are not captured. On Pico SDK stdio, `putchar_raw`
+returns the character even when a USB CDC host has stopped reading and the
+driver has discarded output after its timeout, so the firmware cannot report
+mid-stream USB disconnects; the host detects truncation through its timeout
+and CRCs. The screen may contain sensitive text, so run capture only over a
+trusted local connection. Bounded frame deltas and an interactive desktop
+viewer remain future work. This development addition is host-tested and
+build-tested; real PicoCalc serial capture has not yet been physically
+qualified.
+
 **Integration without dependency:** users choose whether to connect, transfer, or archive. Each component remains useful on its own.

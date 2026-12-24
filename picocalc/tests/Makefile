@@ -44,7 +44,10 @@ SOURCES := \
 	$(SRC_DIR)/core/json.c \
 	$(SRC_DIR)/core/sha256.c \
 	$(SRC_DIR)/core/hb_life.c \
+	$(SRC_DIR)/core/hb_capture.c \
+	$(SRC_DIR)/core/lcd_text.c \
 	$(SRC_DIR)/core/mpkg.c \
+	$(SRC_DIR)/core/mpkg_install.c \
 	$(SRC_DIR)/core/theme_file.c \
 	$(SRC_DIR)/core/mapp_image.c \
 	$(SRC_DIR)/core/filehash.c \

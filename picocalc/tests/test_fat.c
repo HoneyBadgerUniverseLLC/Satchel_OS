@@ -311,7 +311,7 @@ static void test_replacement_cuts(bool wide) {
     memset(after, 0xa2, sizeof after);
     const char *path = "/Interrupted document.txt";
     if (wide) {
-        uint8_t (*image)[512] = calloc(F32_SECTORS, 512);
+        uint8_t(*image)[512] = calloc(F32_SECTORS, 512);
         CHECK(image != NULL);
         if (!image) return;
         fake_disk = image;
@@ -386,6 +386,76 @@ static void test_replacement_cuts(bool wide) {
     }
 }
 
+static void test_fat32_scan(void) {
+    uint8_t(*image)[512] = calloc(F32_SECTORS, 512u);
+    CHECK(image != NULL);
+    if (!image) return;
+    uint8_t(*saved_disk)[512] = fake_disk;
+    fake_disk = image;
+    disk_sectors = F32_SECTORS;
+    format_fake_fat32();
+    CHECK_EQ(fat_mount(), FAT_OK);
+    uint8_t payload[1500];
+    for (size_t i = 0; i < sizeof payload; ++i)
+        payload[i] = (uint8_t)(i * 29u + 5u);
+    CHECK_EQ(fat_create("/SCAN.BIN", payload, sizeof payload), FAT_OK);
+    fat_usage_t baseline = {0};
+    CHECK_EQ(fat_get_usage(&baseline), FAT_OK);
+    CHECK(baseline.total_bytes > 0);
+    CHECK_EQ(baseline.used_bytes + baseline.free_bytes, baseline.total_bytes);
+    CHECK(baseline.used_clusters > 0 && baseline.free_clusters > 0);
+    const uint32_t writes_before = fake_write_attempts;
+    fat_usage_t usage = {0};
+    CHECK_EQ(fat_scan_usage(&usage, NULL, NULL), FAT_OK);
+    CHECK_EQ(usage.total_bytes, baseline.total_bytes);
+    CHECK_EQ(usage.used_bytes, baseline.used_bytes);
+    CHECK_EQ(usage.free_bytes, baseline.free_bytes);
+    CHECK_EQ(usage.cluster_count, baseline.cluster_count);
+    CHECK_EQ(usage.used_clusters, baseline.used_clusters);
+    CHECK_EQ(usage.free_clusters, baseline.free_clusters);
+    CHECK(usage.fat32);
+    CHECK_EQ(usage.cluster_count, 65526u);
+    CHECK_EQ(fake_write_attempts, writes_before);
+
+    fat_health_t health = {0};
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_OK);
+    CHECK_EQ(health.fat_copies, 2);
+    CHECK(health.mirroring);
+    CHECK_EQ(health.sectors_checked, F32_FAT);
+    CHECK_EQ(health.invalid_links, 0);
+    CHECK_EQ(health.mirror_mismatches, 0);
+    CHECK_EQ(health.bad_clusters, 0);
+    CHECK_EQ(fake_write_attempts, writes_before);
+    CHECK_EQ(fat_scan_usage(&usage, stop_scan, NULL), FAT_ERR_CANCELLED);
+    CHECK_EQ(fat_scan_health(&health, stop_scan, NULL), FAT_ERR_CANCELLED);
+
+    const unsigned cluster = 1000;
+    const unsigned sector = cluster / 128u;
+    const unsigned entry_off = (cluster % 128u) * 4u;
+    uint8_t *fat1 = &fake_disk[F32_RESERVED + sector][entry_off];
+    uint8_t *fat2 = &fake_disk[F32_RESERVED + F32_FAT + sector][entry_off];
+    fat1[0] = 1;
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_OK);
+    CHECK_EQ(health.invalid_links, 1);
+    CHECK_EQ(health.mirror_mismatches, 1);
+    fat2[0] = 1;
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_OK);
+    CHECK_EQ(health.invalid_links, 1);
+    CHECK_EQ(health.mirror_mismatches, 0);
+    fat1[0] = fat2[0] = 0;
+
+    fake_disk[0][40] |= 0x80;
+    CHECK_EQ(fat_mount(), FAT_OK);
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_ERR_UNSUPPORTED);
+    fake_disk[0][40] &= (uint8_t)~0x80;
+    CHECK_EQ(fat_mount(), FAT_OK);
+    CHECK_EQ(fake_write_attempts, writes_before);
+
+    fake_disk = saved_disk;
+    disk_sectors = FAKE_SECTOR_COUNT;
+    free(image);
+}
+
 void test_fat(void) {
     uint8_t contents[900];
     const uint8_t extra[] = {0xA1, 0xB2, 0xC3, 0xD4};
@@ -440,6 +510,24 @@ void test_fat(void) {
     CHECK_EQ(usage.free_bytes, 0);
     CHECK_EQ(fat_get_usage(&usage), FAT_OK);
     CHECK_EQ(usage.used_bytes + usage.free_bytes, capacity);
+    fat_health_t health;
+    const uint32_t before_health = fake_write_attempts;
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_OK);
+    CHECK_EQ(health.fat_copies, 2);
+    CHECK(health.sectors_checked > 0);
+    CHECK_EQ(health.invalid_links, 0);
+    CHECK_EQ(health.mirror_mismatches, 0);
+    CHECK_EQ(fat_scan_health(&health, stop_scan, NULL), FAT_ERR_CANCELLED);
+    set_u16(fake_disk[1], 4, 1); /* invalid cluster link in FAT1 only */
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_OK);
+    CHECK_EQ(health.invalid_links, 1);
+    CHECK_EQ(health.mirror_mismatches, 1);
+    set_u16(fake_disk[1], 4, 0);
+    fake_read_error_lba = 1 + FAT_SIZE_SECTORS;
+    CHECK_EQ(fat_scan_health(&health, NULL, NULL), FAT_ERR_IO);
+    fake_read_error_lba = -1;
+    CHECK_EQ(fake_write_attempts, before_health);
+    test_fat32_scan();
 
     /* A reset after an interrupted checkpoint must leave a complete
        recoverable draft and the independently saved original. */

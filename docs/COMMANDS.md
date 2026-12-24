@@ -57,6 +57,7 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `true` / `false`           | Exit status helpers (for scripts)                      |
 | `lock`                     | Screen lock with a 4-digit PIN (not encryption)         |
 | `screenshot [file]`        | Save current LCD text cells to a file                  |
+| `hbcapture`                | Stream one explicit versioned LCD text snapshot over serial for HB Link |
 | `cursor [STYLE]`           | Configure shell cursor (`on off block underscore`)   |
 
 ## File System
@@ -178,6 +179,7 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `ntp [server]`                   | Sync RTC from NTP                            |
 | `fetch URL`                      | HTTP or verified HTTPS GET (display body)     |
 | `wget URL FILE`                  | HTTP or verified HTTPS GET to file            |
+| `radio URL`                     | Live HTTP MP3 Internet radio on Pico 2 W; +/- volume, Esc stop |
 | `weather [LOCATION]`             | Fetch weather forecast                       |
 | `irc HOST PORT NICK CHAN`        | Minimal IRC client                           |
 | `telnet HOST PORT`               | Telnet client                                |
@@ -191,26 +193,47 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 
 ### mpkg — package manager
 
-`mpkg` fetches a JSON repository index over certificate-verified HTTPS,
-checks every artifact against its SHA-256 digest, and installs it on the SD
-card. It is compiled only into the Pico 2 W image; other builds answer with a
-one-line explanation and link no download or crypto code.
+`mpkg` fetches a JSON repository index over certificate-verified HTTPS or
+reads a local catalogue from the SD card, checks every artifact against its
+SHA-256 digest, and installs it on the SD card. It is compiled only into the
+Pico 2 W image; other builds answer with a one-line explanation and link no
+download or crypto code.
 
 | Command | Description |
 | --- | --- |
 | `mpkg repo [URL]` | Show or save the index URL in `/MPKG.CFG` |
-| `mpkg update` | Download and cache the index at `/apps/repo.json` |
-| `mpkg list [TEXT]` | List packages; `*` installed, `+` upgrade available |
-| `mpkg info NAME` | Version, size, kind, digest, and install status |
-| `mpkg install NAME [--force]` | Download, verify, and install |
-| `mpkg upgrade [NAME\|--all]` | Upgrade one package or everything installed |
+| `mpkg update` | Download and cache the online index at `/apps/repo.json` |
+| `mpkg catalog [PATH]` | Show the active catalogue or select a local SD index |
+| `mpkg list [TEXT]` | Search name, version, kind, description, publisher and source; `*` installed, `+` upgrade available |
+| `mpkg info NAME` | Version, size, kind, digest, provenance, local compatibility, and install status |
+| `mpkg install NAME [--local\|--trust\|--force]` | Verify and install; native BITE needs confirmation or `--trust` |
+| `mpkg upgrade [NAME\|--all] [--local\|--trust]` | Upgrade one package or everything installed |
 | `mpkg installed` | Packages recorded on this card |
 | `mpkg remove NAME` | Delete the file and its state entry |
-| `mpkg verify` | Re-hash installed files |
+| `mpkg verify` | Re-hash installed files and re-check BITE compatibility |
 
 Destinations are fixed by package kind: `mapp` → `/apps`, `theme` →
 `/themes`, `script` → `/bin`. Installation state lives in
-`/apps/.mpkg-state.json`. A TLS connection needs a PEM CA certificate at
+`/apps/.mpkg-state.json`; `/MPKG.CFG` stores `REPO=` and `CATALOG=`.
+Artifacts install through a staging file and backup swap, so a failed or
+interrupted install restores the previous copy on the next install/remove.
+Native BITE packages are checked against the running firmware's ABI,
+firmware range, architecture, capabilities, and 16 KiB arena before replacing
+an installed file, and require confirmation unless `--trust` is supplied.
+Installing never executes the package.
+
+Offline SD catalogue:
+
+```text
+mpkg catalog /HUB/index.json     # validate and select a local index
+mpkg list
+mpkg install hello --local --trust
+```
+
+`--local` resolves the artifact beside the selected catalogue (for example
+`/HUB/hello.bite`) and never uses the network. Without `--local`, a matching
+local artifact is preferred and HTTPS is used only when it is absent or does
+not match the index. A TLS connection needs a PEM CA certificate at
 `/CA.CRT` and a set clock (`ntp` or `date`).
 
 #### Repository index format
@@ -228,7 +251,9 @@ Destinations are fixed by package kind: `mapp` → `/apps`, `theme` →
       "url": "https://example.org/pkgs/hello-1.0.0.bite",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "size": 4096,
-      "description": "Hello world module"
+      "description": "Hello world module",
+      "publisher": "alice",
+      "source": "https://github.com/alice/hello"
     }
   ]
 }
@@ -238,11 +263,16 @@ Destinations are fixed by package kind: `mapp` → `/apps`, `theme` →
 - `kind` is `mapp`, `theme`, or `script`.
 - `file` is a bare name; path separators and `..` are rejected.
 - `sha256` is the lowercase or uppercase hex digest of the artifact.
-- `size` is optional but recommended: it aborts oversized downloads early.
+- `size` is required and bounded: it aborts oversized downloads early.
+- `publisher` and `source` are optional, self-declared provenance metadata
+  (`source` must be HTTPS). A digest proves the file matches the index; it
+  does not authenticate the publisher or replace trusting the source.
 - Entries that fail validation are skipped and counted; the rest still load.
 
-The index is cached at `/apps/repo.json` and re-read on every command, so
-`mpkg update` is only needed when the repository changes.
+The active catalogue is read on every command. `mpkg update` caches the
+online index at `/apps/repo.json`; `mpkg catalog PATH` selects an SD index
+without copying it, so artifacts stored beside that index can be installed
+offline.
 
 #### Community hub
 
@@ -253,7 +283,11 @@ it with `mpkg repo https://<owner>.github.io/<repo>/index.json`.
 
 `sha256` is mandatory on every entry; the loader silently drops packages
 without one, so the indexer always records a digest (from a published
-`.sha256` sidecar, or by hashing the artifact itself). See
+`.sha256` sidecar, or by hashing the artifact itself). Indexer output also
+records the repository owner and URL as self-declared provenance, and the
+gallery labels digests as integrity checks rather than publisher
+signatures. `tools/hub/offline_catalog.py` packages an index and verified
+artifacts into an SD directory (`index.json` plus package files). See
 [`tools/hub/README.md`](../tools/hub/README.md) and the ready-to-use
 [`tools/hub/template/`](../tools/hub/template) app repository.
 
@@ -419,3 +453,14 @@ Legacy starter demos are no longer shipped; write your own Forth programs.
 | `open FILE` | Open a document by type without executing it |
 | `recent` | Choose a recent document, list paths, reopen by number or clear the list |
 | `settings` / `set` | Global settings app (theme, brightness, etc.)            |
+
+### Satchel/OS 5 workstation tools
+
+| Command | Purpose |
+|---|---|
+| `control` | Control Center, battery and Wi-Fi status, preferences |
+| `sdman` | SD manager, storage use, read-only FAT allocation/mirror check; use `sdman usage` or `sdman check` |
+| `quick` | Persistent pins and recent built-ins; use `quick list`, `quick pin APP`, or `quick unpin APP` |
+| `guide [QUERY]` | Searchable offline help |
+| `diagnostics` | Live system metrics and privacy-safe report; use `diagnostics show` or `diagnostics export` |
+| `music [ABSOLUTE-SD-FOLDER]`, `mp3` | Graphical MP3 library/player (Pico 2 / Pico 2 W) |

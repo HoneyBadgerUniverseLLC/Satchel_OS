@@ -10,6 +10,7 @@
 #include "net.h"
 #include "syscall.h"
 #include "lcd.h"
+#include "ui/ui.h"
 #include "kbd.h"
 #include "credential_vault.h"
 #include "core/sha256.h"
@@ -192,6 +193,49 @@ int net_app_wifi_autoconnect(void) {
  * Helper: read a line from keyboard (blocking, with echo)
  * ============================================================ */
 #include "net_readline_impl.h"
+
+static void wifi_password_draw(const char *pass, bool visible, bool initial) {
+    static bool previous_visible;
+    char row[LCD_COLS + 1];
+    if (initial) {
+        ui_clear();
+        ui_header("Wi-Fi Setup", "");
+        ui_row(2, "Enter network password:", UI_TEXT);
+        memset(row, '-', LCD_COLS);
+        row[0] = row[LCD_COLS - 1] = '+';
+        row[LCD_COLS] = 0;
+        ui_row(4, row, UI_BORDER);
+        ui_row(6, row, UI_BORDER);
+        ui_row(8, "Ctrl+T: show/hide password", UI_TEXT);
+        ui_footer("Enter connect    Esc cancel");
+    }
+    if (initial || previous_visible != visible)
+        ui_row(3, visible ? "VISIBLE" : "Hidden (masked)", UI_TEXT);
+    previous_visible = visible;
+
+    /* Reserve the side borders and a cursor; scroll the tail for long PSKs.
+       Render only to the LCD, never to the serial console. */
+    unsigned len = strlen(pass), cap = LCD_COLS - 3;
+    unsigned start = len > cap ? len - cap : 0;
+    unsigned n = len - start;
+    memset(row, ' ', LCD_COLS);
+    row[0] = row[LCD_COLS - 1] = '|';
+    row[LCD_COLS] = 0;
+    for (unsigned i = 0; i < n; ++i) row[1+i] = visible ? pass[start+i] : '*';
+    row[1+n] = '_';
+    ui_row(5, row, UI_TEXT);
+    mbedtls_platform_zeroize(row, sizeof row);
+}
+
+static int wifi_password(char *pass, int cap) {
+    bool old = ui_fullscreen();
+    ui_set_fullscreen(true);
+    int count = _net_password_read(pass, cap, wifi_password_draw);
+    ui_clear();
+    ui_set_fullscreen(old);
+    if (count < 0) sys_print("Password cancelled or too long.\n");
+    return count;
+}
 
 /* ============================================================
  * wifi — connect, disconnect, scan, status
@@ -389,7 +433,7 @@ void net_app_wifi(const char *arg) {
         if (remember) _wifi_ensure_loaded();
         char ssid[33] = "", pass[65] = "";
         bool selected=manual ? _net_readline("SSID: ",ssid,sizeof ssid,false)>=0 && *ssid : _wifi_pick(ssid);
-        if (!selected || _net_readline("Password: ",pass,sizeof pass,true)<0) {
+        if (!selected || wifi_password(pass,sizeof pass)<0) {
             mbedtls_platform_zeroize(pass,sizeof pass); return;
         }
 

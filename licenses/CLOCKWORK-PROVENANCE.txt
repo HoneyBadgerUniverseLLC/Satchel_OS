@@ -1,0 +1,21 @@
+Clockwork PicoCalc reference provenance
+
+Satchel/OS lcd.c credits the Clockwork lcdspi reference driver.
+Satchel/OS kbd.c credits the Clockwork i2ckbd protocol reference.
+Vendor product site https://www.clockworkpi.com/picocalc states its firmware
+source, schematics and related designs are GPLv3 licensed.
+Current examined upstream repository: https://github.com/clockworkpi/PicoCalc
+Revision 4961fb991cd24b1c85712ab777bd940973951568.
+Relevant references: Code/picocalc_helloworld/lcdspi/lcdspi.c and
+Code/picocalc_helloworld/i2ckbd/i2ckbd.c (and their headers).
+The upstream checkout has no top-level LICENSE or explicit file-level grant in
+the examined examples. On 2026-12-24, Clockwork Tech LLC (Alex Duan)
+confirmed in writing that the files addressed in the LCD/keyboard reference
+code inquiry are GPLv3 and may be modified and commercially redistributed
+with GPLv3 copyleft and original copyright notices retained. The confirmation
+addresses the LCD/keyboard reference code, not other vendor components,
+embedded third-party material or CYW43 firmware. Retain original attribution,
+GPLv3 terms and downstream change notices; include the exact derivative source
+and necessary build/install scripts for distributed firmware. Historical-source
+correspondence and any third-party contributions still require verification.
+Private correspondence is retained outside the distributable source tree.

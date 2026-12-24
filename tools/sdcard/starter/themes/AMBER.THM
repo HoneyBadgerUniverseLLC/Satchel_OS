@@ -1,5 +1,5 @@
 # Amber — warm terminal glow for late-night sessions.
-name = amber
+name = amber-glow
 bg = 140F06
 text = F2DDB2
 muted = A08A5C

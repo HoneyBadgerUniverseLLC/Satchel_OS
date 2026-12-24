@@ -40,10 +40,16 @@ mpkg list
 mpkg install myapp
 ```
 
+`mpkg install` checks the staged BITE header against the running firmware
+and asks for confirmation before installing native code; use `--trust` only
+in scripted installs you already control. An offline copy can be built with
+`tools/hub/offline_catalog.py` and selected with `mpkg catalog /HUB/index.json`.
+
 ## Notes
 
 - `.bite` files are native code with the same privileges as the firmware.
-  Only install apps you trust; the package manager verifies the SHA-256
-  digest from the release published by this workflow.
+  Only install apps you trust. The indexer publishes a SHA-256 digest and
+  self-declared repository metadata; a digest verifies file integrity, not
+  the publisher's identity.
 - Keep the surface at 160×160 or smaller so the app also runs on the
   RP2040 build, which has far less free RAM.

@@ -19,6 +19,7 @@
 #include "hardware/timer.h"
 
 #include "core/mixer.h"
+#include "core/audio_levels.h"
 #include "picocalc_hw.h"
 
 #define AUDIO_SAMPLE_HZ 16000u
@@ -39,6 +40,25 @@ static mixer_t _mixer;
 static struct repeating_timer _mixer_timer;
 static bool _mixer_running;
 static uint _slice_l, _chan_l, _slice_r, _chan_r;
+static volatile uint32_t master_gain = 256, media_gain = 256;
+static volatile uint32_t alerts_enabled;
+
+void audio_set_preferences(unsigned master, unsigned media, bool alerts) {
+    __atomic_store_n(&master_gain, audio_gain(master), __ATOMIC_RELAXED);
+    __atomic_store_n(&media_gain, audio_gain(media), __ATOMIC_RELAXED);
+    __atomic_store_n(&alerts_enabled, alerts ? 1u : 0u, __ATOMIC_RELAXED);
+}
+
+void audio_alert(audio_alert_t kind) {
+    if (!__atomic_load_n(&alerts_enabled, __ATOMIC_RELAXED) ||
+        !__atomic_load_n(&master_gain, __ATOMIC_RELAXED))
+        return;
+    if (kind == AUDIO_ALERT_REMINDER) audio_note(AUDIO_WAVE_TRIANGLE, 740, 180, 125, 8, 45, 3);
+    else if (kind == AUDIO_ALERT_TIMER)
+        audio_note(AUDIO_WAVE_TRIANGLE, 988, 240, 135, 8, 50, 3);
+    else if (kind == AUDIO_ALERT_BATTERY)
+        audio_note(AUDIO_WAVE_TRIANGLE, 392, 220, 115, 8, 50, 3);
+}
 
 static audio_request_t _queue[AUDIO_QUEUE_SIZE];
 static volatile uint32_t _head;
@@ -106,24 +126,34 @@ static void _drain_requests(void) {
 #ifdef SATCHEL_MEDIA
 #include "hardware/sync.h"
 // Core 0 produces samples. Its timer IRQ consumes them. Detach under IRQ mask.
-static uint8_t *volatile stream;
+static audio_frame_t *volatile stream;
 // Count empty ticks only between real samples, excluding silence after EOF.
 static volatile uint32_t producer, consumer, starved, gap;
+static uint32_t stream_capacity, write_index, read_index;
 static volatile bool paused;
-bool audio_stream_start(uint8_t *buffer) {
+bool audio_stream_start_sized(audio_frame_t *buffer, uint32_t capacity) {
     if (!_mixer_running) audio_init();
-    if (!_mixer_running || stream || !buffer) return false;
+    if (!_mixer_running || stream || !buffer || !capacity) return false;
     producer = consumer = starved = gap = 0;
+    stream_capacity = capacity;
+    write_index = read_index = 0;
     paused = false;
     stream = buffer;
     return true;
 }
-bool audio_stream_push(uint8_t sample) {
-    if (producer - consumer >= STREAM_CAPACITY) return false;
-    stream[producer % STREAM_CAPACITY] = sample;
+bool audio_stream_start(audio_frame_t *buffer) {
+    return audio_stream_start_sized(buffer, STREAM_CAPACITY);
+}
+bool audio_stream_push(audio_frame_t sample) {
+    if (!stream || producer - consumer >= stream_capacity) return false;
+    stream[write_index] = sample;
+    if (++write_index == stream_capacity) write_index = 0;
     __compiler_memory_barrier();
     ++producer;
     return true;
+}
+uint32_t audio_stream_queued(void) {
+    return producer - consumer;
 }
 bool audio_stream_empty(void) {
     return producer == consumer;
@@ -143,20 +173,27 @@ static bool _timer_tick(struct repeating_timer *timer) {
     (void)timer;
     _drain_requests();
     uint8_t level = mixer_sample(&_mixer);
+    uint8_t left = level, right = level;
 #ifdef SATCHEL_MEDIA
     if (stream && !paused) {
         if (consumer != producer) {
             starved += gap;
             gap = 0;
-            int sum = (int)level + stream[consumer % STREAM_CAPACITY] - 128;
-            level = (uint8_t)(sum < 0 ? 0 : sum > 255 ? 255 : sum);
+            audio_frame_t pcm = stream[read_index];
+            if (++read_index == stream_capacity) read_index = 0;
+            unsigned gain = __atomic_load_n(&media_gain, __ATOMIC_RELAXED);
+            int l = (int)level + audio_scaled(pcm.left, gain) - 128;
+            int r = (int)level + audio_scaled(pcm.right, gain) - 128;
+            left = (uint8_t)(l < 0 ? 0 : l > 255 ? 255 : l);
+            right = (uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r);
             ++consumer;
         } else if (producer)
             ++gap;
     }
 #endif
-    pwm_set_chan_level(_slice_l, _chan_l, level);
-    pwm_set_chan_level(_slice_r, _chan_r, level);
+    unsigned gain = __atomic_load_n(&master_gain, __ATOMIC_RELAXED);
+    pwm_set_chan_level(_slice_l, _chan_l, audio_scaled(left, gain));
+    pwm_set_chan_level(_slice_r, _chan_r, audio_scaled(right, gain));
     return true;
 }
 

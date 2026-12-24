@@ -649,11 +649,13 @@ struct net_tcp {
     volatile bool   connected;
     volatile bool   error;
     volatile bool   closed;
-    /* Own one accepted pbuf until drained. lwIP retains refused data
-       (ERR_MEM); keep the callback installed to receive FIN and avoid
-       the default callback discarding data or closing the PCB. */
-    struct pbuf    *pending;
+    /* Keep a bounded FIFO of accepted pbufs. A single pending pbuf forced
+       normal TCP bursts into lwIP's delayed ERR_MEM retry path. Bytes are
+       still acknowledged only when consumed, preserving window backpressure. */
+#define NET_TCP_RX_SLOTS 8u
+    struct pbuf    *pending[NET_TCP_RX_SLOTS];
     uint16_t        pending_off;
+    uint8_t         pending_head, pending_count;
 };
 
 /* Statically allocate a small pool of connections */
@@ -676,37 +678,42 @@ static err_t _tcp_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t
         return ERR_OK;
     }
     (void)tpcb;
-    if (c->pending) {
-        /* lwIP retries this pbuf; do not free or acknowledge it here. */
+    if (c->pending_count == NET_TCP_RX_SLOTS) {
+        /* lwIP retains ownership and retries; never acknowledge refused data. */
         return ERR_MEM;
     }
-    c->pending = p;
-    c->pending_off = 0;
+    unsigned tail = (c->pending_head + c->pending_count) % NET_TCP_RX_SLOTS;
+    c->pending[tail] = p;
+    ++c->pending_count;
     return ERR_OK;
 }
 
 /* Copy up to `cap` bytes out of the held segment, acknowledging only what was
    actually handed to the caller. Returns the number of bytes copied. */
 static int _tcp_drain(net_tcp_t *conn, void *buf, size_t cap) {
-    if (!conn || !conn->pending || !buf || cap == 0) return 0;
+    if (!conn || !buf || cap == 0) return 0;
 
-    uint16_t offset = conn->pending_off;
-    uint16_t total = conn->pending->tot_len;
-    if (offset >= total) return 0;
-
-    size_t take = (size_t)(total - offset);
-    if (take > cap) take = cap;
-    pbuf_copy_partial(conn->pending, buf, (u16_t)take, offset);
-    conn->pending_off = (uint16_t)(offset + take);
-
-    /* Each byte is acknowledged once, including the final partial read. */
-    if (conn->pcb) tcp_recved(conn->pcb, (u16_t)take);
-    if (conn->pending_off >= total) {
-        pbuf_free(conn->pending);
-        conn->pending = NULL;
-        conn->pending_off = 0;
+    size_t copied = 0;
+    while (conn->pending_count && copied < cap) {
+        struct pbuf *p = conn->pending[conn->pending_head];
+        uint16_t offset = conn->pending_off;
+        size_t take = (size_t)(p->tot_len - offset);
+        if (take > cap - copied) take = cap - copied;
+        if (take) {
+            pbuf_copy_partial(p, (uint8_t *)buf + copied, (u16_t)take, offset);
+            conn->pending_off = (uint16_t)(offset + take);
+            copied += take;
+            if (conn->pcb) tcp_recved(conn->pcb, (u16_t)take);
+        }
+        if (conn->pending_off == p->tot_len) {
+            pbuf_free(p);
+            conn->pending[conn->pending_head] = NULL;
+            conn->pending_head = (conn->pending_head + 1u) % NET_TCP_RX_SLOTS;
+            --conn->pending_count;
+            conn->pending_off = 0;
+        }
     }
-    return (int)take;
+    return (int)copied;
 }
 
 static void _tcp_err_cb(void *arg, err_t err) {
@@ -811,11 +818,14 @@ static int _net_tcp_recv_impl(net_tcp_t *conn, void *buf, size_t cap,
 
 static void _net_tcp_close_impl(net_tcp_t *conn) {
     if (!conn) return;
-    if (conn->pending) {
-        pbuf_free(conn->pending);
-        conn->pending = NULL;
-        conn->pending_off = 0;
+    while (conn->pending_count) {
+        pbuf_free(conn->pending[conn->pending_head]);
+        conn->pending[conn->pending_head] = NULL;
+        conn->pending_head = (conn->pending_head + 1u) % NET_TCP_RX_SLOTS;
+        --conn->pending_count;
     }
+    conn->pending_head = 0;
+    conn->pending_off = 0;
     if (conn->pcb) {
         tcp_arg(conn->pcb, NULL);
         tcp_recv(conn->pcb, NULL);
@@ -1077,6 +1087,7 @@ typedef enum {
     NET_RPC_TCP_CONNECT,
     NET_RPC_TCP_SEND,
     NET_RPC_TCP_RECV,
+    NET_RPC_TCP_RECV_STATUS,
     NET_RPC_TCP_CLOSE,
     NET_RPC_HTTP_GET,
     NET_RPC_HTTPS_GET,
@@ -1158,6 +1169,10 @@ static void _net_rpc_dispatch(void *context) {
     case NET_RPC_TCP_RECV:
         rpc->result_int = _net_tcp_recv_impl((net_tcp_t *)rpc->p1, rpc->p2,
                                              rpc->size1, rpc->i1);
+        break;
+    case NET_RPC_TCP_RECV_STATUS:
+        rpc->result_int = _net_tcp_recv_status((net_tcp_t *)rpc->p1, rpc->p2,
+                                               rpc->size1, rpc->i1);
         break;
     case NET_RPC_TCP_CLOSE:
         _net_tcp_close_impl((net_tcp_t *)rpc->p1);
@@ -1319,6 +1334,17 @@ int net_tcp_recv(net_tcp_t *conn, void *buf, size_t cap, int timeout_ms) {
     _net_rpc_t rpc = {
         .op = NET_RPC_TCP_RECV, .p1 = conn, .p2 = buf, .size1 = cap,
         .i1 = timeout_ms
+    };
+    core1_call(_net_rpc_dispatch, &rpc);
+    return rpc.result_int;
+}
+
+int net_tcp_recv_status(net_tcp_t *conn, void *buf, size_t cap, int timeout_ms) {
+    if (!conn || !buf || !cap || timeout_ms <= 0) return -1;
+    if (core1_is_worker()) return _net_tcp_recv_status(conn, buf, cap, timeout_ms);
+    _net_rpc_t rpc = {
+        .op = NET_RPC_TCP_RECV_STATUS, .p1 = conn, .p2 = buf,
+        .size1 = cap, .i1 = timeout_ms
     };
     core1_call(_net_rpc_dispatch, &rpc);
     return rpc.result_int;

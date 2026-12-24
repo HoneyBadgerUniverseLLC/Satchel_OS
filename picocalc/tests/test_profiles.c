@@ -13,6 +13,9 @@ void test_profiles(void) {
     settings_reset_defaults();
     CHECK(!settings_load(false));
     CHECK_EQ(g_settings.backlight, 128);
+    CHECK_EQ(g_settings.master_volume, 100);
+    CHECK_EQ(g_settings.media_volume, 100);
+    CHECK(!g_settings.alert_sounds);
     // 3.1 and 3.2 use the same keys and different comment banners.
     const char *headers[] = {"Pico/OS", "Satchel/OS"};
     for (int i = 0; i < 2; ++i) {
@@ -35,6 +38,19 @@ void test_profiles(void) {
         CHECK_EQ(fat_read(&file, after, sizeof after), n);
         CHECK(!memcmp(fixture, after, n));
     }
+    const char sounds[] = "VOLUME=25\nMEDIAVOLUME=50\nALERTS=on\n";
+    CHECK_EQ(fat_write_atomic("/SETTINGS.CFG", (const uint8_t *)sounds, sizeof sounds - 1), FAT_OK);
+    CHECK(settings_load(false));
+    CHECK_EQ(g_settings.master_volume, 25);
+    CHECK_EQ(g_settings.media_volume, 50);
+    CHECK(g_settings.alert_sounds);
+    const char invalid[] = "VOLUME=-1\nMEDIAVOLUME=101\nALERTS=maybe\n";
+    CHECK_EQ(fat_write_atomic("/SETTINGS.CFG", (const uint8_t *)invalid, sizeof invalid - 1),
+             FAT_OK);
+    CHECK(settings_load(false));
+    CHECK_EQ(g_settings.master_volume, 100);
+    CHECK_EQ(g_settings.media_volume, 100);
+    CHECK(!g_settings.alert_sounds);
     const char bad[] = "BACKLIGHT=nonsense\nBACKLIGHT=99999999999999999999\nNAME=Bad\\name\n";
     CHECK_EQ(fat_write_atomic("/SETTINGS.CFG", (const uint8_t *)bad, sizeof bad - 1), FAT_OK);
     CHECK(settings_load(false));

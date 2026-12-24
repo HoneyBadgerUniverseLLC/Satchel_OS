@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC */
 /*
  * probe_util.h — tiny division-free helpers for the ABI probe apps.
  *

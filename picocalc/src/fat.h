@@ -88,6 +88,16 @@ typedef bool (*fat_scan_cb)(uint32_t sector, uint32_t count, void *ctx);
 fat_result_t fat_scan_usage(fat_usage_t *out, fat_scan_cb progress, void *ctx);
 fat_result_t fat_get_usage(fat_usage_t *out);
 
+typedef struct {
+    uint32_t sectors_checked, invalid_links, bad_clusters, mirror_mismatches;
+    uint8_t fat_copies;
+    bool mirroring;
+} fat_health_t;
+/* Read allocation entries and compare mirrored copies; no writes.
+   Not a complete fsck: does not detect all chain cycles, cross-links or orphans.
+   Only FAT volumes with mirroring enabled (or one FAT) are supported. */
+fat_result_t fat_scan_health(fat_health_t *out, fat_scan_cb progress, void *ctx);
+
 /* Write-side API */
 fat_result_t fat_mkdir(const char *path);
 fat_result_t fat_unlink(const char *path);

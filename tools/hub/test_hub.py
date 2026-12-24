@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -19,6 +20,7 @@ sys.path.insert(0, HERE)
 
 import gallery  # noqa: E402
 import indexer  # noqa: E402
+import offline_catalog  # noqa: E402
 
 DIGEST_A = "a" * 64
 DIGEST_B = "b" * 64
@@ -151,6 +153,10 @@ def checks():
     assert entry["sha256"] == DIGEST_A
     assert entry["size"] == 2048
     assert entry["description"] == "A tiny vertical shooter."
+    # Provenance is self-declared metadata copied from repository metadata,
+    # not a signature over the artifact.
+    assert entry["publisher"] == "alice"
+    assert entry["source"] == "https://github.com/alice/shmup"
 
     # 4. Several artifacts of one kind get distinct names; non-artifacts are
     #    dropped.
@@ -210,10 +216,16 @@ def checks():
             {"name": "dup", "version": "1.0.0", "kind": "mapp",
              "file": "g.mapp", "url": "https://x/g.mapp", "sha256": good_sha,
              "size": 100},
+            {"name": "badpub", "version": "1.0.0", "kind": "mapp",
+             "file": "h.mapp", "url": "https://x/h.mapp", "sha256": good_sha,
+             "size": 100, "publisher": 7},
+            {"name": "badsource", "version": "1.0.0", "kind": "mapp",
+             "file": "i.mapp", "url": "https://x/i.mapp", "sha256": good_sha,
+             "size": 100, "source": "http://x"},
         ],
     }
     problems = indexer.validate(bad)
-    assert len(problems) == 8, problems
+    assert len(problems) == 10, problems
     assert any("schema" in p for p in problems)
     assert any("bad kind" in p for p in problems)
     assert any("bare name" in p for p in problems)
@@ -222,6 +234,8 @@ def checks():
     assert any("sha256 is required" in p for p in problems)
     assert any("characters (max 31)" in p for p in problems)
     assert any("duplicate" in p for p in problems)
+    assert any("publisher must be a string" in p for p in problems)
+    assert any("source must be HTTPS" in p for p in problems)
 
     # 10. The command line writes the file and reports the counts.
     with tempfile.TemporaryDirectory() as workdir:
@@ -239,8 +253,11 @@ def checks():
         assert "ok: 3 package(s)" in result.stdout
         assert "/apps/shmup.mapp" in result.stdout
         assert "/themes/ocean.thm" in result.stdout
-        # Every entry now carries a digest, so all three report as signed.
-        assert result.stdout.count("signed") == 3, result.stdout
+        # Every entry now carries a digest; provenance fields are self-declared,
+        # not a publisher signature.
+        assert result.stdout.count("digest") == 3, result.stdout
+        assert "publisher=alice" in result.stdout, result.stdout
+        assert "source=https://github.com/alice/shmup" in result.stdout, result.stdout
 
         # 12. --allow-empty lets a brand new hub publish an empty index,
         #     while the default refuses so CI notices a broken release.
@@ -272,7 +289,9 @@ def checks():
     page = gallery.render(index)
     assert "shmup" in page and "themes-ocean" in page
     assert "mpkg install shmup" in page
-    assert page.count("verified") >= 3
+    assert page.count("digest listed") >= 3
+    assert "self-declared" in page
+    assert "does not authenticate the publisher" in page
 
     hostile = {"schema": 1, "name": "<b>x</b>", "packages": [
         {"name": "evil", "version": "1.0.0", "kind": "mapp", "file": "evil.mapp",
@@ -287,7 +306,90 @@ def checks():
     empty_page = gallery.render({"schema": 1, "packages": []})
     assert "No packages yet" in empty_page
 
-    print("hub tests: 14 scenarios passed")
+    # 14. Offline SD catalogue builder verifies sizes/digests, refuses
+    #     overwrite and unsafe names, and rolls back on a failed write.
+    import hashlib
+    with tempfile.TemporaryDirectory() as workdir:
+        work = Path(workdir)
+        artifacts = work / "artifacts"
+        artifacts.mkdir()
+        data = b"bite-bytes"
+        (artifacts / "hello.bite").write_bytes(data)
+        index = {
+            "schema": 1,
+            "name": "Offline fixture",
+            "packages": [{
+                "name": "hello", "version": "1.0.0", "kind": "mapp",
+                "file": "hello.bite", "url": "https://example.test/hello.bite",
+                "sha256": hashlib.sha256(data).hexdigest(), "size": len(data),
+                "description": "Offline fixture", "publisher": "alice",
+                "source": "https://github.com/alice/hello",
+            }],
+        }
+        index_path = work / "index.json"
+        index_path.write_text(json.dumps(index), encoding="utf-8")
+        out = work / "out"
+        written = offline_catalog.build_offline(index_path, artifacts, out)
+        assert written == out / "index.json"
+        assert json.loads(written.read_text()) == index
+        assert (out / "hello.bite").read_bytes() == data
+        try:
+            offline_catalog.build_offline(index_path, artifacts, out)
+            raise AssertionError("offline catalogue overwrote existing files")
+        except FileExistsError:
+            pass
+        assert (out / "hello.bite").read_bytes() == data
+
+        # Mismatched digest and missing artifact fail without creating output.
+        bad_index = json.loads(json.dumps(index))
+        bad_index["packages"][0]["sha256"] = "0" * 64
+        bad_path = work / "bad-index.json"
+        bad_path.write_text(json.dumps(bad_index), encoding="utf-8")
+        bad_out = work / "bad-out"
+        try:
+            offline_catalog.build_offline(bad_path, artifacts, bad_out)
+            raise AssertionError("offline catalogue accepted a bad digest")
+        except offline_catalog.OfflineCatalogError:
+            pass
+        assert not bad_out.exists()
+
+        empty_artifacts = work / "empty-artifacts"
+        empty_artifacts.mkdir()
+        try:
+            offline_catalog.build_offline(index_path, empty_artifacts, bad_out)
+            raise AssertionError("offline catalogue accepted a missing artifact")
+        except offline_catalog.OfflineCatalogError:
+            pass
+        assert not bad_out.exists()
+
+        # Path traversal and a symlink escaping the artifact root are refused.
+        evil_index = json.loads(json.dumps(index))
+        evil_index["packages"][0]["file"] = "../evil.bite"
+        evil_path = work / "evil-index.json"
+        evil_path.write_text(json.dumps(evil_index), encoding="utf-8")
+        try:
+            offline_catalog.build_offline(evil_path, artifacts, bad_out)
+            raise AssertionError("offline catalogue accepted a traversal name")
+        except offline_catalog.OfflineCatalogError:
+            pass
+        assert not (work / "evil.bite").exists()
+
+        outside = work / "outside.bite"
+        outside.write_bytes(data)
+        link = artifacts / "link.bite"
+        link.symlink_to(outside)
+        link_index = json.loads(json.dumps(index))
+        link_index["packages"][0]["file"] = "link.bite"
+        link_path = work / "link-index.json"
+        link_path.write_text(json.dumps(link_index), encoding="utf-8")
+        try:
+            offline_catalog.build_offline(link_path, artifacts, bad_out)
+            raise AssertionError("offline catalogue followed an escaping symlink")
+        except offline_catalog.OfflineCatalogError:
+            pass
+        assert not bad_out.exists()
+
+    print("hub tests: 15 scenarios passed")
 
 
 if __name__ == "__main__":

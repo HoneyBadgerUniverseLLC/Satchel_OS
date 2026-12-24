@@ -1,12 +1,10 @@
 # Satchel/OS 4.0.0
 
-The final feature release of Satchel/OS. RASH remains the default shell.
-Future work is restricted to bug fixes and necessary reliability, security
-and compatibility corrections. This release is based on 7c64346 with
+RASH remains the default shell. This release is based on 7c64346 with
 the release version-label and packaging changes; the distributed UF2 files
 are the exact tested release images, not a tag-triggered rebuild.
 
-See [Qualification results](GOLDEN-QUALIFICATION.md) for evidence and limitations.
+See [Qualification results](QUALIFICATION.md) for evidence and limitations.
 
 ## Getting started
 

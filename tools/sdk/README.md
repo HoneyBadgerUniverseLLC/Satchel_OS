@@ -1,4 +1,8 @@
+<!-- SPDX-License-Identifier: MIT
+     SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC -->
 # Satchel/OS application SDK
+
+The first-party SDK files identified by MIT SPDX headers, including the public ABI header at `picocalc/src/mapp.h`, are offered under the MIT terms in `tools/sdk/LICENSE`. Satchel/OS firmware and its loader implementation remain GPL-3.0-only. Third-party code retains its original license; the SDK license does not grant rights to third-party material or imply that every application is independent of the GPL.
 
 Build the included sample in seconds with an ARM GNU toolchain and Python 3:
 
@@ -22,7 +26,12 @@ The packer now emits the 128-byte **format v2** header: it declares the
 required ABI version, firmware version range, target architecture, required
 capabilities, arena bounds, and reserved words, all documented in
 [`docs/ABI.md`](../../docs/ABI.md). Format v1 headers (60 bytes) are still
-loaded.
+loaded. `mpkg` validates a staged BITE header against the running loader
+before replacing an installed package, so an incompatible build is reported
+with ABI/firmware/architecture/memory guidance instead of being installed;
+native installs also require explicit confirmation (`--trust` for scripts).
+The package digest verifies the file matches the index; it does not
+authenticate the publisher.
 
 The ABI is append-only. Accept a loader at or above your build's minimum and
 test for the calls you use:

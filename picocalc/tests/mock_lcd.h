@@ -21,3 +21,5 @@ const char *mock_lcd_captured_row(int row);
 /* Cursor state recorded from lcd_cursor_enable() for ownership checks. */
 bool mock_lcd_cursor_enabled(void);
 bool mock_lcd_cursor_block(void);
+
+unsigned mock_lcd_clear_count(void);

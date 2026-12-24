@@ -18,7 +18,8 @@ static const char *INDEX_JSON =
     "  {\"name\": \"hello\", \"version\": \"1.0.0\", \"kind\": \"mapp\","
     "   \"file\": \"hello.mapp\", \"url\": \"https://example.test/hello.mapp\","
     "   \"sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\","
-    "   \"size\": 1024, \"description\": \"Hello world\"},"
+    "   \"size\": 1024, \"description\": \"Hello world\","
+    "   \"publisher\": \"alice\", \"source\": \"https://github.com/alice/hello\"},"
     "  {\"name\": \"ocean\", \"version\": \"2.1\", \"kind\": \"theme\","
     "   \"file\": \"ocean.thm\", \"url\": \"https://example.test/ocean.thm\","
     "   \"sha256\": \"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\","
@@ -75,7 +76,85 @@ void test_mpkg(void) {
     CHECK_EQ(hello->kind, MPKG_KIND_MAPP);
     CHECK_EQ(hello->size, 1024);
     CHECK_STR_EQ(hello->description, "Hello world");
+    CHECK_STR_EQ(hello->publisher, "alice");
+    CHECK_STR_EQ(hello->source, "https://github.com/alice/hello");
     CHECK(mpkg_index_find(&index, "broken") == NULL);
+
+    /* Optional provenance metadata is self-declared: absent stays empty, and
+       malformed values reject only the offending entry. */
+    const mpkg_package_t *ocean_entry = mpkg_index_find(&index, "ocean");
+    CHECK_STR_EQ(ocean_entry->publisher, "");
+    CHECK_STR_EQ(ocean_entry->source, "");
+    json_arena_init(&_arena, _arena_buf, sizeof _arena_buf);
+    const char *bad_meta =
+        "{\"schema\":1,\"packages\":["
+        "{\"name\":\"badpub\",\"version\":\"1\",\"kind\":\"mapp\",\"file\":\"a.mapp\","
+        "\"url\":\"https://e/"
+        "a\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\","
+        "\"size\":10,\"publisher\":7},"
+        "{\"name\":\"badempty\",\"version\":\"1\",\"kind\":\"mapp\",\"file\":\"b.mapp\","
+        "\"url\":\"https://e/"
+        "b\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\","
+        "\"size\":10,\"publisher\":\"\"},"
+        "{\"name\":\"badsource\",\"version\":\"1\",\"kind\":\"mapp\",\"file\":\"c.mapp\","
+        "\"url\":\"https://e/"
+        "c\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\","
+        "\"size\":10,\"source\":\"http://insecure.test/x\"},"
+        "{\"name\":\"longpub\",\"version\":\"1\",\"kind\":\"mapp\",\"file\":\"d.mapp\","
+        "\"url\":\"https://e/"
+        "d\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\","
+        "\"size\":10,\"publisher\":\"" /* 48 chars */
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+        "]}";
+    mpkg_index_t meta_index;
+    CHECK(mpkg_index_load(&meta_index, &_arena, bad_meta, strlen(bad_meta)));
+    CHECK_EQ(meta_index.count, 0);
+    CHECK_EQ(meta_index.rejected, 4);
+
+    /* Multi-term search covers name, version, kind, description and the
+       optional provenance fields (all terms must match somewhere). */
+    CHECK(mpkg_package_matches(hello, "", MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(hello, NULL, MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(hello, "HELLO", MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(hello, "1.0 mapp", MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(hello, "world alice", MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(hello, "github alice", MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(hello, "hello world", MPKG_KIND_MAPP));
+    CHECK(!mpkg_package_matches(hello, "hello", MPKG_KIND_THEME));
+    CHECK(!mpkg_package_matches(hello, "hello missing", MPKG_KIND_UNKNOWN));
+    CHECK(mpkg_package_matches(ocean_entry, "theme", MPKG_KIND_UNKNOWN));
+    CHECK(!mpkg_package_matches(NULL, "hello", MPKG_KIND_UNKNOWN));
+
+    /* Catalogue and local artifact paths stay inside absolute SD paths. */
+    CHECK(mpkg_catalog_path_is_safe("/HUB/INDEX.JSON"));
+    CHECK(mpkg_catalog_path_is_safe("/INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe(NULL));
+    CHECK(!mpkg_catalog_path_is_safe(""));
+    CHECK(!mpkg_catalog_path_is_safe("/"));
+    CHECK(!mpkg_catalog_path_is_safe("HUB/INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe("/HUB/"));
+    CHECK(!mpkg_catalog_path_is_safe("//HUB/INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe("/HUB//INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe("/HUB/./INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe("/HUB/../INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe("/HUB\\INDEX.JSON"));
+    CHECK(!mpkg_catalog_path_is_safe("/HUB/INDEX\n.JSON"));
+    char long_catalog[MPKG_CATALOG_MAX + 8];
+    memset(long_catalog, 'X', sizeof long_catalog - 1);
+    long_catalog[0] = '/';
+    long_catalog[sizeof long_catalog - 1] = '\0';
+    CHECK(!mpkg_catalog_path_is_safe(long_catalog));
+    char local[MPKG_PATH_MAX];
+    CHECK(mpkg_local_artifact_path("/HUB/INDEX.JSON", hello, local, sizeof local));
+    CHECK_STR_EQ(local, "/HUB/hello.mapp");
+    CHECK(mpkg_local_artifact_path("/INDEX.JSON", hello, local, sizeof local));
+    CHECK_STR_EQ(local, "/hello.mapp");
+    CHECK(!mpkg_local_artifact_path("/HUB/../INDEX.JSON", hello, local, sizeof local));
+    CHECK(!mpkg_local_artifact_path("/HUB/INDEX.JSON", hello, local, 4));
+    mpkg_package_t bad_file = *hello;
+    strcpy(bad_file.file, "../evil.mapp");
+    CHECK(!mpkg_local_artifact_path("/HUB/INDEX.JSON", &bad_file, local, sizeof local));
+    CHECK(!mpkg_local_artifact_path("/HUB/INDEX.JSON", NULL, local, sizeof local));
 
     char path[MPKG_PATH_MAX];
     CHECK(mpkg_package_path(hello, path, sizeof path));

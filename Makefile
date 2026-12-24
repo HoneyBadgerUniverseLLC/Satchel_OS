@@ -5,8 +5,9 @@
 #
 
 PICO_DIR = picocalc
-PICO_SDK_TAG = 2.3.1
-PICO_SDK_COMMIT = 079c6f39023649b154152db30f1d781e884879bc
+BUILD_JOBS ?= 2
+PICO_SDK_TAG = cyw43-v2-migration
+PICO_SDK_COMMIT = 055ec2725b7ccdd0c648294d9abe7e48b17fafdc
 PICO_BUILD_DIR ?= $(PICO_DIR)/build
 PICO_BOARD ?= pico
 PICO_PLATFORM ?= rp2040
@@ -15,7 +16,7 @@ PICO_ELF = $(PICO_BUILD_DIR)/PicoOS.elf
 PICO_UF2 = $(PICO_BUILD_DIR)/PicoOS.uf2
 PICOTOOL = $(or $(wildcard $(PICO_BUILD_DIR)/_deps/picotool/picotool),$(shell command -v picotool))
 
-.PHONY: all all-targets picocalc picocalc-pico2 pico2 picocalc-pico2w pico2w picocalc-sdk picocalc-config picocalc-build picocalc-uf2 picocalc-clean picocalc-pico2-clean picocalc-pico2w-clean baseline-report doc-consistency-check command-registry-report command-registry-check quality-check test lint format-check size-report size-baseline size-gate starter-pack flasher-check sim sim-check mdev-test hub-test hub-index clean
+.PHONY: all all-targets picocalc picocalc-pico2 pico2 picocalc-pico2w pico2w picocalc-sdk picocalc-config picocalc-build picocalc-uf2 picocalc-clean picocalc-pico2-clean picocalc-pico2w-clean baseline-report doc-consistency-check command-registry-report command-registry-check quality-check test lint format-check size-report size-baseline size-gate starter-pack flasher-check licensing-package-check sim sim-check sim-sdl-check mdev-test hub-test hblink-test hub-index clean
 
 all: picocalc
 
@@ -62,7 +63,7 @@ picocalc-sdk:
 		SDK_DIR="$(PICO_DIR)/pico-sdk"; \
 		if [ ! -d "$$SDK_DIR/external" ]; then \
 			echo "=== Fetching Pico SDK $(PICO_SDK_TAG) ==="; \
-			git clone --depth 1 --branch "$(PICO_SDK_TAG)" https://github.com/raspberrypi/pico-sdk "$$SDK_DIR"; \
+			git init "$$SDK_DIR" && git -C "$$SDK_DIR" remote add origin https://github.com/raspberrypi/pico-sdk && git -C "$$SDK_DIR" fetch --depth 1 origin "$(PICO_SDK_COMMIT)" && git -C "$$SDK_DIR" checkout --detach FETCH_HEAD || exit 1; \
 		fi; \
 		SDK_COMMIT=$$(git -C "$$SDK_DIR" rev-parse HEAD 2>/dev/null) || { echo "Invalid Pico SDK checkout at $$SDK_DIR" >&2; exit 1; }; \
 		if [ "$$SDK_COMMIT" != "$(PICO_SDK_COMMIT)" ]; then \
@@ -74,7 +75,7 @@ picocalc-sdk:
 			echo "=== Fetching Pico SDK submodules (cyw43-driver, lwip, tinyusb, ...) ==="; \
 			git -C "$$SDK_DIR" submodule update --init --recursive --depth 1; \
 		fi; \
-		PATCH="$(CURDIR)/$(PICO_DIR)/sdk-patches/pico-sdk-2.3.1-picoos.patch"; \
+		PATCH="$(CURDIR)/$(PICO_DIR)/sdk-patches/pico-sdk-cyw43-v2-picoos.patch"; \
 		if (cd "$$SDK_DIR" && git apply --check --reverse < "$$PATCH" >/dev/null 2>&1); then :; \
 		elif (cd "$$SDK_DIR" && git apply --check < "$$PATCH" >/dev/null 2>&1); then (cd "$$SDK_DIR" && git apply < "$$PATCH") || exit 1; \
 		else echo "SDK patch state invalid" >&2; exit 1; fi; \
@@ -91,7 +92,7 @@ picocalc-config:
 
 picocalc-build:
 	@echo "=== Building PicoCalc target ==="
-	@cmake --build "$(PICO_BUILD_DIR)" -j
+	@cmake --build "$(PICO_BUILD_DIR)" --parallel $(BUILD_JOBS)
 
 picocalc-uf2:
 	@echo "=== Generating PicoCalc UF2 ==="
@@ -143,6 +144,11 @@ flasher-check:
 	@echo "=== Checking docs/flasher/index.html ==="
 	@python3 tools/quality/flasher_check.py
 
+# Verify every notice file is retained verbatim in the deterministic starter pack.
+licensing-package-check:
+	@echo "=== Checking licensing notices package ==="
+	@python3 tools/quality/licensing_package_check.py
+
 # SD card starter pack: sample programs, themes, and offline documentation.
 starter-pack:
 	@echo "=== Building SD card starter pack ==="
@@ -180,9 +186,16 @@ sim:
 
 sim-check:
 	@echo "=== Running host simulator checks ==="
+	@$(MAKE) -C tools/sim test-keys
 	@$(MAKE) -C tools/sim APP=hello run=0
 	@$(MAKE) -C tools/sim APP=plasma run=1
 	@python3 -c "import struct; d=open('tools/sim/shots/plasma.png','rb').read(); assert d[:8]==bytes([137,80,78,71,13,10,26,10]); w,h=struct.unpack('>II',d[16:24]); assert (w,h)==(160,160); print('sim-check: plasma screenshot valid')"
+
+# Optional SDL2 viewer contract tests. Requires SDL2 development files; the
+# default headless simulator and quality-check remain dependency-free.
+sim-sdl-check:
+	@echo "=== Running optional SDL simulator checks ==="
+	@$(MAKE) -C tools/sim test-sdl
 
 mdev-test:
 	@echo "=== Testing the mdev XMODEM sender ==="
@@ -192,13 +205,18 @@ hub-test:
 	@echo "=== Testing the Hub indexer against the firmware parser ==="
 	@python3 tools/hub/test_hub.py
 
+hblink-test:
+	@echo "=== Testing HB Link host tools ==="
+	@python3 tools/hb-link/test_print_queue.py
+	@python3 tools/hb-link/test_hblink.py
+
 # Build a repository index for the community hub. Needs network access and,
 # for a useful rate limit, GITHUB_TOKEN.
 hub-index:
 	@echo "=== Building the community package index ==="
 	@python3 tools/hub/indexer.py --out build/index.json
 
-quality-check: baseline-report doc-consistency-check command-registry-check size-report test sim-check mdev-test hub-test
+quality-check: baseline-report doc-consistency-check command-registry-check licensing-package-check size-report test sim-check mdev-test hub-test hblink-test
 	@echo "=== Quality checks passed ==="
 
 clean: picocalc-clean picocalc-pico2-clean picocalc-pico2w-clean

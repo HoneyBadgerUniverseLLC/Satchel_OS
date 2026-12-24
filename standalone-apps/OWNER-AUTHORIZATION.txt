@@ -1,0 +1,1 @@
+2026-12-23: James confirmed HBU owns the necessary rights and authorized GPL-3.0-only for RADIX, UNITDESK, DATEDESK, RESISTOR, FOCUS and COURIER. Original evidence retained unchanged. Local remediation only.

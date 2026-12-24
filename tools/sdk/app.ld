@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC */
 ENTRY(mapp_main)
 
 SECTIONS

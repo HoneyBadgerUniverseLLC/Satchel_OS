@@ -113,6 +113,8 @@ static uint8_t _spc = 0;            /* sectors per cluster           */
 static uint16_t _root_entries = 0;  /* max root entries (FAT16)      */
 static uint32_t _fat_size = 0;      /* FAT size in sectors           */
 static uint32_t _cluster_count = 0; /* total data clusters           */
+static uint8_t _fat_copies;
+static bool _fat_mirroring;
 
 static uint8_t _sector_buf[512];
 
@@ -548,6 +550,8 @@ fat_result_t fat_mount(void) {
         _root_cluster = 0;
     }
 
+    _fat_copies = bpb->num_fats;
+    _fat_mirroring = !_fat32 || !(bpb->ext_flags & 0x80u);
     _mounted = true;
     return FAT_OK;
 }
@@ -722,6 +726,60 @@ fat_result_t fat_scan_usage(fat_usage_t *out, fat_scan_cb progress, void *ctx) {
     out->total_bytes = (uint64_t)_cluster_count * cluster_bytes_u64;
     out->used_bytes = (uint64_t)used_clusters * cluster_bytes_u64;
     out->free_bytes = (uint64_t)free_clusters * cluster_bytes_u64;
+    return FAT_OK;
+}
+
+static uint32_t health_entry(const uint8_t *buf, uint32_t i) {
+    if (_fat32) {
+        uint32_t v;
+        memcpy(&v, buf + i * 4, 4);
+        return v & 0x0fffffffu;
+    }
+    uint16_t v;
+    memcpy(&v, buf + i * 2, 2);
+    return v;
+}
+
+fat_result_t fat_scan_health(fat_health_t *out, fat_scan_cb progress, void *ctx) {
+    if (!out) return FAT_ERR_IO;
+    memset(out, 0, sizeof *out);
+    if (!_mounted) return FAT_ERR_NOTMOUNTED;
+    out->fat_copies = _fat_copies;
+    out->mirroring = _fat_mirroring;
+    if (!_fat_mirroring) return FAT_ERR_UNSUPPORTED;
+    const uint32_t entries = _fat32 ? 128u : 256u;
+    const uint64_t end = (uint64_t)_cluster_count + 2u;
+    uint32_t sectors = (uint32_t)((end + entries - 1) / entries);
+    if (sectors > _fat_size) return FAT_ERR_IO;
+    const uint32_t bad = _fat32 ? 0x0ffffff7u : 0xfff7u;
+    const uint32_t eoc = bad + 1u;
+    uint8_t first[512];
+    for (uint32_t sector = 0; sector < sectors; ++sector) {
+        if (progress && !progress(sector, sectors, ctx)) return FAT_ERR_CANCELLED;
+        fat_result_t r = read_sector(_fat_lba + sector);
+        if (r != FAT_OK) return r;
+        memcpy(first, _sector_buf, sizeof first);
+        for (uint32_t i = 0; i < entries; ++i) {
+            uint64_t cluster = (uint64_t)sector * entries + i;
+            if (cluster < 2 || cluster >= end) continue;
+            uint32_t v = health_entry(first, i);
+            if (v == bad) ++out->bad_clusters;
+            else if (v != 0 && v < eoc &&
+                     (v < 2 || (uint64_t)v >= end || v == cluster || v >= bad - 7u))
+                ++out->invalid_links;
+        }
+        for (uint8_t copy = 1; copy < _fat_copies; ++copy) {
+            r = read_sector(_fat_lba + (uint32_t)copy * _fat_size + sector);
+            if (r != FAT_OK) return r;
+            for (uint32_t i = 0; i < entries; ++i) {
+                uint64_t cluster = (uint64_t)sector * entries + i;
+                if (cluster < 2 || cluster >= end) continue;
+                if (health_entry(first, i) != health_entry(_sector_buf, i))
+                    ++out->mirror_mismatches;
+            }
+        }
+        ++out->sectors_checked;
+    }
     return FAT_OK;
 }
 

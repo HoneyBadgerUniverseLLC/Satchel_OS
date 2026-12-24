@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC */
 /*
  * abi_import_probe.c — Import Table Probe qualification application.
  *

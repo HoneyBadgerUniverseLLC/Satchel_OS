@@ -41,22 +41,37 @@ def _card(entry):
     url = html.escape(entry.get("url", ""))
     size = _human_size(entry.get("size"))
     digest = entry.get("sha256") or ""
-    verified = "verified" if len(digest) == 64 else "unverified"
+    # A digest proves the downloaded file matches the index; it is not a
+    # publisher signature. Keep the label honest.
+    integrity = "digest listed" if len(digest) == 64 else "no digest"
+    badge_class = "verified" if len(digest) == 64 else "unverified"
+    publisher = html.escape(str(entry.get("publisher", "") or ""))
+    source = html.escape(str(entry.get("source", "") or ""))
 
     meta = " · ".join(part for part in (kind, version, size) if part)
+    provenance = ""
+    if publisher or source:
+        parts = []
+        if publisher:
+            parts.append("publisher (self-declared): " + publisher)
+        if source:
+            parts.append('<a href="{0}">{0}</a>'.format(source))
+        provenance = '<p class="source">{}</p>'.format(" · ".join(parts))
     return """
       <article class="card">
         <div class="shot" aria-hidden="true">{initial}</div>
         <h2>{name}</h2>
         <p class="meta">{meta}</p>
         <p class="desc">{description}</p>
-        <p class="badge {verified}">{verified}</p>
+        <p class="badge {badge_class}">{integrity}</p>
+        {provenance}
         <p class="install"><code>mpkg install {name}</code></p>
         <p class="url"><a href="{url}">download {size}</a></p>
       </article>""".format(
         initial=html.escape(name[:1].upper()),
         name=name, meta=html.escape(meta), description=description,
-        verified=verified, url=url, size=size,
+        badge_class=badge_class, integrity=integrity, provenance=provenance,
+        url=url, size=size,
     )
 
 
@@ -114,7 +129,9 @@ PAGE = """<!doctype html>
 <footer>
   Generated from <code>index.json</code> — the same file the PicoCalc
   package manager reads. Repositories opt in with the
-  <code>picoos-app</code> topic.
+  <code>picoos-app</code> topic. A listed digest verifies the downloaded
+  file against this index; it does not authenticate the publisher or
+  replace trusting the source you install from.
 </footer>
 </body>
 </html>

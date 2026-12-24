@@ -365,8 +365,10 @@ It does **not** provide:
 - memory isolation or a sandbox;
 - enforced resource limits beyond the bounded arena and surface budget;
 - privilege separation;
-- attestation or signing (see `mpkg` SHA-256 verification for transport
-  integrity of installed artifacts).
+- attestation or signing. `mpkg` verifies an artifact's SHA-256 and
+  self-declared provenance metadata for integrity and trust prompts, and
+  checks the staged BITE header against the running loader before replacing
+  an installed file; a digest does not authenticate the publisher.
 
 ## 14. Compatibility guarantees
 

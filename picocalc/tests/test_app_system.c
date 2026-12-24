@@ -10,6 +10,7 @@
 #include "test_sd.h"
 #include "syscall.h"
 #include "test_util.h"
+#include "ui/ui.h"
 
 #include <string.h>
 
@@ -103,9 +104,9 @@ void test_app_system(void) {
     }
 
     /* Search Home, open a report, dismiss it, then leave the launcher. */
-    const char *queries[] = {"system info", "settings", "hardware", "packages", "todo"};
-    const char *commands[] = {"sysinfo", "settings", "hw", "mpkg", "todo"};
-    for (int i = 0; i < 5; i++) {
+    const char *queries[] = {"system info", "hardware", "packages", "todo"};
+    const char *commands[] = {"sysinfo", "hw", "mpkg", "todo"};
+    for (int i = 0; i < 4; i++) {
         reset_app();
         for (const char *q = queries[i]; *q; ++q)
             mock_apps_push_key(*q);
@@ -117,6 +118,49 @@ void test_app_system(void) {
         CHECK_STR_EQ(mock_apps_last_command(), commands[i]);
         CHECK(!_sys_more_enabled);
     }
+
+    /* Settings in Home opens the unified Control Center, not a duplicate report.
+       The shell settings command remains available. */
+    reset_app();
+    for (const char *q = "settings"; *q; ++q)
+        mock_apps_push_key(*q);
+    mock_apps_push_key('\r');
+    mock_apps_push_key(27);
+    app_home(NULL);
+    CHECK_EQ(mock_apps_pending_keys(), 0);
+    CHECK_STR_EQ(mock_apps_last_command(), "control");
+    CHECK(!_sys_more_enabled);
+
+    /* Movement must never clear the physical LCD. */
+    reset_app();
+    const char *menu_rows[] = {"First", "Second", "Third"};
+    mock_apps_push_key('j');
+    mock_apps_push_key('j');
+    mock_apps_push_key('k');
+    mock_apps_push_key(27);
+    unsigned clears = mock_lcd_clear_count();
+    CHECK_EQ(ui_menu("Control", "", menu_rows, 3, 0), -1);
+    CHECK_EQ(mock_lcd_clear_count(), clears);
+    CHECK(strstr(mock_lcd_row(3), "> Second") != NULL);
+    reset_app();
+    ui_launcher_row_t menu_view_rows[] = {{"First", "?", "SYS"}, {"Second", "?", "HELP"}};
+    ui_launcher_t menu_view = {.row = menu_view_rows, .count = 2};
+    mock_apps_push_key('j');
+    mock_apps_push_key(27);
+    clears = mock_lcd_clear_count();
+    CHECK_EQ(ui_launcher(&menu_view), -1);
+    CHECK_EQ(mock_lcd_clear_count(), clears);
+    CHECK(strstr(mock_lcd_row(4), "Second") != NULL);
+    CHECK(strstr(mock_lcd_row(4), "HELP") != NULL);
+
+    /* A category tag must never erase the launcher title. */
+    reset_app();
+    ui_launcher_row_t row = {"Files and storage", "?", "HELP"};
+    ui_launcher_t view = {.row = &row, .count = 1, .title = "Offline Help"};
+    mock_apps_push_key(27);
+    CHECK_EQ(ui_launcher(&view), -1);
+    CHECK(strstr(mock_lcd_row(3), "Files and storage") != NULL);
+    CHECK(strstr(mock_lcd_row(3), "HELP") != NULL);
 
     /* Stopwatch keeps its header, live time and lap list on screen. */
     reset_app();

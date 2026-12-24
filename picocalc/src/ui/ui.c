@@ -34,8 +34,8 @@ static const ui_theme_t _themes[] = {
     {
         "paper",
         {
-            C(0xF7, 0xF5, 0xEF), C(0x1E, 0x23, 0x28), C(0x6B, 0x72, 0x80),
-            C(0x1D, 0x6F, 0xB8), C(0x1B, 0x7F, 0x3A), C(0x9A, 0x6B, 0x00),
+            C(0xF7, 0xF5, 0xEF), C(0x1E, 0x23, 0x28), C(0x60, 0x67, 0x75),
+            C(0x1D, 0x6F, 0xB8), C(0x1B, 0x7F, 0x3A), C(0x8D, 0x60, 0x00),
             C(0xB3, 0x26, 0x1E), C(0xC9, 0xC4, 0xB8), C(0xFF, 0xFF, 0xFF),
             C(0x1E, 0x23, 0x28), C(0x1D, 0x6F, 0xB8), C(0xFF, 0xFF, 0xFF),
             C(0xE4, 0xE0, 0xD5), C(0x3B, 0x41, 0x48),
@@ -54,21 +54,21 @@ static const ui_theme_t _themes[] = {
     {
         "amber",
         {
-            C(0x10, 0x0A, 0x00), C(0xFF, 0xB0, 0x00), C(0xA6, 0x6B, 0x00),
+            C(0x10, 0x0A, 0x00), C(0xFF, 0xB0, 0x00), C(0xB8, 0x85, 0x24),
             C(0xFF, 0xD1, 0x66), C(0xFF, 0xC3, 0x4D), C(0xFF, 0xE0, 0x8A),
             C(0xFF, 0x5C, 0x5C), C(0x4A, 0x2E, 0x00), C(0x1C, 0x12, 0x00),
             C(0xFF, 0xB0, 0x00), C(0xFF, 0xB0, 0x00), C(0x10, 0x0A, 0x00),
-            C(0x1C, 0x12, 0x00), C(0xA6, 0x6B, 0x00),
+            C(0x1C, 0x12, 0x00), C(0xB8, 0x85, 0x24),
         },
     },
     {
         "cyan",
         {
-            C(0x00, 0x0B, 0x10), C(0x00, 0xD8, 0xE8), C(0x00, 0x86, 0x96),
+            C(0x00, 0x0B, 0x10), C(0x00, 0xD8, 0xE8), C(0x14, 0x97, 0xA3),
             C(0x6B, 0xE8, 0xFF), C(0x6B, 0xFF, 0xC4), C(0xFF, 0xD2, 0x4A),
             C(0xFF, 0x6B, 0x6B), C(0x00, 0x3A, 0x45), C(0x00, 0x16, 0x1C),
             C(0x00, 0xD8, 0xE8), C(0x00, 0xD8, 0xE8), C(0x00, 0x0B, 0x10),
-            C(0x00, 0x16, 0x1C), C(0x00, 0x86, 0x96),
+            C(0x00, 0x16, 0x1C), C(0x14, 0x97, 0xA3),
         },
     },
     {
@@ -84,11 +84,11 @@ static const ui_theme_t _themes[] = {
     {
         "matrix",
         {
-            C(0x00, 0x05, 0x00), C(0x3C, 0xFF, 0x3C), C(0x1B, 0x8A, 0x1B),
+            C(0x00, 0x05, 0x00), C(0x3C, 0xFF, 0x3C), C(0x27, 0x9B, 0x28),
             C(0x9C, 0xFF, 0x7A), C(0x3C, 0xFF, 0x3C), C(0xFF, 0xD2, 0x4A),
             C(0xFF, 0x5C, 0x5C), C(0x10, 0x3A, 0x10), C(0x00, 0x0E, 0x00),
             C(0x3C, 0xFF, 0x3C), C(0x3C, 0xFF, 0x3C), C(0x00, 0x05, 0x00),
-            C(0x00, 0x0E, 0x00), C(0x1B, 0x8A, 0x1B),
+            C(0x00, 0x0E, 0x00), C(0x27, 0x9B, 0x28),
         },
     },
     {
@@ -119,6 +119,66 @@ static const ui_theme_t _themes[] = {
             C(0xFF, 0x33, 0x33), C(0x80, 0x80, 0x80), C(0x1A, 0x1A, 0x1A),
             C(0xFF, 0xFF, 0xFF), C(0xFF, 0xFF, 0x00), C(0x00, 0x00, 0x00),
             C(0x1A, 0x1A, 0x1A), C(0xFF, 0xFF, 0xFF),
+        },
+    },
+    {
+        "linen",
+        {
+            C(0xFB, 0xF5, 0xE7), C(0x29, 0x25, 0x1D), C(0x63, 0x57, 0x47),
+            C(0x7D, 0x45, 0x17), C(0x22, 0x64, 0x3A), C(0x83, 0x57, 0x00),
+            C(0xA1, 0x27, 0x31), C(0xB4, 0xA0, 0x81), C(0xF2, 0xE8, 0xD5),
+            C(0x29, 0x25, 0x1D), C(0x83, 0x4C, 0x25), C(0xFF, 0xFF, 0xFF),
+            C(0xE8, 0xDC, 0xC3), C(0x49, 0x3A, 0x29),
+        },
+    },
+    {
+        "sky",
+        {
+            C(0xF2, 0xF8, 0xFC), C(0x17, 0x2C, 0x42), C(0x4F, 0x66, 0x7D),
+            C(0x15, 0x57, 0x9D), C(0x21, 0x6B, 0x46), C(0x80, 0x57, 0x00),
+            C(0xA8, 0x27, 0x35), C(0x91, 0xAB, 0xC4), C(0xE1, 0xEF, 0xF8),
+            C(0x17, 0x2C, 0x42), C(0x17, 0x5A, 0x91), C(0xFF, 0xFF, 0xFF),
+            C(0xD5, 0xE6, 0xF2), C(0x27, 0x3E, 0x53),
+        },
+    },
+    {
+        "sage",
+        {
+            C(0xF1, 0xF6, 0xEC), C(0x24, 0x36, 0x29), C(0x53, 0x65, 0x53),
+            C(0x23, 0x5B, 0x43), C(0x21, 0x5B, 0x32), C(0x80, 0x55, 0x00),
+            C(0x99, 0x2A, 0x38), C(0x9A, 0xAE, 0x99), C(0xE3, 0xED, 0xDC),
+            C(0x24, 0x36, 0x29), C(0x2F, 0x65, 0x4B), C(0xFF, 0xFF, 0xFF),
+            C(0xD4, 0xE3, 0xCB), C(0x31, 0x47, 0x39),
+        },
+    },
+    {
+        "lavender",
+        {
+            C(0xF8, 0xF3, 0xFA), C(0x30, 0x26, 0x3C), C(0x66, 0x56, 0x6E),
+            C(0x65, 0x42, 0x8C), C(0x23, 0x63, 0x3F), C(0x80, 0x56, 0x00),
+            C(0xA4, 0x2D, 0x46), C(0xB3, 0xA0, 0xC5), C(0xEE, 0xE5, 0xF5),
+            C(0x30, 0x26, 0x3C), C(0x71, 0x4C, 0x91), C(0xFF, 0xFF, 0xFF),
+            C(0xE1, 0xD5, 0xED), C(0x44, 0x34, 0x54),
+        },
+    },
+    {
+        "graphite",
+        {
+            C(0xFF, 0xFF, 0xFF), C(0x17, 0x19, 0x1C), C(0x51, 0x58, 0x5E),
+            C(0x26, 0x3A, 0x50), C(0x1D, 0x62, 0x40), C(0x78, 0x4D, 0x00),
+            C(0x9E, 0x20, 0x30), C(0x96, 0x9D, 0xA4), C(0xF0, 0xF2, 0xF4),
+            C(0x17, 0x19, 0x1C), C(0x30, 0x3B, 0x48), C(0xFF, 0xFF, 0xFF),
+            C(0xDD, 0xE2, 0xE7), C(0x27, 0x30, 0x3A),
+        },
+    },
+    {
+        "deep-ocean",
+        {
+            C(0x08, 0x1C, 0x2A), C(0xE3, 0xF1, 0xF7), C(0x9C, 0xB6, 0xC7),
+            C(0x65, 0xCE, 0xDC), C(0x8D, 0xE3, 0xAD), C(0xF1, 0xCA, 0x6A),
+            C(0xFF, 0x92, 0x96), C(0x52, 0x75, 0x8B), C(0x10, 0x2B, 0x3B),
+            C(0xE3, 0xF1, 0xF7), C(0x63, 0xC7, 0xD6), C(0x0B, 0x22, 0x30),
+            C(0x11, 0x2D, 0x3D), C(0xBD, 0xD7, 0xE5),
         },
     },
 };
@@ -163,7 +223,7 @@ int ui_theme_current(void) { return _current; }
 const char *ui_theme_current_name(void) { return ui_theme_name(_current); }
 
 uint32_t ui_color(ui_role_t role) {
-    if (role >= UI_ROLE_COUNT) return LCD_WHITE;
+    if ((unsigned)role >= UI_ROLE_COUNT) return LCD_WHITE;
     if (_current < THEME_COUNT) return _themes[_current].color[role];
     int user = _current - THEME_COUNT;
     if (user >= 0 && user < _user_theme_count && _user_themes[user].used)
@@ -196,6 +256,12 @@ void ui_theme_clear_user(void) {
 
 int ui_theme_register(const char *name, const uint32_t color[UI_ROLE_COUNT]) {
     if (!name || !*name || !color) return -1;
+    if (strlen(name) >= THEME_FILE_NAME_MAX || !strcmp(name, "default") ||
+        !strcmp(name, "choose")) return -1;
+    // Avoid names that resolve differently via the shell and preferences.
+    for (int i = 0; i < THEME_COUNT; ++i)
+        if (strcmp(name, _themes[i].name) == 0) return -1;
+
     for (int i = 0; i < _user_theme_count; i++) {
         if (!_user_themes[i].used || strcmp(_user_themes[i].name, name) != 0) continue;
         memcpy(_user_themes[i].color, color, sizeof _user_themes[i].color);
@@ -232,6 +298,13 @@ bool ui_theme_set(const char *name) {
     return false;
 }
 
+int ui_theme_choose(int initial) {
+    const char *names[THEME_COUNT + UI_USER_THEMES_MAX];
+    int count = ui_theme_count();
+    for (int i = 0; i < count; ++i) names[i] = ui_theme_name(i);
+    return ui_menu("Themes", "Select a palette", names, count, initial);
+}
+
 /* ---- Printing ---------------------------------------------------------- */
 
 void ui_print(ui_role_t role, const char *s) {
@@ -259,6 +332,17 @@ void ui_printf(ui_role_t role, const char *fmt, ...) {
 /* ---- Primitives -------------------------------------------------------- */
 
 void ui_clear(void) { lcd_cls(ui_bg()); }
+
+/* Replace one text row directly; never blank the entire LCD while typing. */
+void ui_row(int row, const char *text, ui_role_t role) {
+    if (row < 0 || row >= LCD_ROWS) return;
+    uint32_t fg = ui_color(role), bg = ui_bg();
+    size_t len = text ? strlen(text) : 0;
+    lcd_lock();
+    for (int c = 0; c < LCD_COLS; ++c)
+        lcd_draw_cell(c, row, (size_t)c < len ? text[c] : ' ', fg, bg);
+    lcd_unlock();
+}
 
 void ui_rule(int col) {
     char line[LCD_COLS + 1];
@@ -387,19 +471,20 @@ static int _menu_impl(const char *title, const char *subtitle, const char *const
     int sel = initial;
     if (sel < 0) sel = 0;
     if (sel >= count) sel = count - 1;
-    int first = 0;
+    int first = 0, drawn_first = -1, drawn_sel = -1;
+    ui_header(title ? title : "", subtitle ? subtitle : "");
+    ui_row(1, "", UI_TEXT);
+    ui_footer("Up/Down  Enter open  Esc/Ctrl-X back");
 
     for (;;) {
         if (sel < first) first = sel;
         if (sel >= first + visible) first = sel - visible + 1;
 
-        ui_clear();
-        ui_header(title ? title : "", subtitle ? subtitle : "");
-
         for (int row = 0; row < visible; row++) {
             int idx = first + row;
             int y = top_row + row;
-            if (idx >= count) break;
+            if (first == drawn_first && idx != sel && idx != drawn_sel) continue;
+            if (idx >= count) { ui_row(y, "", UI_TEXT); continue; }
 
             char line[LCD_COLS + 1];
             snprintf(line, sizeof line, "%c %-*.*s", idx == sel ? '>' : ' ',
@@ -414,9 +499,8 @@ static int _menu_impl(const char *title, const char *subtitle, const char *const
             lcd_unlock();
         }
 
-        char hint[48];
-        snprintf(hint, sizeof hint, "Up/Down  Enter open  Esc/Ctrl-X back");
-        ui_footer(hint);
+        drawn_first = first;
+        drawn_sel = sel;
 
         int ch = sys_getchar();
         if (ch == 'q' || ch == 'Q' || ch == 0x1B || ch == 0x18 || ch == 0x03) break;
@@ -473,7 +557,8 @@ static void _launcher_row(int row, const char *text, int x, int width, uint32_t 
         if (len > width) len = width;
         if (x >= 0 && x + len <= LCD_COLS) memcpy(cells + x, text, (size_t)len);
     }
-    for (int c = 0; c < LCD_COLS; c++) lcd_draw_cell(c, row, cells[c], fg, bg);
+    for (int c = x; c >= 0 && c < LCD_COLS && c < x + width; c++)
+        lcd_draw_cell(c, row, cells[c], fg, bg);
 }
 
 int ui_launcher(ui_launcher_t *view) {
@@ -495,24 +580,25 @@ int ui_launcher(ui_launcher_t *view) {
     const int visible = list_bottom - list_top + 1;
     int sel = view->selected;
     if (sel < 0 || sel >= view->count) sel = 0;
-    int first = 0;
+    int first = 0, drawn_first = -1, drawn_sel = -1;
     int result = -1;
+    char bar[LCD_COLS + 1];
+    snprintf(bar, sizeof bar, " / %s", query);
+    _launcher_row(1, bar, 0, LCD_COLS, ui_color(UI_MUTED), ui_bg());
+    ui_row(2, "", UI_TEXT);
+    ui_footer(view->footer ? view->footer : (view->commands ? "Type filter  Enter insert  Esc back" : "Filter  Enter run  Esc back"));
 
     for (;;) {
         if (sel < first) first = sel;
         if (sel >= first + visible) first = sel - visible + 1;
 
-        ui_clear();
         char counter[24];
         snprintf(counter, sizeof counter, "%d/%d", sel + 1, view->count);
-        ui_header(view->commands ? "Command palette" : "Satchel/OS", counter);
-
-        char bar[LCD_COLS + 1];
-        snprintf(bar, sizeof bar, " / %s", query);
-        _launcher_row(1, bar, 0, LCD_COLS, ui_color(UI_MUTED), ui_bg());
+        ui_header(view->title ? view->title : (view->commands ? "Command palette" : "Satchel/OS"), counter);
 
         for (int row = 0; row < visible; row++) {
             int idx = first + row;
+            if (first == drawn_first && idx != sel && idx != drawn_sel) continue;
             if (idx >= view->count) {
                 _launcher_row(list_top + row, "", 0, LCD_COLS, ui_color(UI_TEXT), ui_bg());
                 continue;
@@ -530,14 +616,12 @@ int ui_launcher(ui_launcher_t *view) {
             _launcher_row(list_top + row, line, 0, LCD_COLS - 5, fg, bg);
 
             const char *tag = view->row[idx].tag;
-            if (tag && *tag) {
-                _launcher_row(list_top + row, tag, LCD_COLS - 5, 5,
-                              selected ? ui_color(UI_SELECT_TEXT) : ui_color(UI_MUTED), bg);
-            }
+            _launcher_row(list_top + row, tag ? tag : "", LCD_COLS - 5, 5,
+                          selected ? ui_color(UI_SELECT_TEXT) : ui_color(UI_MUTED), bg);
         }
 
-        ui_footer(view->commands ? "Type filter  Enter insert  Esc back" : "Filter  Enter run  Esc back");
-
+        drawn_first = first;
+        drawn_sel = sel;
         int ch = sys_getchar();
         if ((!view->commands && ch == 'q') || ch == 0x1B || ch == 0x03) break;
         if (ch == 0x10 || ch == 0xB5 || (!view->commands && ch == 'k')) {
@@ -552,6 +636,8 @@ int ui_launcher(ui_launcher_t *view) {
             if (len > 0) {
                 query[len - 1] = '\0';
                 if (view->query_changed) { *view->query_changed = true; break; }
+                snprintf(bar, sizeof bar, " / %s", query);
+                _launcher_row(1, bar, 0, LCD_COLS, ui_color(UI_MUTED), ui_bg());
             }
         } else if (ch >= 0x20 && ch < 0x7F) {
             size_t len = strlen(query);
@@ -559,6 +645,8 @@ int ui_launcher(ui_launcher_t *view) {
                 query[len] = (char)ch;
                 query[len + 1] = '\0';
                 if (view->query_changed) { *view->query_changed = true; break; }
+                snprintf(bar, sizeof bar, " / %s", query);
+                _launcher_row(1, bar, 0, LCD_COLS, ui_color(UI_MUTED), ui_bg());
             }
         }
     }

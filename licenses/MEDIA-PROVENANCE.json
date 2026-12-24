@@ -1,0 +1,23 @@
+[
+  {
+    "path": "MUSIC/RADIO.MP3",
+    "sha256": "61d7df8675c77d84cb67df62e7284dd466d1865d0ca0b1dfeb91b175c0da7379",
+    "source": "Kimiko_Ishizaka_-_05_-_Variatio_4_a_1_Clav.mp3",
+    "license": "CC0-1.0",
+    "archive_sha1": "803b27d12b923d3c4648460a1892177b639a4911"
+  },
+  {
+    "path": "MUSIC/BACH05.MP3",
+    "sha256": "bc9570830770336441ad942a37478fcede987c1b84dfaf7ba78edc789857f757",
+    "source": "Kimiko_Ishizaka_-_06_-_Variatio_5_a_1_ovvero_2_Clav.mp3",
+    "license": "CC0-1.0",
+    "archive_sha1": "80b317e5fe978d863d05b6d5e390622d1f017626"
+  },
+  {
+    "path": "MUSIC/BACH06.MP3",
+    "sha256": "6f6061102d2ec4ba766dfd55ecce43df8395b610df85a3feba22204a99ff55b9",
+    "source": "Kimiko_Ishizaka_-_07_-_Variatio_6_a_1_Clav_Canone_alla_Seconda.mp3",
+    "license": "CC0-1.0",
+    "archive_sha1": "655fa15f5c67275d52871573f6131228e204deab"
+  }
+]

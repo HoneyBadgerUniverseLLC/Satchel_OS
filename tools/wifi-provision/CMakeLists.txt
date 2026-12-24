@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.13)
+include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+project(local_wifi_provision C CXX ASM)
+pico_sdk_init()
+add_executable(qa dummy.c)
+target_link_libraries(qa pico_stdlib)
+pico_use_wifi_firmware_partition(qa)

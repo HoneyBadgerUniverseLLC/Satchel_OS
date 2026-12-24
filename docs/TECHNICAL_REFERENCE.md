@@ -10,7 +10,7 @@ This is the technical companion to the [user guide](USER_GUIDE.md) for builders,
 - [BITE ABI](ABI.md): native application header, relocation, imports, lifecycle and compatibility.
 - [Programming](PROGRAMMING_GUIDE.md): interpreter semantics and examples.
 - [Commands](COMMANDS.md), [user reference](USER_REFERENCE.md) and [HB Link app integration](HB-LINK-APPS.md): public interfaces.
-- [4.0 release evidence](release-4.0/GOLDEN-QUALIFICATION.md) and [limitations](release-4.0/RELEASE-NOTES.md): what was actually measured.
+- [4.0 release evidence](release-4.0/QUALIFICATION.md) and [limitations](release-4.0/RELEASE-NOTES.md): what was actually measured.
 
 ## 1. Hardware Target
 

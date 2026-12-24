@@ -124,6 +124,8 @@ static bool _package_from_json(const json_value_t *node, mpkg_package_t *out) {
     const char *url = json_string(json_get(node, "url"));
     const char *sha = json_string(json_get(node, "sha256"));
     const char *desc = json_string(json_get(node, "description"));
+    const json_value_t *publisher_node = json_get(node, "publisher");
+    const json_value_t *source_node = json_get(node, "source");
 
     if (!name || !*name || strlen(name) >= MPKG_NAME_MAX) return false;
     if (!version || !*version || strlen(version) >= MPKG_VERSION_MAX) return false;
@@ -132,6 +134,18 @@ static bool _package_from_json(const json_value_t *node, mpkg_package_t *out) {
     if (!sha || strlen(sha) != SHA256_HEX_LEN) return false;
     uint8_t digest[SHA256_DIGEST_SIZE];
     if (!sha256_parse_hex(sha, digest)) return false;
+
+    const char *publisher = NULL;
+    if (publisher_node) {
+        publisher = json_string(publisher_node);
+        if (!publisher || !*publisher || strlen(publisher) >= MPKG_PUBLISHER_MAX) return false;
+    }
+    const char *source = NULL;
+    if (source_node) {
+        source = json_string(source_node);
+        if (!source || strncmp(source, "https://", 8) != 0 || strlen(source) >= MPKG_SOURCE_MAX)
+            return false;
+    }
 
     mpkg_kind_t parsed = mpkg_kind_parse(kind);
     if (parsed == MPKG_KIND_UNKNOWN) return false;
@@ -142,6 +156,8 @@ static bool _package_from_json(const json_value_t *node, mpkg_package_t *out) {
     _copy(out->url, sizeof out->url, url);
     _copy(out->sha256, sizeof out->sha256, sha);
     _copy(out->description, sizeof out->description, desc ? desc : "");
+    if (publisher) _copy(out->publisher, sizeof out->publisher, publisher);
+    if (source) _copy(out->source, sizeof out->source, source);
     out->kind = parsed;
 
     /* The declared size is mandatory and bounded: an entry without a size, or
@@ -331,6 +347,95 @@ bool mpkg_package_path(const mpkg_package_t *pkg, char *out, size_t cap) {
     if (!*dir || !_valid_file_name(pkg->file)) return false;
     int n = snprintf(out, cap, "%s/%s", dir, pkg->file);
     if (n < 0 || (size_t)n >= cap) {
+        out[0] = '\0';
+        return false;
+    }
+    return true;
+}
+
+static char _fold_ascii(char c) {
+    return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+}
+
+static bool _field_has_token(const char *field, const char *token, size_t token_len) {
+    if (!field || !token || token_len == 0) return false;
+    size_t field_len = strlen(field);
+    if (field_len < token_len) return false;
+    for (size_t i = 0; i + token_len <= field_len; i++) {
+        size_t j = 0;
+        while (j < token_len && _fold_ascii(field[i + j]) == _fold_ascii(token[j]))
+            j++;
+        if (j == token_len) return true;
+    }
+    return false;
+}
+
+static bool _is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+bool mpkg_package_matches(const mpkg_package_t *pkg, const char *query, mpkg_kind_t kind_filter) {
+    if (!pkg) return false;
+    if (kind_filter != MPKG_KIND_UNKNOWN && pkg->kind != kind_filter) return false;
+    if (!query) return true;
+
+    const char *kind_name = mpkg_kind_name(pkg->kind);
+    const char *p = query;
+    while (*p) {
+        while (*p && _is_space(*p))
+            p++;
+        if (!*p) break;
+        size_t token_len = 0;
+        while (p[token_len] && !_is_space(p[token_len]))
+            token_len++;
+        if (!_field_has_token(pkg->name, p, token_len) &&
+            !_field_has_token(pkg->version, p, token_len) &&
+            !_field_has_token(kind_name, p, token_len) &&
+            !_field_has_token(pkg->description, p, token_len) &&
+            !_field_has_token(pkg->publisher, p, token_len) &&
+            !_field_has_token(pkg->source, p, token_len))
+            return false;
+        p += token_len;
+    }
+    return true;
+}
+
+static bool _safe_component(const char *text, size_t len) {
+    if (len == 0) return false;
+    if ((len == 1 && text[0] == '.') || (len == 2 && text[0] == '.' && text[1] == '.'))
+        return false;
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)text[i];
+        if (c < 0x20 || c > 0x7E || c == '\\') return false;
+    }
+    return true;
+}
+
+bool mpkg_catalog_path_is_safe(const char *path) {
+    if (!path || path[0] != '/') return false;
+    size_t len = strlen(path);
+    if (len < 2 || len >= MPKG_CATALOG_MAX || path[len - 1] == '/') return false;
+    const char *p = path + 1;
+    for (;;) {
+        const char *slash = strchr(p, '/');
+        size_t component_len = slash ? (size_t)(slash - p) : strlen(p);
+        if (!_safe_component(p, component_len)) return false;
+        if (!slash) break;
+        p = slash + 1;
+    }
+    return true;
+}
+
+bool mpkg_local_artifact_path(const char *catalog_path, const mpkg_package_t *pkg, char *out,
+                              size_t cap) {
+    if (!pkg || !out || cap == 0) return false;
+    if (!mpkg_catalog_path_is_safe(catalog_path)) return false;
+    if (!_valid_file_name(pkg->file)) return false;
+    const char *slash = strrchr(catalog_path, '/');
+    size_t dir_len = (size_t)(slash - catalog_path);
+    int n = dir_len == 0 ? snprintf(out, cap, "/%s", pkg->file)
+                         : snprintf(out, cap, "%.*s/%s", (int)dir_len, catalog_path, pkg->file);
+    if (n < 0 || (size_t)n >= cap || (size_t)n >= MPKG_PATH_MAX) {
         out[0] = '\0';
         return false;
     }

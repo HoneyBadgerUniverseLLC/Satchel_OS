@@ -92,6 +92,10 @@
     "source": "shell completion"
   },
   {
+    "name": "control",
+    "source": "shell completion"
+  },
+  {
     "name": "cp",
     "source": "shell completion"
   },
@@ -117,6 +121,10 @@
   },
   {
     "name": "df",
+    "source": "shell completion"
+  },
+  {
+    "name": "diagnostics",
     "source": "shell completion"
   },
   {
@@ -240,6 +248,10 @@
     "source": "shell completion"
   },
   {
+    "name": "guide",
+    "source": "shell completion"
+  },
+  {
     "name": "habit",
     "source": "shell completion"
   },
@@ -253,6 +265,10 @@
   },
   {
     "name": "halt",
+    "source": "shell completion"
+  },
+  {
+    "name": "hbcapture",
     "source": "shell completion"
   },
   {
@@ -416,7 +432,15 @@
     "source": "shell completion"
   },
   {
+    "name": "mp3",
+    "source": "shell completion"
+  },
+  {
     "name": "mpkg",
+    "source": "shell completion"
+  },
+  {
+    "name": "music",
     "source": "shell completion"
   },
   {
@@ -536,6 +560,14 @@
     "source": "shell completion"
   },
   {
+    "name": "quick",
+    "source": "shell completion"
+  },
+  {
+    "name": "radio",
+    "source": "shell completion"
+  },
+  {
     "name": "ramdisk",
     "source": "shell completion"
   },
@@ -597,6 +629,10 @@
   },
   {
     "name": "sdinfo",
+    "source": "shell completion"
+  },
+  {
+    "name": "sdman",
     "source": "shell completion"
   },
   {

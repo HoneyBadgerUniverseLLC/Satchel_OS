@@ -3,11 +3,12 @@
 A package catalogue that runs on GitHub, with no server to operate.
 
 ```
-indexer.py   discover app repositories, read their releases, emit index.json
-gallery.py   render a static HTML catalogue from that index
-mpkg_check.c feeds an index to the firmware's own parser (cross-check)
-template/    a starter repository that builds, screenshots, and releases
-test_hub.py  indexer + gallery tests, including the C cross-check
+indexer.py         discover app repositories, read releases, emit index.json
+gallery.py         render a static HTML gallery from that index
+offline_catalog.py verify an index + artifacts into an SD catalogue directory
+mpkg_check.c       feed an index to the firmware's own parser (cross-check)
+template/          a starter repository that builds, screenshots, and releases
+test_hub.py        indexer, gallery, offline catalogue and C cross-check tests
 ```
 
 ## How publishing works
@@ -35,8 +36,27 @@ On a Pico 2 W with a card and Wi-Fi configured:
 mpkg repo https://<owner>.github.io/<repo>/index.json
 mpkg update
 mpkg list
-mpkg install shmup
+mpkg install shmup          # native BITE asks for confirmation; --trust skips it
 ```
+
+For an offline SD catalogue, build a directory containing `index.json` and
+the artifact files, copy it to the card (for example `/HUB`), and select it
+without network access:
+
+```sh
+python3 tools/hub/offline_catalog.py \
+  --index build/index.json --artifacts ./downloads --out build/offline
+# copy build/offline to /HUB on the SD card, then on the Pico 2 W:
+mpkg catalog /HUB/index.json
+mpkg list
+mpkg install shmup --local --trust
+```
+
+`offline_catalog.py` validates the index with the same rules as the
+firmware, checks each artifact's declared size and SHA-256 before writing,
+refuses existing destinations, rejects symlinks that escape the input
+directory, and removes files created by a failed run. It never executes an
+artifact.
 
 Other builds keep the shell-only stub; `mpkg` is compiled out of them
 entirely, so the non-Wi-Fi images gain nothing in size from this.
@@ -60,5 +80,13 @@ an unsigned entry disappears from `mpkg list` with no error message. The
 indexer and `validate()` enforce the same rules, and `test_hub.py` proves it
 by loading generated output through the firmware's own C parser via
 `mpkg_check`.
+
+The indexer also records the repository owner and URL as optional
+`publisher` and `source` fields. These are self-declared metadata: a digest
+proves the downloaded file matches the index entry, not that the publisher
+or index is authentic. The gallery labels this distinction, and native BITE
+installs require explicit confirmation (or `--trust`) after the firmware
+checks the staged header against its ABI, firmware version, architecture,
+capabilities, and arena budget.
 
 Existing applications tagged `mellivora-app` continue to be discovered. New applications should use `picoos-app`.

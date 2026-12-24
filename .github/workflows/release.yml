@@ -16,6 +16,8 @@ on:
       - '!v4.0.1'
       # Package exact qualified 4.0.2 UF2s manually.
       - '!v4.0.2'
+      # 5.0.0 uses the exact physically qualified manually packaged binaries.
+      - '!v5.0.0'
 
 jobs:
   release:
@@ -37,6 +39,11 @@ jobs:
             echo "Release tag $RELEASE_TAG does not match VERSION $VERSION" >&2
             exit 1
           fi
+
+      - name: Licensing release hold
+        run: |
+          echo "Licensing clearance and maintainer approval are outstanding. Local QA only." >&2
+          exit 1
 
       - name: Install ARM toolchain
         run: |

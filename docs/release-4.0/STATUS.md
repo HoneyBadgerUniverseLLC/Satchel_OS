@@ -729,6 +729,6 @@ completed the eight-hour passive monitor. All 481 samples were
 unflagged; subsequent live diagnostics passed. The 3.2.1 rollback
 rehearsal and restoration of the Golden image passed with the spare
 card test file intact. Host/build checks and byte-identical UF2 rebuild
-were verified separately. See [Golden qualification](GOLDEN-QUALIFICATION.md)
+were verified separately. See [Golden qualification](QUALIFICATION.md)
 for exact checksums, distinctions and remaining limitations. Earlier
 Alpha notes are historical and are not asserted for the final binary.

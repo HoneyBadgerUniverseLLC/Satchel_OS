@@ -311,7 +311,7 @@ them for safety-critical alerts.
 Enter `prefs` to adjust the backlight, editor line numbers, theme or
 file preview. Arrow keys move, Enter cycles an option, and **Save and
 close** writes the changes. Esc or Q discards them. To try a light
-background, use `theme paper`. `sysmon` shows battery and uptime
+background, use `theme paper`. Try linen, sky, sage, lavender, graphite, or deep-ocean using `theme choose`. `sysmon` shows battery and uptime
 (Q exits).
 
 For something more creative, run `paint`: arrows move, Space toggles
@@ -479,3 +479,30 @@ Wi-Fi passwords or private document contents in a public issue.
 - [Release notes](release-4.0/RELEASE-NOTES.md): installation and rollback,
   hardware evidence and known limitations.
 - [Installation and development setup](INSTALL.md): build firmware from source.
+
+## Satchel/OS 5 workstation tools
+
+Open Control Center (`control`, also `prefs`) to adjust themes, brightness, sound and preferences; Wi-Fi actions are immediate and require Pico 2 W. Save and close commits preferences; Cancel discards unsaved edits.
+
+`sdman` is the SD Card Manager. Usage and allocation/mirror checks are read-only and cancellable. This is not a complete fsck: it cannot detect all corruption. Back up important data off-card. Explicitly confirm backup and restore; existing files are never overwritten by restore. A legacy Wi-Fi configuration in an on-card backup may contain credentials.
+
+Press F in Burrows Micro or enter `quick` in RASH to open Quick Launch. Choose 1-6 to open a pin, P to pin, U to remove, R to view recent built-ins. Pins are in QUICK.TXT and never implicitly evicted. `guide` provides searchable help pages. `diagnostics export` writes a new DIAGnnnn.TXT report without overwriting earlier reports or including names, network IDs, passwords or document contents.
+
+### Satchel/OS 5 bench-test corrections
+
+The setup wizard now offers a persistent time-zone list. Control Center also
+lets you change the time zone and save it. For example, the shell accepts
+    settings set timezone America/Chicago
+NTP and manual date input remain UTC; Clock and the desktop display local
+time using the selected location. Current US, EU and New Zealand daylight
+saving rules are calculated for their applicable years; there is no complete
+historical or worldwide time-zone database. Clock arrow adjustments remain
+temporary.
+
+Wi-Fi password entry starts masked. Ctrl+T toggles display visibility on the
+LCD only. Enter connects; Esc cancels. The password is not echoed to USB.
+
+MP3 playback supports +/- for live volume, Space to pause/resume and Esc to
+stop. The playback level is relative to saved media and master volume.
+Internet Radio attempts to reconnect after stream interruption and reports
+failure after three consecutive short attempts; Esc stops.

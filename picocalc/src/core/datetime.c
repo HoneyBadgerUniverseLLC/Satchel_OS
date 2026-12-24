@@ -32,3 +32,56 @@ void datetime_epoch_ms_to_ymd(int64_t ms, int *y, int *mo, int *d, int *hh, int 
     *mo = (int)mn;
     *d = (int)dd;
 }
+
+#include <string.h>
+
+const char *const datetime_zones[DATETIME_ZONE_COUNT] = {"UTC",
+                                                         "America/New_York",
+                                                         "America/Chicago",
+                                                         "America/Denver",
+                                                         "America/Los_Angeles",
+                                                         "America/Phoenix",
+                                                         "America/Anchorage",
+                                                         "Pacific/Honolulu",
+                                                         "Europe/London",
+                                                         "Europe/Berlin",
+                                                         "Asia/Kolkata",
+                                                         "Asia/Tokyo",
+                                                         "Pacific/Auckland"};
+int datetime_zone_find(const char *name) {
+    for (int i = 0; i < DATETIME_ZONE_COUNT; ++i)
+        if (!strcmp(name, datetime_zones[i])) return i;
+    return -1;
+}
+static int sunday(int y, int m, int first) {
+    int weekday = (int)((datetime_ymd_to_epoch_ms(y, m, first, 0, 0, 0) / 86400000 + 4) % 7);
+    if (weekday < 0) weekday += 7;
+    return first + (7 - weekday) % 7;
+}
+int datetime_zone_offset(unsigned zone, int64_t utc) {
+    static const short offsets[] = {0,    -300, -360, -420, -480, -420, -540,
+                                    -600, 0,    60,   330,  540,  720};
+    if (zone >= DATETIME_ZONE_COUNT) return 0;
+    int off = offsets[zone];
+    if (zone == 0 || zone == 5 || zone == 7 || zone == 10 || zone == 11) return off;
+    int y, m, d, h, mi, s;
+    datetime_epoch_ms_to_ymd(utc, &y, &m, &d, &h, &mi, &s);
+    int64_t start, end;
+    if (zone <= 6) {
+        if (y < 2007) return off;
+        start = datetime_ymd_to_epoch_ms(y, 3, sunday(y, 3, 8), 2, 0, 0) - (int64_t)off * 60000;
+        end = datetime_ymd_to_epoch_ms(y, 11, sunday(y, 11, 1), 2, 0, 0) -
+              (int64_t)(off + 60) * 60000;
+    } else if (zone == 12) {
+        if (y < 2007) return off;
+        start = datetime_ymd_to_epoch_ms(y, 9, sunday(y, 9, 24), 2, 0, 0) - (int64_t)off * 60000;
+        end =
+            datetime_ymd_to_epoch_ms(y, 4, sunday(y, 4, 1), 3, 0, 0) - (int64_t)(off + 60) * 60000;
+        return off + ((utc >= start || utc < end) ? 60 : 0);
+    } else {
+        if (y < 1996) return off;
+        start = datetime_ymd_to_epoch_ms(y, 3, sunday(y, 3, 25), 1, 0, 0);
+        end = datetime_ymd_to_epoch_ms(y, 10, sunday(y, 10, 25), 1, 0, 0);
+    }
+    return off + ((utc >= start && utc < end) ? 60 : 0);
+}

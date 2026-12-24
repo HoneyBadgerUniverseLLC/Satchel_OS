@@ -8,14 +8,20 @@
  */
 
 #include <stdint.h>
-#ifdef SATCHEL_MEDIA
 #include <stdbool.h>
-bool audio_stream_start(uint8_t *buffer);
-bool audio_stream_push(uint8_t sample);
+#ifdef SATCHEL_MEDIA
+typedef struct {
+    uint8_t left, right;
+} audio_frame_t;
+bool audio_stream_start(audio_frame_t *buffer);
+bool audio_stream_start_sized(audio_frame_t *buffer, uint32_t capacity);
+bool audio_stream_push(audio_frame_t sample);
+uint32_t audio_stream_queued(void);
 bool audio_stream_empty(void);
 void audio_stream_pause(bool paused);
 uint32_t audio_stream_stop(void);
-#define STREAM_CAPACITY 4096u
+// RP2350 media ring: 1 second of stereo at 16 kHz, allocated only during playback.
+#define STREAM_CAPACITY 16384u
 #endif
 
 typedef enum {
@@ -23,6 +29,11 @@ typedef enum {
     AUDIO_WAVE_TRIANGLE,
     AUDIO_WAVE_NOISE,
 } audio_wave_t;
+
+/* Optional system cues and independent volume controls; zero is mute. */
+typedef enum { AUDIO_ALERT_REMINDER, AUDIO_ALERT_TIMER, AUDIO_ALERT_BATTERY } audio_alert_t;
+void audio_set_preferences(unsigned master, unsigned media, bool alerts);
+void audio_alert(audio_alert_t kind);
 
 /* Configure the audio pins and start the mixer timer. Safe to call repeatedly. */
 void audio_init(void);

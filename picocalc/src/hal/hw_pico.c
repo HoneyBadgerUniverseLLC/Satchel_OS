@@ -216,7 +216,14 @@ static int _cdc_read(uint8_t *buf, uint32_t cap) {
 
 static int _cdc_write(const uint8_t *buf, uint32_t len) {
     if (!buf && len) return -1;
-    for (uint32_t i = 0; i < len; i++) putchar_raw((char)buf[i]);
+    for (uint32_t i = 0; i < len; i++) {
+        /* stdio's raw putchar returns the character written, not an error on
+           USB disconnect, so pass the unsigned byte value and stop only on a
+           negative result; the host detects truncation with its own timeout
+           and envelope CRC. */
+        int written = putchar_raw((int)buf[i]);
+        if (written < 0) return (int)i;
+    }
     return (int)len;
 }
 

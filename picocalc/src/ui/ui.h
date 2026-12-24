@@ -41,6 +41,7 @@ int         ui_theme_current(void);
 const char *ui_theme_current_name(void);
 bool        ui_theme_set(const char *name);
 bool        ui_theme_set_index(int index);
+int         ui_theme_choose(int initial);
 void        ui_theme_defer_paint(bool defer);
 
 /* User palettes loaded from /themes (NAME.thm) are appended after the built-ins.
@@ -64,6 +65,7 @@ void ui_printf(ui_role_t role, const char *fmt, ...)
 
 /* ---- Small design primitives ------------------------------------------ */
 
+void ui_row(int row, const char *text, ui_role_t role);
 void ui_clear(void);                     /* clear to UI_BG            */
 void ui_rule(int col);                   /* dim horizontal rule       */
 void ui_title(const char *title);        /* accent row + rule below    */
@@ -101,6 +103,8 @@ typedef struct {
     char *query_out;     /* receives the edited query */
     size_t query_capacity;
     bool commands;
+    const char *title; /* optional caller-specific heading */
+    const char *footer; /* optional caller-specific instructions */
 } ui_launcher_t;
 
 int ui_launcher(ui_launcher_t *view);

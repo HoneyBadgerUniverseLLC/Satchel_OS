@@ -4,6 +4,11 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
+## [5.0.0] - 2026-12-24
+
+- Native Internet Radio, improved Music playback and volume controls, faster SD scans, additional themes, setup and time-zone improvements, and BITE utilities.
+- See [5.0.0 release notes](release-5.0/RELEASE-NOTES.md) for qualification and installation.
+
 ## [4.0.2] - 2026-12-21
 
 - Embed the native 64×64 graphical TesseraGrid laboratory, with rules, patterns,
@@ -30,7 +35,7 @@ The format follows Keep a Changelog and Semantic Versioning.
 
 See [4.0.0 release notes](release-4.0/RELEASE-NOTES.md) for board evidence,
 installation, rollback and known limits. The FAT recovery-log prototype is
-host-only, not a firmware journal. Version 4.0 is the final feature release.
+host-only, not a firmware journal. Version 4.0 is a historical release.
 
 ## [3.2.1]
 

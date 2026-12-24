@@ -15,6 +15,8 @@
 /* Persistent settings state, owned by app_settings.c. */
 typedef struct {
     int backlight;
+    unsigned master_volume, media_volume;
+    bool alert_sounds;
     char device_name[24];
     char notes_path[APP_TOKEN_MAX];
     char home_path[APP_TOKEN_MAX];
@@ -27,6 +29,7 @@ typedef struct {
     bool browser_preview;
     bool editor_numbers;
     bool loaded;
+    uint8_t timezone;
 } app_settings_state_t;
 
 const app_settings_state_t *app_settings_get(void);
@@ -36,7 +39,7 @@ void app_settings_reload_theme(void);
 
 /* Apply the first-boot wizard's answers and persist them. Returns false if
    the settings file could not be written. */
-bool app_settings_apply_onboarding(const char *name, const char *theme, int backlight);
+bool app_settings_apply_onboarding(const char *name, const char *theme, int backlight, uint8_t timezone);
 
 /* True when no settings file exists yet (a fresh card). */
 bool app_settings_is_fresh(void);
@@ -101,6 +104,10 @@ void app_habits(const char *arg);
 void app_habits_export(const char *arg);
 void app_hello(const char *arg);
 void app_home(const char *arg);
+void app_quick(const char *arg);
+void app_sdman(const char *arg);
+void app_guide(const char *arg);
+void app_diagnostics(const char *arg);
 void app_id(const char *arg);
 void app_journal(const char *arg);
 void app_journal_export(const char *arg);

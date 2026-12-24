@@ -22,7 +22,9 @@
 #include "apps/app_internal.h"
 #include "core/filehash.h"
 #include "core/json.h"
+#include "core/mapp_image.h"
 #include "core/mpkg.h"
+#include "core/mpkg_install.h"
 #include "core/sha256.h"
 #include "syscall.h"
 #include "ui/ui.h"
@@ -53,8 +55,20 @@ typedef struct {
     char *arena_buf;
     mpkg_index_t index;
     mpkg_state_t state;
+    char catalog[MPKG_CATALOG_MAX];
     bool index_loaded;
 } mpkg_ctx_t;
+
+typedef struct {
+    bool force;
+    bool local_only;
+    bool assume_trust;
+} mpkg_install_opts_t;
+
+typedef struct {
+    char repo[MPKG_URL_MAX];
+    char catalog[MPKG_CATALOG_MAX];
+} mpkg_config_t;
 
 typedef struct {
     bool tls;
@@ -218,36 +232,66 @@ static bool mpkg_hash_file(const char *path, uint8_t out_digest[SHA256_DIGEST_SI
 /* Repository configuration                                             */
 /* ------------------------------------------------------------------ */
 
-static void mpkg_repo_url(char *out, size_t cap) {
-    out[0] = '\0';
-    char cfg[512];
-    int n = sys_fread(MPKG_CONFIG_PATH, cfg, sizeof cfg - 1);
-    if (n > 0) {
-        cfg[n] = '\0';
-        for (char *line = cfg; line && *line;) {
-            char *next = strchr(line, '\n');
-            if (next) *next++ = '\0';
-            char *s = (char *)skip_ws(line);
-            if (!*s || *s == '#') { line = next; continue; }
-            char *eq = strchr(s, '=');
-            if (eq) {
-                *eq++ = '\0';
-                if (ci_eq((char *)skip_ws(s), "repo")) {
-                    copy_cstr(out, cap, (char *)skip_ws(eq));
-                    return;
-                }
-            }
-            line = next;
+static void mpkg_config_load(mpkg_config_t *cfg) {
+    memset(cfg, 0, sizeof *cfg);
+    copy_cstr(cfg->repo, sizeof cfg->repo, PICOOS_MPKG_REPO);
+    copy_cstr(cfg->catalog, sizeof cfg->catalog, MPKG_INDEX_PATH);
+    char raw[768];
+    int n = sys_fread(MPKG_CONFIG_PATH, raw, sizeof raw - 1);
+    if (n <= 0) return;
+    raw[n] = '\0';
+    for (char *line = raw; line && *line;) {
+        char *next = strchr(line, '\n');
+        if (next) *next++ = '\0';
+        char *s = (char *)skip_ws(line);
+        if (!*s || *s == '#') { line = next; continue; }
+        char *eq = strchr(s, '=');
+        if (eq) {
+            *eq++ = '\0';
+            rtrim_in_place(s);
+            char *value = (char *)skip_ws(eq);
+            rtrim_in_place(value);
+            if (ci_eq(s, "repo")) copy_cstr(cfg->repo, sizeof cfg->repo, value);
+            else if (ci_eq(s, "catalog")) copy_cstr(cfg->catalog, sizeof cfg->catalog, value);
         }
+        line = next;
     }
-    copy_cstr(out, cap, PICOOS_MPKG_REPO);
+}
+
+static bool mpkg_config_save(const mpkg_config_t *cfg) {
+    char buf[512];
+    int n = snprintf(buf, sizeof buf,
+                     "# Satchel/OS mpkg configuration\nREPO=%s\nCATALOG=%s\n",
+                     cfg->repo, cfg->catalog);
+    if (n < 0 || (size_t)n >= sizeof buf) return false;
+    return sys_fwrite(MPKG_CONFIG_PATH, buf, (uint32_t)n) >= 0;
+}
+
+static void mpkg_repo_url(char *out, size_t cap) {
+    mpkg_config_t cfg;
+    mpkg_config_load(&cfg);
+    copy_cstr(out, cap, cfg.repo);
+}
+
+static void mpkg_catalog_path(char *out, size_t cap) {
+    mpkg_config_t cfg;
+    mpkg_config_load(&cfg);
+    if (!mpkg_catalog_path_is_safe(cfg.catalog)) copy_cstr(out, cap, MPKG_INDEX_PATH);
+    else copy_cstr(out, cap, cfg.catalog);
 }
 
 static bool mpkg_save_repo(const char *url) {
-    char buf[320];
-    int n = snprintf(buf, sizeof buf, "# Satchel/OS mpkg configuration\nREPO=%s\n", url);
-    if (n < 0 || (size_t)n >= sizeof buf) return false;
-    return sys_fwrite(MPKG_CONFIG_PATH, buf, (uint32_t)n) >= 0;
+    mpkg_config_t cfg;
+    mpkg_config_load(&cfg);
+    copy_cstr(cfg.repo, sizeof cfg.repo, url);
+    return mpkg_config_save(&cfg);
+}
+
+static bool mpkg_save_catalog(const char *path) {
+    mpkg_config_t cfg;
+    mpkg_config_load(&cfg);
+    copy_cstr(cfg.catalog, sizeof cfg.catalog, path);
+    return mpkg_config_save(&cfg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -299,9 +343,10 @@ static bool mpkg_save_state(mpkg_ctx_t *ctx) {
 
 static bool mpkg_load_index(mpkg_ctx_t *ctx) {
     if (ctx->index_loaded) return true;
+    mpkg_catalog_path(ctx->catalog, sizeof ctx->catalog);
     char *text = malloc(MPKG_TEXT_BYTES);
     if (!text) return false;
-    int n = sys_fread(MPKG_INDEX_PATH, text, MPKG_TEXT_BYTES - 1);
+    int n = sys_fread(ctx->catalog, text, MPKG_TEXT_BYTES - 1);
     if (n <= 0) {
         free(text);
         return false;
@@ -317,100 +362,186 @@ static bool mpkg_load_index(mpkg_ctx_t *ctx) {
 /* Install / remove                                                     */
 /* ------------------------------------------------------------------ */
 
-static bool mpkg_ensure_dir(mpkg_kind_t kind) {
-    const char *dir = mpkg_kind_dir(kind);
-    if (!*dir) return false;
-    fat_result_t r = fat_is_dir(dir);
-    if (r == FAT_OK) return true;
-    r = fat_mkdir(dir);
-    return r == FAT_OK || r == FAT_ERR_EXISTS;
+static bool mpkg_path_exists(const char *path) {
+    fat_file_t file;
+    return fat_open(path, &file) == FAT_OK;
 }
 
-static int mpkg_install_one(mpkg_ctx_t *ctx, const mpkg_package_t *pkg, bool force) {
+static bool mpkg_confirm_trust(const mpkg_package_t *pkg) {
+    ui_warn("Native BITE runs with firmware privileges");
+    if (pkg->publisher[0])
+        ui_printf(UI_MUTED, "publisher (self-declared): %s\n", pkg->publisher);
+    if (pkg->source[0])
+        ui_printf(UI_MUTED, "source (self-declared): %s\n", pkg->source);
+    ui_printf(UI_MUTED, "sha256: %s\n", pkg->sha256);
+    char answer[8];
+    int n = app_read_line("Trust and install this BITE? [y/N] ", answer, sizeof answer);
+    return n > 0 && (answer[0] == 'y' || answer[0] == 'Y');
+}
+
+#define MPKG_INSTALL_OK 0
+#define MPKG_INSTALL_DECLINED 1
+#define MPKG_INSTALL_FAILED (-1)
+
+static int mpkg_install_one(mpkg_ctx_t *ctx, const mpkg_package_t *pkg,
+                            const mpkg_install_opts_t *opts) {
     char path[MPKG_PATH_MAX];
     if (!mpkg_package_path(pkg, path, sizeof path)) {
         ui_error("mpkg", "package has an unusable file name");
-        return -1;
+        return MPKG_INSTALL_FAILED;
     }
 
-    /* Download into a staging file next to the destination, then swap only
-       after the staged copy has been size- and digest-verified. A failed or
-       interrupted download therefore leaves the previous package intact. */
-    char stage[MPKG_PATH_MAX];
-    int sn = snprintf(stage, sizeof stage, "%s.tmp", path);
-    if (sn < 0 || (size_t)sn >= sizeof stage) {
+    mpkg_swap_paths_t swap;
+    if (!mpkg_swap_paths_init(&swap, path)) {
         ui_error("mpkg", "package path is too long");
-        return -1;
+        return MPKG_INSTALL_FAILED;
     }
 
     const mpkg_installed_t *installed = mpkg_state_find(&ctx->state, pkg->name);
-    if (installed && !force) {
+    if (installed && !opts->force) {
         int ordering = 0;
         if (mpkg_version_compare(pkg->version, installed->version, &ordering) &&
             ordering == 0) {
             char line[96];
             snprintf(line, sizeof line, "%s %s already installed", pkg->name, pkg->version);
             ui_line(UI_MUTED, line);
-            return 0;
+            return MPKG_INSTALL_OK;
         }
     }
 
-    char line[128];
-    snprintf(line, sizeof line, "Fetching %s %s...", pkg->name, pkg->version);
-    ui_line(UI_TEXT, line);
+    if (pkg->kind == MPKG_KIND_MAPP && !opts->assume_trust && !mpkg_confirm_trust(pkg)) {
+        ui_line(UI_MUTED, "cancelled; nothing installed");
+        return MPKG_INSTALL_DECLINED;
+    }
 
-    if (!mpkg_ensure_dir(pkg->kind)) {
+    char local_probe[MPKG_PATH_MAX];
+    bool will_copy = mpkg_local_artifact_path(ctx->catalog, pkg, local_probe, sizeof local_probe) &&
+                     mpkg_path_exists(local_probe) && strcmp(local_probe, path) != 0;
+    if (will_copy) ui_line(UI_TEXT, "Copying from the SD catalogue...");
+
+    mpkg_local_install_t local;
+    mpkg_local_result_t local_result = mpkg_install_local_artifact(&local, pkg, ctx->catalog);
+    if (local.recovered_backup)
+        ui_line(UI_WARNING, "restored the previous copy after an interrupted install");
+
+    bool in_place = false;
+    uint32_t len = 0;
+
+    if (local_result == MPKG_LOCAL_RECOVER_ERROR) {
+        ui_error("mpkg", "could not recover an interrupted install");
+        return MPKG_INSTALL_FAILED;
+    }
+    if (local_result == MPKG_LOCAL_BAD_ARG) {
+        ui_error("mpkg", "package path is too long");
+        return MPKG_INSTALL_FAILED;
+    }
+    if (local_result == MPKG_LOCAL_IO_ERROR) {
         ui_error("mpkg", "cannot create the destination directory");
-        return -1;
+        return MPKG_INSTALL_FAILED;
     }
-
-    uint8_t digest[SHA256_DIGEST_SIZE];
-    int len = mpkg_fetch_to_file(pkg->url, stage, pkg->size, digest);
-    if (len < 0) {
-        /* mpkg_fetch_to_file already removed the partial staging file. */
-        ui_error("mpkg", "download failed or size mismatch");
-        return -1;
+    if (local_result == MPKG_LOCAL_BAD_BITE) {
+        ui_error("mpkg", mpkg_bite_status_text(local.bite));
+        ui_line(UI_MUTED, "incompatible BITE was not installed");
+        return MPKG_INSTALL_FAILED;
     }
-    if ((uint32_t)len != pkg->size) {
-        (void)fat_unlink(stage);
-        ui_error("mpkg", "downloaded size does not match the index");
-        return -1;
-    }
-    if (!sha256_hex_equal(pkg->sha256, digest)) {
-        (void)fat_unlink(stage);
-        char actual[SHA256_HEX_SIZE];
-        sha256_hex(digest, actual);
-        ui_error("mpkg", "SHA-256 mismatch; nothing installed");
-        ui_line(UI_MUTED, actual);
-        return -1;
-    }
-
-    /* Replace the previous package only now that the new copy is verified. */
-    fat_result_t ur = fat_unlink(path);
-    if (ur != FAT_OK && ur != FAT_ERR_NOTFOUND) {
-        (void)fat_unlink(stage);
+    if (local_result == MPKG_LOCAL_COMMIT_BACKUP) {
         ui_error("mpkg", "could not replace the previous package");
-        return -1;
+        return MPKG_INSTALL_FAILED;
     }
-    if (fat_rename(stage, path) != FAT_OK) {
-        (void)fat_unlink(stage);
-        ui_error("mpkg", "install failed; the previous package was removed");
-        return -1;
+    if (local_result == MPKG_LOCAL_COMMIT_REPLACE) {
+        ui_error("mpkg", "install failed; previous package restored");
+        return MPKG_INSTALL_FAILED;
+    }
+    if (local_result == MPKG_LOCAL_COMMIT_ROLLBACK) {
+        ui_error("mpkg", "install failed and rollback failed; backup remains");
+        return MPKG_INSTALL_FAILED;
+    }
+
+    if (local_result == MPKG_LOCAL_OK || local_result == MPKG_LOCAL_COMMIT_CLEANUP) {
+        if (local_result == MPKG_LOCAL_COMMIT_CLEANUP)
+            ui_line(UI_WARNING, "installed; stale backup will be cleaned next time");
+        else if (local.in_place)
+            ui_line(UI_MUTED, "SD copy already matches the catalogue");
+        in_place = local.in_place && local_result == MPKG_LOCAL_OK;
+        len = local.size;
+    } else {
+        bool local_mismatch = local_result == MPKG_LOCAL_MISMATCH;
+        if (local_mismatch) {
+            if (opts->local_only) {
+                ui_error("mpkg", "local copy does not match the catalogue");
+                return MPKG_INSTALL_FAILED;
+            }
+            ui_line(UI_WARNING, "local copy did not verify; trying HTTPS");
+        }
+        if (opts->local_only) {
+            ui_error("mpkg", "no local package next to the catalogue");
+            return MPKG_INSTALL_FAILED;
+        }
+        if (!net_is_connected()) {
+            ui_error("mpkg", "not connected to Wi-Fi and no local package");
+            return MPKG_INSTALL_FAILED;
+        }
+        char line[128];
+        snprintf(line, sizeof line, "Fetching %s %s...", pkg->name, pkg->version);
+        ui_line(UI_TEXT, line);
+        uint8_t digest[SHA256_DIGEST_SIZE];
+        int fetched = mpkg_fetch_to_file(pkg->url, local.swap.stage, pkg->size, digest);
+        if (fetched < 0) {
+            ui_error("mpkg", "download failed or size mismatch");
+            return MPKG_INSTALL_FAILED;
+        }
+        if ((uint32_t)fetched != pkg->size) {
+            (void)fat_unlink(local.swap.stage);
+            ui_error("mpkg", "downloaded size does not match the index");
+            return MPKG_INSTALL_FAILED;
+        }
+        if (!sha256_hex_equal(pkg->sha256, digest)) {
+            (void)fat_unlink(local.swap.stage);
+            char actual[SHA256_HEX_SIZE];
+            sha256_hex(digest, actual);
+            ui_error("mpkg", "SHA-256 mismatch; nothing installed");
+            ui_line(UI_MUTED, actual);
+            return MPKG_INSTALL_FAILED;
+        }
+        mpkg_commit_artifact_result_t commit =
+            mpkg_commit_staged_artifact(pkg, &local.swap, (uint32_t)fetched);
+        if (commit.bite != MPKG_BITE_OK) {
+            ui_error("mpkg", mpkg_bite_status_text(commit.bite));
+            ui_line(UI_MUTED, "incompatible BITE was not installed");
+            return MPKG_INSTALL_FAILED;
+        }
+        if (commit.swap == MPKG_SWAP_ERR_CLEANUP) {
+            ui_line(UI_WARNING, "installed; stale backup will be cleaned next time");
+        } else if (commit.swap != MPKG_SWAP_OK) {
+            ui_error("mpkg", commit.swap == MPKG_SWAP_ERR_BACKUP
+                                 ? "could not replace the previous package"
+                                 : commit.swap == MPKG_SWAP_ERR_ROLLBACK
+                                       ? "install failed and rollback failed; backup remains"
+                                       : "install failed; previous package restored");
+            return MPKG_INSTALL_FAILED;
+        }
+        len = (uint32_t)fetched;
     }
 
     if (!mpkg_state_record(&ctx->state, pkg, path)) {
         ui_error("mpkg", "install state is full");
-        return -1;
+        return MPKG_INSTALL_FAILED;
     }
     if (!mpkg_save_state(ctx)) {
         ui_error("mpkg", "installed, but the install state could not be saved");
-        return -1;
+        return MPKG_INSTALL_FAILED;
     }
 
-    snprintf(line, sizeof line, "Installed %.16s %.12s -> %.40s (%d bytes)",
-             pkg->name, pkg->version, path, len);
+    char line[128];
+    if (in_place) {
+        snprintf(line, sizeof line, "Verified %.16s %.12s -> %.40s (%lu bytes)",
+                 pkg->name, pkg->version, path, (unsigned long)len);
+    } else {
+        snprintf(line, sizeof line, "Installed %.16s %.12s -> %.40s (%lu bytes)",
+                 pkg->name, pkg->version, path, (unsigned long)len);
+    }
     ui_ok(line);
-    return 0;
+    return MPKG_INSTALL_OK;
 }
 
 static int mpkg_remove_one(mpkg_ctx_t *ctx, const char *name) {
@@ -421,6 +552,15 @@ static int mpkg_remove_one(mpkg_ctx_t *ctx, const char *name) {
     }
     char path[MPKG_PATH_MAX];
     copy_cstr(path, sizeof path, entry->path);
+    mpkg_swap_paths_t swap;
+    if (mpkg_swap_paths_init(&swap, path)) {
+        mpkg_recover_result_t recovered =
+            mpkg_recover_staged(mpkg_fat_fs_ops(), mpkg_fat_fs_context(), &swap);
+        if (recovered == MPKG_RECOVER_ERROR) {
+            ui_error("mpkg", "could not recover an interrupted install");
+            return -1;
+        }
+    }
     if (fat_unlink(path) != FAT_OK) {
         ui_error("mpkg", "could not delete the installed file");
         return -1;
@@ -442,14 +582,15 @@ static int mpkg_remove_one(mpkg_ctx_t *ctx, const char *name) {
 
 static void mpkg_print_usage(void) {
     ui_title("mpkg");
-    ui_line(UI_MUTED, "  mpkg update             refresh the repository index");
-    ui_line(UI_MUTED, "  mpkg list [text]        available packages");
+    ui_line(UI_MUTED, "  mpkg update             refresh the online repository index");
+    ui_line(UI_MUTED, "  mpkg catalog [PATH]     show or select a local SD catalogue");
+    ui_line(UI_MUTED, "  mpkg list [text]        search available packages");
     ui_line(UI_MUTED, "  mpkg installed          packages on this card");
-    ui_line(UI_MUTED, "  mpkg info NAME          package details");
-    ui_line(UI_MUTED, "  mpkg install NAME       fetch, verify, install");
-    ui_line(UI_MUTED, "  mpkg upgrade [NAME|--all]");
+    ui_line(UI_MUTED, "  mpkg info NAME          package details and compatibility");
+    ui_line(UI_MUTED, "  mpkg install NAME [--local|--trust|--force]");
+    ui_line(UI_MUTED, "  mpkg upgrade [NAME|--all] [--local|--trust]");
     ui_line(UI_MUTED, "  mpkg remove NAME        delete an installed package");
-    ui_line(UI_MUTED, "  mpkg verify             re-check installed checksums");
+    ui_line(UI_MUTED, "  mpkg verify             re-check installed files");
     ui_line(UI_MUTED, "  mpkg repo [URL]         show or set the index URL");
 }
 
@@ -516,6 +657,8 @@ static void mpkg_cmd_update(void) {
         return;
     }
     free(body);
+    if (!mpkg_save_catalog(MPKG_INDEX_PATH))
+        ui_line(UI_WARNING, "index cached; could not update /MPKG.CFG");
 
     char line[96];
     snprintf(line, sizeof line, "%s: %u package(s)", ctx->index.name,
@@ -526,6 +669,89 @@ static void mpkg_cmd_update(void) {
                  (unsigned)ctx->index.rejected);
         ui_line(UI_WARNING, line);
     }
+    mpkg_ctx_free(ctx);
+}
+
+static void mpkg_catalog_report(mpkg_ctx_t *ctx) {
+    char line[96];
+    snprintf(line, sizeof line, "%s: %u package(s)", ctx->index.name,
+             (unsigned)ctx->index.count);
+    ui_ok(line);
+    ui_label_value("catalogue", ctx->catalog);
+    if (ctx->index.rejected) {
+        snprintf(line, sizeof line, "%u entr(ies) skipped as invalid",
+                 (unsigned)ctx->index.rejected);
+        ui_line(UI_WARNING, line);
+    }
+    unsigned local = 0;
+    for (size_t i = 0; i < ctx->index.count; i++) {
+        char artifact[MPKG_PATH_MAX];
+        if (mpkg_local_artifact_path(ctx->catalog, &ctx->index.packages[i], artifact,
+                                     sizeof artifact) &&
+            mpkg_path_exists(artifact))
+            local++;
+    }
+    snprintf(line, sizeof line, "%u local artifact(s) beside the catalogue", local);
+    ui_line(UI_MUTED, line);
+}
+
+static void mpkg_cmd_catalog(const char *arg) {
+    const char *path = skip_ws(arg);
+    mpkg_ctx_t *ctx = mpkg_ctx_new();
+    if (!ctx) {
+        ui_error("mpkg", "out of memory");
+        return;
+    }
+
+    if (!*path) {
+        if (!mpkg_load_index(ctx)) {
+            ui_label_value("catalogue", ctx->catalog);
+            mpkg_ctx_free(ctx);
+            ui_error("mpkg", "no valid catalogue loaded");
+            ui_line(UI_MUTED, "use 'mpkg update' or 'mpkg catalog PATH'");
+            return;
+        }
+        mpkg_catalog_report(ctx);
+        mpkg_ctx_free(ctx);
+        return;
+    }
+
+    if (!mpkg_catalog_path_is_safe(path)) {
+        mpkg_ctx_free(ctx);
+        ui_error("mpkg", "catalogue path must be absolute without ..");
+        return;
+    }
+    char *text = malloc(MPKG_TEXT_BYTES);
+    if (!text) {
+        mpkg_ctx_free(ctx);
+        ui_error("mpkg", "out of memory");
+        return;
+    }
+    int n = sys_fread(path, text, MPKG_TEXT_BYTES - 1);
+    if (n <= 0) {
+        free(text);
+        mpkg_ctx_free(ctx);
+        ui_error("mpkg", "catalogue file missing or too large");
+        return;
+    }
+    text[n] = '\0';
+    json_arena_init(&ctx->arena, ctx->arena_buf, MPKG_ARENA_BYTES);
+    bool ok = mpkg_index_load(&ctx->index, &ctx->arena, text, (size_t)n);
+    free(text);
+    if (!ok) {
+        mpkg_ctx_free(ctx);
+        ui_error("mpkg", "catalogue rejected");
+        ui_line(UI_MUTED, json_last_error());
+        return;
+    }
+    if (!mpkg_save_catalog(path)) {
+        mpkg_ctx_free(ctx);
+        ui_error("mpkg", "could not write /MPKG.CFG");
+        return;
+    }
+    copy_cstr(ctx->catalog, sizeof ctx->catalog, path);
+    ctx->index_loaded = true;
+    mpkg_catalog_report(ctx);
     mpkg_ctx_free(ctx);
 }
 
@@ -554,16 +780,14 @@ static void mpkg_cmd_list(const char *filter) {
     }
     if (!mpkg_load_index(ctx) || !mpkg_load_state(ctx)) {
         mpkg_ctx_free(ctx);
-        ui_error("mpkg", "no index cached; run 'mpkg update'");
+        ui_error("mpkg", "no catalogue; run 'mpkg update' or 'mpkg catalog PATH'");
         return;
     }
 
     size_t shown = 0;
     for (size_t i = 0; i < ctx->index.count; i++) {
         const mpkg_package_t *pkg = &ctx->index.packages[i];
-        if (*filter && !str_contains_ci(pkg->name, filter) &&
-            !str_contains_ci(pkg->description, filter))
-            continue;
+        if (!mpkg_package_matches(pkg, filter, MPKG_KIND_UNKNOWN)) continue;
         mpkg_list_row(pkg, &ctx->state);
         shown++;
     }
@@ -583,13 +807,13 @@ static void mpkg_cmd_info(const char *name) {
     if (!ctx) return;
     if (!mpkg_load_index(ctx) || !mpkg_load_state(ctx)) {
         mpkg_ctx_free(ctx);
-        ui_error("mpkg", "no index cached; run 'mpkg update'");
+        ui_error("mpkg", "no catalogue; run 'mpkg update' or 'mpkg catalog PATH'");
         return;
     }
     const mpkg_package_t *pkg = mpkg_index_find(&ctx->index, name);
     if (!pkg) {
         mpkg_ctx_free(ctx);
-        ui_error("mpkg", "package not found in the index");
+        ui_error("mpkg", "package not found in the catalogue");
         return;
     }
     ui_title(pkg->name);
@@ -601,6 +825,22 @@ static void mpkg_cmd_info(const char *name) {
     ui_label_value("destination", mpkg_kind_dir(pkg->kind));
     ui_line(UI_MUTED, pkg->description);
     ui_line(UI_MUTED, pkg->sha256);
+    if (pkg->publisher[0] || pkg->source[0]) {
+        if (pkg->publisher[0]) ui_label_value("publisher", pkg->publisher);
+        if (pkg->source[0]) ui_label_value("source", pkg->source);
+        ui_line(UI_MUTED, "provenance is self-declared; digest only matches the file");
+    }
+    char local[MPKG_PATH_MAX];
+    if (mpkg_local_artifact_path(ctx->catalog, pkg, local, sizeof local) &&
+        mpkg_path_exists(local)) {
+        ui_label_value("local", local);
+        if (pkg->kind == MPKG_KIND_MAPP) {
+            mpkg_bite_status_t bite = mpkg_validate_bite_file(local, pkg->size);
+            ui_label_value("compat", mpkg_bite_status_text(bite));
+        }
+    } else if (pkg->kind == MPKG_KIND_MAPP) {
+        ui_line(UI_MUTED, "compatibility checked when the BITE is staged");
+    }
 
     mpkg_action_t action = mpkg_plan(&ctx->index, &ctx->state, name, NULL);
     ui_printf(UI_TEXT, "status: %s\n", mpkg_action_name(action));
@@ -610,7 +850,11 @@ static void mpkg_cmd_info(const char *name) {
 static void mpkg_cmd_install(const char *args) {
     char name[MPKG_NAME_MAX];
     const char *rest = next_token(args, name, sizeof name);
-    bool force = opt_flag(args, "--force");
+    mpkg_install_opts_t opts = {
+        .force = opt_flag(args, "--force"),
+        .local_only = opt_flag(args, "--local"),
+        .assume_trust = opt_flag(args, "--trust") || opt_flag(args, "--yes"),
+    };
     (void)rest;
     if (!*name) {
         mpkg_print_usage();
@@ -624,26 +868,26 @@ static void mpkg_cmd_install(const char *args) {
     }
     if (!mpkg_load_index(ctx) || !mpkg_load_state(ctx)) {
         mpkg_ctx_free(ctx);
-        ui_error("mpkg", "no index cached; run 'mpkg update'");
+        ui_error("mpkg", "no catalogue; run 'mpkg update' or 'mpkg catalog PATH'");
         return;
     }
     const mpkg_package_t *pkg = mpkg_index_find(&ctx->index, name);
     if (!pkg) {
         mpkg_ctx_free(ctx);
-        ui_error("mpkg", "package not found in the index");
+        ui_error("mpkg", "package not found in the catalogue");
         return;
     }
-    if (!net_is_connected()) {
-        mpkg_ctx_free(ctx);
-        ui_error("mpkg", "not connected to Wi-Fi");
-        return;
-    }
-    (void)mpkg_install_one(ctx, pkg, force);
+    (void)mpkg_install_one(ctx, pkg, &opts);
     mpkg_ctx_free(ctx);
 }
 
 static void mpkg_cmd_upgrade(const char *args) {
     bool all = opt_flag(args, "--all");
+    mpkg_install_opts_t opts = {
+        .force = false,
+        .local_only = opt_flag(args, "--local"),
+        .assume_trust = opt_flag(args, "--trust") || opt_flag(args, "--yes"),
+    };
     char name[MPKG_NAME_MAX];
     (void)next_token(args, name, sizeof name);
 
@@ -651,12 +895,7 @@ static void mpkg_cmd_upgrade(const char *args) {
     if (!ctx) return;
     if (!mpkg_load_index(ctx) || !mpkg_load_state(ctx)) {
         mpkg_ctx_free(ctx);
-        ui_error("mpkg", "no index cached; run 'mpkg update'");
-        return;
-    }
-    if (!net_is_connected()) {
-        mpkg_ctx_free(ctx);
-        ui_error("mpkg", "not connected to Wi-Fi");
+        ui_error("mpkg", "no catalogue; run 'mpkg update' or 'mpkg catalog PATH'");
         return;
     }
 
@@ -668,7 +907,7 @@ static void mpkg_cmd_upgrade(const char *args) {
             char line[96];
             snprintf(line, sizeof line, "%s is %s", name, mpkg_action_name(action));
             ui_line(UI_MUTED, line);
-        } else if (mpkg_install_one(ctx, pkg, false) == 0) {
+        } else if (mpkg_install_one(ctx, pkg, &opts) == MPKG_INSTALL_OK) {
             changed++;
         }
     } else {
@@ -676,7 +915,7 @@ static void mpkg_cmd_upgrade(const char *args) {
             const mpkg_package_t *pkg = &ctx->index.packages[i];
             mpkg_action_t action = mpkg_plan(&ctx->index, &ctx->state, pkg->name, NULL);
             if (action != MPKG_ACTION_UPGRADE) continue;
-            if (mpkg_install_one(ctx, pkg, false) == 0) changed++;
+            if (mpkg_install_one(ctx, pkg, &opts) == MPKG_INSTALL_OK) changed++;
         }
     }
 
@@ -720,8 +959,14 @@ static void mpkg_cmd_verify(void) {
     for (size_t i = 0; i < ctx->state.count; i++) {
         const mpkg_installed_t *entry = &ctx->state.entries[i];
         uint8_t digest[SHA256_DIGEST_SIZE];
-        bool ok = mpkg_hash_file(entry->path, digest, NULL) &&
+        uint32_t size = 0;
+        bool ok = mpkg_hash_file(entry->path, digest, &size) &&
                   sha256_hex_equal(entry->sha256, digest);
+        mpkg_bite_status_t bite = MPKG_BITE_OK;
+        if (ok && entry->kind == MPKG_KIND_MAPP) {
+            bite = mpkg_validate_bite_file(entry->path, size);
+            if (bite != MPKG_BITE_OK) ok = false;
+        }
         char row[112];
         if (ok) {
             snprintf(row, sizeof row, " ok   %s", entry->name);
@@ -729,6 +974,7 @@ static void mpkg_cmd_verify(void) {
         } else {
             snprintf(row, sizeof row, " FAIL %s (%s)", entry->name, entry->path);
             ui_line(UI_ERROR, row);
+            if (bite != MPKG_BITE_OK) ui_line(UI_MUTED, mpkg_bite_status_text(bite));
             bad++;
         }
     }
@@ -761,6 +1007,10 @@ void app_mpkg(const char *arg) {
     }
     if (ci_eq(cmd, "repo")) { mpkg_cmd_repo(rest); return; }
     if (ci_eq(cmd, "update")) { mpkg_cmd_update(); return; }
+    if (ci_eq(cmd, "catalog") || ci_eq(cmd, "offline")) {
+        mpkg_cmd_catalog(rest);
+        return;
+    }
     if (ci_eq(cmd, "list") || ci_eq(cmd, "search")) { mpkg_cmd_list(skip_ws(rest)); return; }
     if (ci_eq(cmd, "installed")) { mpkg_cmd_installed(); return; }
     if (ci_eq(cmd, "info")) { mpkg_cmd_info(skip_ws(rest)); return; }

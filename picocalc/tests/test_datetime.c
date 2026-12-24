@@ -17,6 +17,16 @@ static void check_datetime(int year, int month, int day, int hour, int minute, i
 }
 
 void test_datetime(void) {
+    CHECK_EQ(datetime_zone_find("America/Chicago"), 2);
+    CHECK_EQ(datetime_zone_find("invalid"), -1);
+    CHECK_EQ(datetime_zone_offset(2, datetime_ymd_to_epoch_ms(2026, 3, 8, 7, 59, 59)), -360);
+    CHECK_EQ(datetime_zone_offset(2, datetime_ymd_to_epoch_ms(2026, 3, 8, 8, 0, 0)), -300);
+    CHECK_EQ(datetime_zone_offset(2, datetime_ymd_to_epoch_ms(2026, 11, 1, 6, 59, 59)), -300);
+    CHECK_EQ(datetime_zone_offset(2, datetime_ymd_to_epoch_ms(2026, 11, 1, 7, 0, 0)), -360);
+    CHECK_EQ(datetime_zone_offset(8, datetime_ymd_to_epoch_ms(2026, 3, 29, 0, 59, 59)), 0);
+    CHECK_EQ(datetime_zone_offset(8, datetime_ymd_to_epoch_ms(2026, 3, 29, 1, 0, 0)), 60);
+    CHECK_EQ(datetime_zone_offset(10, 0), 330);
+    CHECK_EQ(datetime_zone_offset(99, 0), 0);
     CHECK_EQ(datetime_ymd_to_epoch_ms(1970, 1, 1, 0, 0, 0), 0);
     CHECK_EQ(datetime_ymd_to_epoch_ms(2000, 1, 1, 0, 0, 0), 946684800000LL);
     CHECK_EQ(datetime_ymd_to_epoch_ms(2000, 2, 29, 0, 0, 0), 951782400000LL);

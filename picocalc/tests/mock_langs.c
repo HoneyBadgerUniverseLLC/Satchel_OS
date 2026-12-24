@@ -53,6 +53,14 @@ void audio_note(audio_wave_t wave, int freq_hz, int duration_ms, int volume, int
 void audio_stop(void) {}
 
 void audio_init(void) {}
+void audio_set_preferences(unsigned master, unsigned media, bool alerts) {
+    (void)master;
+    (void)media;
+    (void)alerts;
+}
+void audio_alert(audio_alert_t kind) {
+    (void)kind;
+}
 
 void audio_beep(int freq_hz, int duration_ms) {
     (void)freq_hz;

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
 """Pack a linked ARM ELF into the relocatable Satchel/OS .mapp container."""
 
 import argparse

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC */
 /*
  * abi_layout_probe.c — ABI Layout Probe qualification application.
  *

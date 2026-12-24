@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "apps/app_internal.h"
+#include "audio.h"
 #include "core/clockface.h"
 #include "core/datetime.h"
 #ifdef PICO_CYW43_SUPPORTED
@@ -137,8 +138,9 @@ void app_clock(const char *arg) {
                 lcd_fill_rect(x, 116, 7, 7, ui_color(UI_TEXT));
                 lcd_fill_rect(x, 145, 7, 7, ui_color(UI_TEXT));
             }
-            int magnitude = abs(offset_minutes);
-            snprintf(line, sizeof line, "System time %c%02d:%02d", offset_minutes < 0 ? '-' : '+',
+            int zone_offset = datetime_zone_offset(app_settings_get()->timezone,sys_now_epoch_ms()) + offset_minutes;
+            int magnitude = abs(zone_offset);
+            snprintf(line, sizeof line, "Local time UTC%c%02d:%02d", zone_offset < 0 ? '-' : '+',
                      magnitude / 60, magnitude % 60);
             system_row(14, line, UI_TEXT);
             system_row(16, "Left/Right 1 hour   Up/Down 15 min", UI_TEXT);
@@ -149,7 +151,9 @@ void app_clock(const char *arg) {
         }
         for (;;) {
             watchdog_update();
-            int64_t now = sys_now_epoch_ms() + (int64_t)offset_minutes * 60000;
+            int64_t utc = sys_now_epoch_ms();
+            int offset = datetime_zone_offset(app_settings_get()->timezone, utc) + offset_minutes;
+            int64_t now = utc + (int64_t)offset * 60000;
             if (ready && now / 1000 != last_second) {
                 int h, m, s;
                 datetime_epoch_ms_to_ymd(now, &year, &month, &day, &h, &m, &s);
@@ -249,19 +253,21 @@ static int dashboard_choose(int sel, bool desktop) {
         ui_header("Burrows Micro", link);
         if (sys_rtc_is_set()) {
             int y, mo, d, h, m, s;
-            datetime_epoch_ms_to_ymd(sys_now_epoch_ms(), &y, &mo, &d, &h, &m, &s);
+            int64_t utc = sys_now_epoch_ms();
+            datetime_epoch_ms_to_ymd(utc+(int64_t)datetime_zone_offset(app_settings_get()->timezone,utc)*60000, &y, &mo, &d, &h, &m, &s);
             snprintf(line, sizeof line, "Battery %.4s    %02d:%02d    Tab recent", battery,h,m);
         } else snprintf(line,sizeof line,"%.4s   Up %.11s   Tab recent",battery,uptime);
     } else ui_header("Dashboard", *settings->device_name ? settings->device_name : "Satchel/OS");
     system_row(1, line, UI_TEXT);
     system_row(3, "FILES & ORGANIZER   TOOLS & APPS", UI_ACCENT);
     for (int i = 0; i < DASH_COUNT; i++) dashboard_item(i, i == sel);
-    ui_footer(desktop ? "Arrows  Enter open  Esc RASH" : "Arrows  Enter open  Esc/Ctrl-X back");
+    ui_footer(desktop ? "F Quick  Enter open  Esc RASH" : "Arrows  Enter open  Esc/Ctrl-X back");
 
     for (;;) {
         int ch = sys_getchar();
         if (ch == 0x1B || ch == 0x18 || ch == 3 || ch == 'q' || ch == 'Q') return -1;
         if (desktop && ch == '\t') return DASH_COUNT;
+        if (desktop && (ch == 'f' || ch == 'F')) return DASH_COUNT + 1;
         if (ch == '\r' || ch == '\n') return sel;
         if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
         for (int i = 0; i < DASH_COUNT; i++) {
@@ -339,6 +345,11 @@ void app_dashboard(const char *arg) {
     for (;;) {
         ui_set_fullscreen(true);
         int pick = dashboard_choose(sel,desktop);
+        if (pick == DASH_COUNT + 1) {
+            ui_set_fullscreen(false);
+            app_quick("");
+            continue;
+        }
         if (pick == DASH_COUNT) {
             if (!used) { ui_notify("No recent apps"); continue; }
             const char *names[DASH_COUNT];
@@ -382,7 +393,11 @@ static const launcher_item_t _launcher_builtins[] = {
     { "Calculator", "calc", LAUNCHER_CAT_TOOLS, "+" },
     { "Sprite editor", "sprite", LAUNCHER_CAT_TOOLS, "#" },
     { "System info", "sysinfo", LAUNCHER_CAT_SYSTEM, "!" },
-    { "Settings", "settings", LAUNCHER_CAT_SYSTEM, "=" },
+    { "Control Center: Settings", "control", LAUNCHER_CAT_SYSTEM, "=" },
+    { "SD Card Manager", "sdman", LAUNCHER_CAT_FILES, "/" },
+    { "Quick Launch", "quick", LAUNCHER_CAT_SYSTEM, "*" },
+    { "Offline Help", "guide", LAUNCHER_CAT_SYSTEM, "?" },
+    { "Diagnostics", "diagnostics", LAUNCHER_CAT_SYSTEM, "!" },
     { "BASIC", "basic", LAUNCHER_CAT_LANG, ">" },
     { "Tiny C", "tcc", LAUNCHER_CAT_LANG, ">" },
     { "HB PILOT", "pilot", LAUNCHER_CAT_LANG, ">" },
@@ -394,6 +409,9 @@ static const launcher_item_t _launcher_builtins[] = {
     { "Hardware", "hw", LAUNCHER_CAT_HARDWARE, "~" },
     { "Packages", "mpkg", LAUNCHER_CAT_HARDWARE, "%" },
 };
+
+_Static_assert(sizeof _launcher_builtins / sizeof _launcher_builtins[0] + 24 <= LAUNCHER_MAX_ITEMS,
+               "Launcher capacity must include all installed apps");
 
 static launcher_recents_t _recents;
 
@@ -408,6 +426,134 @@ static void _recents_save(void) {
     char text[256];
     size_t len = launcher_recents_serialize(&_recents, text, sizeof text);
     if (len > 0) (void)write_text_file(RECENTS_PATH, text, "recents");
+}
+
+#define PINS_PATH "/QUICK.TXT"
+static const launcher_item_t *quick_lookup(const char *command) {
+    if (!strcmp(command, "quick") || !strcmp(command, "dashboard")) return NULL;
+    for (size_t i = 0; i < sizeof _launcher_builtins / sizeof _launcher_builtins[0]; ++i)
+        if (!strcmp(command, _launcher_builtins[i].command)) return &_launcher_builtins[i];
+    return NULL;
+}
+
+static void quick_load(launcher_recents_t *pins) {
+    char text[256];
+    launcher_recents_t raw;
+    launcher_recents_clear(pins);
+    int n = sys_fread(PINS_PATH, text, sizeof text);
+    if (n < 0) {
+        const char *defaults[] = {"control", "sdman", "guide", "diagnostics"};
+        for (size_t i = 0; i < sizeof defaults / sizeof defaults[0]; ++i)
+            (void)launcher_pin_add(pins, defaults[i]);
+        return;
+    }
+    launcher_recents_parse(&raw, text, (size_t)n);
+    for (uint8_t i = 0; i < raw.count; ++i)
+        if (quick_lookup(raw.entry[i].command))
+            (void)launcher_pin_add(pins, raw.entry[i].command);
+}
+
+static bool quick_save(const launcher_recents_t *pins) {
+    char text[256] = "";
+    size_t len = launcher_recents_serialize(pins, text, sizeof text);
+    if (fat_write_atomic(PINS_PATH, (const uint8_t *)text, (uint32_t)len) != FAT_OK) {
+        ui_error("quick", "could not save pins");
+        return false;
+    }
+    return true;
+}
+
+static void quick_run(const char *command) {
+    char cmd[LAUNCHER_COMMAND_MAX];
+    snprintf(cmd, sizeof cmd, "%s", command);
+    _recents_load();
+    if (app_settings_get()->track_recent && launcher_recents_push(&_recents, cmd)) _recents_save();
+    sys_clear();
+    dispatch_menu_item(cmd);
+    sys_clear();
+}
+
+void app_quick(const char *arg) {
+    launcher_recents_t pins;
+    quick_load(&pins);
+    char action[16], command[LAUNCHER_COMMAND_MAX];
+    const char *rest = next_token(arg, action, sizeof action);
+    const char *tail = next_token(rest, command, sizeof command);
+    if (*action) {
+        if (ci_eq(action, "list") && !*command) {
+            for (uint8_t i = 0; i < pins.count; ++i) print_line(pins.entry[i].command);
+            return;
+        }
+        if (!*command || *tail || !quick_lookup(command) ||
+            (!ci_eq(action,"pin") && !ci_eq(action,"unpin"))) {
+            print_line("usage: quick [list|pin APP|unpin APP]"); return;
+        }
+        bool changed = ci_eq(action,"pin") ? launcher_pin_add(&pins,command) :
+                                             launcher_pin_remove(&pins,command);
+        if (!changed) { print_line("quick: unchanged (full, duplicate or absent)"); return; }
+        if (quick_save(&pins)) print_line("Quick pins saved");
+        return;
+    }
+    for (;;) {
+        const char *rows[LAUNCHER_RECENTS + 3];
+        char labels[LAUNCHER_RECENTS][36], keys[LAUNCHER_RECENTS + 4];
+        int n = 0;
+        for (uint8_t i = 0; i < pins.count; ++i) {
+            const launcher_item_t *item = quick_lookup(pins.entry[i].command);
+            if (!item) continue;
+            snprintf(labels[n], sizeof labels[n], "%c  %.27s", (char)('1' + n), item->title);
+            rows[n] = labels[n]; keys[n] = (char)('1' + n); ++n;
+        }
+        int pinned = n;
+        rows[n] = "R  Recent apps"; keys[n++] = 'R';
+        rows[n] = "P  Pin an app"; keys[n++] = 'P';
+        rows[n] = "U  Unpin an app"; keys[n++] = 'U';
+        keys[n] = 0;
+        int pick = ui_menu_accel("Quick Launch", "1-6 open  P pin  U unpin", rows, keys, n, 0);
+        if (pick < 0) break;
+        if (pick < pinned) { quick_run(pins.entry[pick].command); continue; }
+        if (pick == pinned) {
+            _recents_load();
+            const char *recent[LAUNCHER_RECENTS], *commands[LAUNCHER_RECENTS];
+            int count = 0;
+            if (app_settings_get()->track_recent)
+                for (uint8_t i = 0; i < _recents.count; ++i) {
+                    const launcher_item_t *item = quick_lookup(_recents.entry[i].command);
+                    if (item) { recent[count] = item->title; commands[count++] = item->command; }
+                }
+            if (!count) { ui_notify("No recent apps"); continue; }
+            int chosen = ui_menu("Recent apps", "Enter open", recent, count, 0);
+            if (chosen >= 0) quick_run(commands[chosen]);
+        } else if (pick == pinned + 1) {
+            if (pins.count >= LAUNCHER_RECENTS) {
+                ui_notify("Unpin an app first"); continue;
+            }
+            const char *titles[LAUNCHER_MAX_ITEMS], *commands[LAUNCHER_MAX_ITEMS];
+            int count = 0;
+            for (size_t i = 0; i < sizeof _launcher_builtins / sizeof _launcher_builtins[0]; ++i) {
+                const launcher_item_t *item = &_launcher_builtins[i];
+                if (!quick_lookup(item->command) || launcher_recents_find(&pins,item->command) >= 0)
+                    continue;
+                titles[count] = item->title; commands[count++] = item->command;
+            }
+            int chosen = count ? ui_menu("Pin an app", "Enter pin", titles, count, 0) : -1;
+            if (chosen >= 0) {
+                launcher_recents_t draft = pins;
+                if (launcher_pin_add(&draft, commands[chosen]) && quick_save(&draft)) pins = draft;
+            }
+        } else if (pins.count) {
+            const char *titles[LAUNCHER_RECENTS];
+            for (uint8_t i = 0; i < pins.count; ++i)
+                titles[i] = quick_lookup(pins.entry[i].command)->title;
+            int chosen = ui_menu("Unpin app", "Enter unpin", titles, pins.count, 0);
+            if (chosen >= 0) {
+                launcher_recents_t draft = pins;
+                if (launcher_pin_remove(&draft, pins.entry[chosen].command) && quick_save(&draft))
+                    pins = draft;
+            }
+        }
+    }
+    sys_clear();
 }
 
 void app_home(const char *arg) {
@@ -458,7 +604,7 @@ void app_home(const char *arg) {
 
         /* With no query, recently used entries float to the top. With a
            query, the fuzzy ranking is what the user asked for. */
-        if (!*query) {
+        if (!*query && app_settings_get()->track_recent) {
             launcher_hit_t ordered[LAUNCHER_MAX_ITEMS];
             size_t used = 0;
             for (uint8_t r = 0; r < _recents.count; r++) {
@@ -526,7 +672,7 @@ void app_home(const char *arg) {
         const launcher_item_t *chosen = &items[hits[choice].index];
         char command[LAUNCHER_COMMAND_MAX];
         snprintf(command, sizeof command, "%s", chosen->command);
-        if (launcher_recents_push(&_recents, command)) _recents_save();
+        if (app_settings_get()->track_recent && launcher_recents_push(&_recents, command)) _recents_save();
 
         sys_clear();
         dispatch_menu_item(command);
@@ -606,6 +752,7 @@ void app_stopwatch(const char *arg) {
     ui_footer("Space start/stop  L lap  R reset  Q quit");
 
     for (;;) {
+        watchdog_update();  /* Stopwatch may remain open indefinitely. */
         uint32_t now = running ? (sys_time_ms() - start_ms + accum_ms) : accum_ms;
         char value[24];
         char line[48];
@@ -685,6 +832,7 @@ void app_pomodoro(const char *arg) {
 
             uint32_t start = sys_time_ms();
             for (;;) {
+                watchdog_update();  /* Keep the watchdog live during each timer phase. */
                 uint32_t elapsed = (sys_time_ms() - start) / 1000U;
                 if ((int)elapsed >= total) break;
                 int rem = total - (int)elapsed;
@@ -703,13 +851,15 @@ void app_pomodoro(const char *arg) {
                 sleep_ms(250);
             }
 
-            /* Beep three times via backlight flash */
+            audio_alert(AUDIO_ALERT_TIMER);
+            /* Preserve the visual alert and restore the configured backlight. */
             for (int i = 0; i < 3; i++) {
                 kbd_set_backlight(0);
                 sleep_ms(120);
                 kbd_set_backlight(255);
                 sleep_ms(120);
             }
+            kbd_set_backlight((uint8_t)app_settings_get()->backlight);
             system_row(5, phase == 0 ? "** Take a break! **" : "** Back to work! **",
                        UI_SUCCESS);
             sleep_ms(1500);

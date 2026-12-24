@@ -75,7 +75,7 @@ void onboarding_backlight_step(onboarding_state_t *state, int delta) {
 }
 
 int onboarding_step_count(const onboarding_plan_t *plan) {
-    return plan && plan->network ? 5 : 4;
+    return plan && plan->network ? 6 : 5;
 }
 
 void onboarding_progress(int step, const onboarding_plan_t *plan, char *out, size_t capacity) {
@@ -106,4 +106,45 @@ size_t onboarding_settings(const onboarding_state_t *state, const char *theme_na
                            theme_name, state->backlight);
     if (written <= 0 || (size_t)written >= capacity) return 0;
     return (size_t)written;
+}
+
+/* PicoCalc keypad arrows are B4 down, B5 up, B6 left and B7 right.
+   Retain the Ctrl-key/letter alternatives used by terminal and emulator. */
+void onboarding_style_key(onboarding_state_t *state, int key) {
+    switch (key) {
+    case 0xB7:
+    case 0x11:
+    case 'd':
+    case 'l':
+        onboarding_theme_step(state, 1);
+        break;
+    case 0xB6:
+    case 0x12:
+    case 'a':
+    case 'h':
+        onboarding_theme_step(state, -1);
+        break;
+    case 0xB5:
+    case 0x10:
+    case 'w':
+    case 'k':
+        onboarding_backlight_step(state, 32);
+        break;
+    case 0xB4:
+    case 0x0E:
+    case 's':
+    case 'j':
+        onboarding_backlight_step(state, -32);
+        break;
+    case '=':
+    case '+':
+        onboarding_backlight_step(state, 16);
+        break;
+    case '-':
+    case '_':
+        onboarding_backlight_step(state, -16);
+        break;
+    default:
+        break;
+    }
 }

@@ -14,6 +14,7 @@
 #include "syscall.h"
 #include "ui/ui.h"
 #include "fat.h"
+#include "sd.h"
 
 #include "apps/app_internal.h"
 #include "core/browser_page.h"
@@ -619,7 +620,7 @@ static void app_format_size(uint64_t bytes, char *out, size_t out_sz) {
 }
 
 typedef struct {
-    uint32_t start, last;
+    uint32_t start, last, key_ms;
     bool full;
 } df_scan_t;
 
@@ -629,7 +630,7 @@ static bool df_progress(uint32_t sector, uint32_t count, void *ctx) {
     uint32_t now = sys_time_ms();
     if (!scan->full) return now - scan->start < 1000u;
     int key = getchar_timeout_us(0);
-    if (key < 0) key = kbd_getc();
+    if (key < 0 && now - scan->key_ms >= 40u) { scan->key_ms = now; key = kbd_getc(); }
     if (key == 3 || key == 27 || key == 'q' || key == 'Q') return false;
     if (now - scan->last >= 1000u) {
         char msg[40];
@@ -645,10 +646,13 @@ void app_df(const char *arg) {
     const char *opt = skip_ws(arg);
     df_scan_t scan = {.start=sys_time_ms(), .full=ci_eq(opt, "full")};
     scan.last = scan.start;
+    scan.key_ms = scan.start - 40u;
     if (*opt && !scan.full) { print_line("usage: df [full]"); return; }
     if (scan.full) print_line("Scanning FAT. Q or Ctrl+C cancels.");
     fat_usage_t usage;
+    sd_media_fast_begin();
     fat_result_t r = fat_scan_usage(&usage, df_progress, &scan);
+    sd_media_fast_end();
     if (r == FAT_ERR_CANCELLED && !scan.full) {
         char capacity[32];
         app_format_size(usage.total_bytes, capacity, sizeof capacity);

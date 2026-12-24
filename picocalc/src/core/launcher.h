@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 /* Built-ins plus a full /apps catalogue (mapp_discover caps at 24). */
-#define LAUNCHER_MAX_ITEMS 48
+#define LAUNCHER_MAX_ITEMS 50
 #define LAUNCHER_TITLE_MAX 28
 #define LAUNCHER_COMMAND_MAX 20
 #define LAUNCHER_RECENTS 6
@@ -86,6 +86,9 @@ bool launcher_recents_push(launcher_recents_t *recents, const char *command);
 
 /* Index of `command` in the recents, or -1. */
 int launcher_recents_find(const launcher_recents_t *recents, const char *command);
+/* Pins preserve order and never evict another pin implicitly. */
+bool launcher_pin_add(launcher_recents_t *pins, const char *command);
+bool launcher_pin_remove(launcher_recents_t *pins, const char *command);
 
 /* ---- Persistence ----------------------------------------------------- */
 

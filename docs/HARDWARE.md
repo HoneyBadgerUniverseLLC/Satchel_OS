@@ -165,9 +165,13 @@ directories the firmware looks for:
 | `/docs` | Offline copies of the user documentation |
 
 `mpkg` (Pico 2 W only) writes into `/apps`, `/themes`, and `/bin`, caches the
-repository index at `/apps/repo.json`, and keeps its install state in
-`/apps/.mpkg-state.json`. HTTPS needs a PEM certificate authority at
-`/CA.CRT`.
+online repository index at `/apps/repo.json`, and keeps its install state in
+`/apps/.mpkg-state.json` and configuration in `/MPKG.CFG`. A local SD
+catalogue selected with `mpkg catalog PATH` reads `index.json` and package
+files from that directory without copying them. Missing or mismatched local
+artifacts are rejected before the installed copy changes, and interrupted
+`.tmp`/`.bak` transactions are repaired on the next install or remove. HTTPS
+needs a PEM certificate authority at `/CA.CRT`.
 
 ## Browser Installer
 

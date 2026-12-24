@@ -35,6 +35,8 @@ LIMIT_VERSION = 24
 LIMIT_FILE = 48
 LIMIT_URL = 192
 LIMIT_DESC = 64
+LIMIT_PUBLISHER = 48
+LIMIT_SOURCE = 192
 LIMIT_SIZE = 1048576  # MPKG_SIZE_MAX: package size must be in (0, LIMIT_SIZE]
 TOPIC = "picoos-app"
 LEGACY_TOPIC = "mellivora-app"
@@ -178,6 +180,9 @@ def packages_for_repo(repo, token=None, include_prerelease=False, download=True)
                            os.path.splitext(a["name"])[0].lower() in bite_stems)]
 
     entries = []
+    owner = repo.split("/", 1)[0] if "/" in repo else repo
+    publisher = _fit(owner, LIMIT_PUBLISHER)
+    source = "https://github.com/%s" % repo
     for asset in installable:
         asset_name = asset.get("name", "")
         kind = KIND_BY_EXT[os.path.splitext(asset_name)[1].lower()]
@@ -190,7 +195,7 @@ def packages_for_repo(repo, token=None, include_prerelease=False, download=True)
             print("indexer: no digest for %s/%s; skipping" % (repo, asset_name),
                   file=sys.stderr)
             continue
-        entries.append({
+        entry = {
             "name": entry_name,
             "version": _fit(version, LIMIT_VERSION),
             "kind": kind,
@@ -199,7 +204,15 @@ def packages_for_repo(repo, token=None, include_prerelease=False, download=True)
             "sha256": digest,
             "size": asset.get("size", 0),
             "description": description,
-        })
+        }
+        # Self-declared provenance, not authentication: the repository owner
+        # and URL are copied from the GitHub metadata. The digest only proves
+        # the file matches this index entry.
+        if publisher:
+            entry["publisher"] = publisher
+        if len(source) < LIMIT_SOURCE:
+            entry["source"] = source
+        entries.append(entry)
     return entries
 
 
@@ -262,11 +275,20 @@ def validate(index):
 
         for field, limit in (("name", LIMIT_NAME), ("version", LIMIT_VERSION),
                              ("file", LIMIT_FILE), ("url", LIMIT_URL),
-                             ("description", LIMIT_DESC)):
+                             ("description", LIMIT_DESC), ("publisher", LIMIT_PUBLISHER),
+                             ("source", LIMIT_SOURCE)):
             value = entry.get(field, "")
+            if not isinstance(value, str):
+                problems.append("%s: %s must be a string" % (label, field))
+                continue
             if len(value) >= limit:
                 problems.append("%s: %s is %d characters (max %d)"
                                 % (label, field, len(value), limit - 1))
+        if "publisher" in entry and entry["publisher"] == "":
+            problems.append("%s: publisher must not be empty" % label)
+        if ("source" in entry and isinstance(entry["source"], str) and
+                not entry["source"].startswith("https://")):
+            problems.append("%s: source must be HTTPS" % label)
 
         key = (entry.get("name"), entry.get("version"))
         if key in seen:

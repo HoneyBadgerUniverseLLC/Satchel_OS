@@ -43,6 +43,16 @@ static void reset(const char *s, bool keypad) {
     use_keypad = keypad;
 }
 
+static bool password_visible, password_hidden, password_erased;
+static void password_draw(const char *value, bool visible, bool initial) {
+    if (initial) {
+        password_visible = password_hidden = password_erased = false;
+        CHECK(!visible);
+    }
+    if (visible && !strcmp(value, "abc")) password_visible = true;
+    if (!visible && !strcmp(value, "abc")) password_hidden = true;
+    if (!initial && !visible && !*value) password_erased = true;
+}
 #include "core/ntp_reply.h"
 void test_net_readline(void) {
     uint8_t reply[48] = {0x24, 1}, token[8] = {42};
@@ -63,6 +73,17 @@ void test_net_readline(void) {
     reply[0] = 0x23;
     CHECK(!ntp_reply_seconds(reply, 48, token));
     char b[5];
+    reset("abc\024\024\n", true);
+    CHECK_EQ(_net_password_read(b, sizeof b, password_draw), 3);
+    CHECK_STR_EQ(b, "abc");
+    CHECK(password_visible && password_hidden && password_erased);
+    CHECK_EQ(output_len, 0);
+    reset("abc\024\033", false);
+    CHECK_EQ(_net_password_read(b, sizeof b, password_draw), -1);
+    CHECK(!*b && password_erased && output_len == 0);
+    reset("abcde\n", false);
+    CHECK_EQ(_net_password_read(b, sizeof b, password_draw), -1);
+    CHECK(!*b && output_len == 0);
     reset("abcd\nxy\n", false);
     CHECK_EQ(_net_readline("SSID: ", b, sizeof b, false), 4);
     CHECK_STR_EQ(b, "abcd");

@@ -35,6 +35,8 @@ static inline void _cs_set(bool high) {
 }
 
 static void _bitbang_init(void) {
+    if (!_use_bitbang) spi_deinit(SD_SPI_PORT);
+    _use_bitbang = 1;
     gpio_init(SD_PIN_SCK);
     gpio_init(SD_PIN_MOSI);
     gpio_init(SD_PIN_MISO);
@@ -78,6 +80,29 @@ static uint8_t _spi_xchg(uint8_t out) {
     uint8_t in = 0xFF;
     spi_write_read_blocking(SD_SPI_PORT, &out, &in, 1);
     return in;
+}
+
+/* Media reads need sustained throughput. Keep conservative GPIO init and
+ * normal file operations unchanged; switch only for explicitly scoped read-only workloads.
+ * If CRC/timeout recovery reinitializes the card, _bitbang_init restores
+ * the known-compatible transport for the rest of the session. */
+void sd_media_fast_begin(void) {
+    if (!_sd.inited || !_use_bitbang) return;
+    _cs_set(true);
+    spi_init(SD_SPI_PORT, SD_SPI_SPEED);
+    spi_set_format(SD_SPI_PORT, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+    gpio_set_function(SD_PIN_SCK, GPIO_FUNC_SPI);
+    gpio_set_function(SD_PIN_MOSI, GPIO_FUNC_SPI);
+    gpio_set_function(SD_PIN_MISO, GPIO_FUNC_SPI);
+    _use_bitbang = 0;
+    (void)_spi_xchg(0xFF);
+}
+
+void sd_media_fast_end(void) {
+    if (_use_bitbang) return;
+    _cs_set(true);
+    _bitbang_init();
+    (void)_spi_xchg(0xFF);
 }
 
 /* ------------------------------------------------------------------ */

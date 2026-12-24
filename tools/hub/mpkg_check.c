@@ -60,8 +60,11 @@ int main(int argc, char **argv) {
             printf("  %s: no destination could be resolved\n", pkg->name);
             return 1;
         }
-        printf("  %-24s %-10s %-8s %s %s\n", pkg->name, pkg->version,
-               mpkg_kind_name(pkg->kind), path, pkg->sha256[0] ? "signed" : "unsigned");
+        printf("  %-24s %-10s %-8s %s %s", pkg->name, pkg->version,
+               mpkg_kind_name(pkg->kind), path, pkg->sha256[0] ? "digest" : "no-digest");
+        if (pkg->publisher[0]) printf(" publisher=%s", pkg->publisher);
+        if (pkg->source[0]) printf(" source=%s", pkg->source);
+        printf("\n");
     }
     return 0;
 }

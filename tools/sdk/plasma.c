@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC */
 /*
  * plasma.c — the "hello world" of the v2 graphics ABI.
  *

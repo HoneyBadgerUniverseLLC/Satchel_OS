@@ -32,3 +32,7 @@ sd_result_t sd_init(void);
 sd_result_t sd_read_block(uint32_t lba, uint8_t *buf);
 sd_result_t sd_write_block(uint32_t lba, const uint8_t *buf);
 const char *sd_result_str(sd_result_t r);
+
+/* Scoped hardware SPI for read-only local media; restore GPIO on exit. */
+void sd_media_fast_begin(void);
+void sd_media_fast_end(void);

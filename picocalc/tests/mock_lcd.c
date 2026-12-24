@@ -11,6 +11,10 @@
 static char _cells[LCD_ROWS][LCD_COLS];
 static char _snapshot[LCD_ROWS][LCD_COLS];
 static bool _capture_on_clear;
+static unsigned _clear_count;
+unsigned mock_lcd_clear_count(void) {
+    return _clear_count;
+}
 static uint32_t _fg = LCD_WHITE;
 static uint32_t _bg = LCD_BLACK;
 static int _cur_col;
@@ -22,6 +26,7 @@ void mock_lcd_reset(void) {
     memset(_cells, ' ', sizeof _cells);
     memset(_snapshot, ' ', sizeof _snapshot);
     _capture_on_clear = false;
+    _clear_count = 0;
     _fg = LCD_WHITE;
     _bg = LCD_BLACK;
     _cur_col = 0;
@@ -59,6 +64,7 @@ void mock_lcd_capture_on_clear(bool on) {
 }
 
 void lcd_cls(uint32_t bg) {
+    ++_clear_count;
     (void)bg;
     if (_capture_on_clear) memcpy(_snapshot, _cells, sizeof _cells);
     memset(_cells, ' ', sizeof _cells);

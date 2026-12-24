@@ -33,6 +33,7 @@ DOC_FILES = [
     ("docs/HARDWARE.md", "docs/HARDWARE.md"),
     ("docs/TUTORIAL.md", "docs/TUTORIAL.md"),
     ("docs/PROGRAMMING_GUIDE.md", "docs/PROGRAMMING_GUIDE.md"),
+    ("docs/INTERNET_RADIO.md", "docs/RADIO.md"),
 ]
 
 FIXED_DATE = (2024, 1, 1, 0, 0, 0)
@@ -139,6 +140,8 @@ def collect_starter_files() -> list[tuple[str, pathlib.Path]]:
             continue
         rel = path.relative_to(STARTER).as_posix()
         # Never ship user-facing sample applications or shell scripts.
+        if path.suffix.casefold() == ".mp3":
+            raise SystemExit(f"MP3 prohibited in media-free starter pack: {rel}")
         if rel.startswith(("apps/", "bin/")):
             continue
         files.append((rel, path))
@@ -154,6 +157,28 @@ def build(out: pathlib.Path, version: str) -> int:
             docs.append((arcname, path))
         else:
             print(f"warning: {source} not found, skipped", file=sys.stderr)
+
+    # Retain license texts with offline documentation, including original MIT grants.
+    required = ["LICENSE", "LICENSE-MIT-LEGACY", "LICENSE-TESSERAGRID-MIT", "NOTICE-HB.md"]
+    for name in required:
+        path = ROOT / name
+        if not path.is_file():
+            raise SystemExit(f"missing required notice: {name}")
+        docs.append((f"licenses/{name}", path))
+    notice_dir = ROOT / "licenses"
+    required_notices = ["README.md", "FONT8X8.txt", "PICO-SDK.txt", "TINYUSB.txt",
+                        "LWIP.txt", "MBEDTLS.txt", "CYW43-LICENSE.txt",
+                        "CYW43-LICENSE.RP.txt", "CYW43-FIRMWARE-README.txt",
+                        "MINIMP3-CC0.txt", "TJPGDEC.txt", "SDK-MIT.txt", "CLOCKWORK-PROVENANCE.txt", "CYW43-V2-MIT.txt", "STANDALONE-APPS-GPLv3.txt",
+                        "gcc-arm-none-eabi-copyright.txt", "libnewlib-arm-none-eabi-copyright.txt",
+                        "libnewlib-dev-copyright.txt", "libstdc++-arm-none-eabi-dev-copyright.txt",
+                        "libstdc++-arm-none-eabi-newlib-copyright.txt", "GCC-GPLv3.txt",
+                        "GCC-RUNTIME-EXCEPTION.txt", "NEWLIB-UPSTREAM.txt", "NEWLIB-LGPL.txt", "MEDIA-CC0.txt", "MEDIA-PROVENANCE.json", "MEDIA-CREDITS.txt"]
+    for name in required_notices:
+        path = notice_dir / name
+        if not path.is_file():
+            raise SystemExit(f"missing required notice: {name}")
+        docs.append((f"licenses/{name}", path))
 
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:

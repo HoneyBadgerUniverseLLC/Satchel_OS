@@ -124,22 +124,22 @@ static void test_progress_and_summary(void) {
     onboarding_plan_t offline = {.network = false};
     onboarding_plan_t online = {.network = true};
 
-    CHECK_EQ(onboarding_step_count(&offline), 4);
-    CHECK_EQ(onboarding_step_count(&online), 5);
-    CHECK_EQ(onboarding_step_count(NULL), 4);
+    CHECK_EQ(onboarding_step_count(&offline), 5);
+    CHECK_EQ(onboarding_step_count(&online), 6);
+    CHECK_EQ(onboarding_step_count(NULL), 5);
 
     char text[ONBOARDING_SUMMARY_MAX];
     onboarding_progress(0, &offline, text, sizeof text);
-    CHECK_STR_EQ(text, "1 of 4");
-    onboarding_progress(3, &offline, text, sizeof text);
-    CHECK_STR_EQ(text, "4 of 4");
-    onboarding_progress(0, &online, text, sizeof text);
     CHECK_STR_EQ(text, "1 of 5");
+    onboarding_progress(ONBOARDING_STEP_DONE, &offline, text, sizeof text);
+    CHECK_STR_EQ(text, "5 of 5");
+    onboarding_progress(0, &online, text, sizeof text);
+    CHECK_STR_EQ(text, "1 of 6");
     /* Out-of-range steps clamp instead of printing nonsense. */
     onboarding_progress(-2, &online, text, sizeof text);
-    CHECK_STR_EQ(text, "1 of 5");
+    CHECK_STR_EQ(text, "1 of 6");
     onboarding_progress(99, &online, text, sizeof text);
-    CHECK_STR_EQ(text, "5 of 5");
+    CHECK_STR_EQ(text, "6 of 6");
     onboarding_progress(0, &offline, NULL, 8);
     onboarding_progress(0, &offline, text, 0);
 
