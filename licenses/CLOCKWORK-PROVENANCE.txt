@@ -21,4 +21,3 @@ Historical keyboard reference revision: 111319e22dbce44a338dffa35a0491a8562cc9c9
 Both historical .c/.h pairs match the examined upstream references byte for byte.
 The Satchel/OS source credits these references from its earliest recorded
 revision; the recorded contributors to the four derivative files are HBU identities.
-Private correspondence is retained outside the distributable source tree.
