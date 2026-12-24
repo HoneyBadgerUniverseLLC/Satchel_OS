@@ -28,7 +28,7 @@ sudo apt install -y \
   libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
 ```
 
-The project fetches Raspberry Pi Pico SDK 2.3.1 at a pinned commit, plus its
+The project fetches Raspberry Pi Pico SDK at revision 055ec2725b7ccdd0c648294d9abe7e48b17fafdc, plus its
 required submodules, on the first build. Internet access is needed for that
 initial fetch. To use a separately managed SDK instead, set
 `PICO_SDK_PATH` before building:

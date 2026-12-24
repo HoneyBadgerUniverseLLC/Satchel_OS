@@ -10,7 +10,7 @@ Satchel/OS is a bare-metal C11 firmware built with the official
 [Raspberry Pi Pico SDK](https://github.com/raspberrypi/pico-sdk) and the
 `arm-none-eabi-gcc` toolchain.
 
-The root `Makefile` fetches Pico SDK 2.3.1 at a pinned commit when
+The root `Makefile` fetches Pico SDK at revision 055ec2725b7ccdd0c648294d9abe7e48b17fafdc when
 `PICO_SDK_PATH` is not set. To build against a separately managed SDK, set
 `PICO_SDK_PATH` to its directory; that external checkout is not version-checked
 by the project.

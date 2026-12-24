@@ -173,7 +173,7 @@ def build(out: pathlib.Path, version: str) -> int:
                         "gcc-arm-none-eabi-copyright.txt", "libnewlib-arm-none-eabi-copyright.txt",
                         "libnewlib-dev-copyright.txt", "libstdc++-arm-none-eabi-dev-copyright.txt",
                         "libstdc++-arm-none-eabi-newlib-copyright.txt", "GCC-GPLv3.txt",
-                        "GCC-RUNTIME-EXCEPTION.txt", "NEWLIB-UPSTREAM.txt", "NEWLIB-LGPL.txt", "MEDIA-CC0.txt", "MEDIA-PROVENANCE.json", "MEDIA-CREDITS.txt"]
+                        "GCC-RUNTIME-EXCEPTION.txt", "NEWLIB-UPSTREAM.txt", "NEWLIB-LGPL.txt", "LINKED-RUNTIME-NOTICES.txt", "LINKED-RUNTIME-OBJECTS.tsv", "MEDIA-CC0.txt", "MEDIA-PROVENANCE.json", "MEDIA-CREDITS.txt"]
     for name in required_notices:
         path = notice_dir / name
         if not path.is_file():

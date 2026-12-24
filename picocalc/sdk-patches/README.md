@@ -1,21 +1,16 @@
-# Satchel/OS 3.0.0 SDK preparation
+# Satchel/OS 5.0.0 SDK preparation
 
-Use a dedicated checkout of Raspberry Pi pico-sdk at `079c6f39023649b154152db30f1d781e884879bc` (2.3.1), with recursive submodules initialized. The consolidated patch supersedes the older DMA-only patch; do not apply both.
+From the repository root, `make picocalc-sdk` fetches the pinned Pico SDK and
+applies `pico-sdk-cyw43-v2-picoos.patch`. For a dedicated external checkout:
 
 ```sh
 git clone https://github.com/raspberrypi/pico-sdk.git pico-sdk-picoos
-cd pico-sdk-picoos
-git checkout 079c6f39023649b154152db30f1d781e884879bc
-git submodule update --init --recursive
-patch --dry-run -p1 < /path/to/PicoOS/picocalc/sdk-patches/pico-sdk-2.3.1-picoos.patch
-patch -p1 < /path/to/PicoOS/picocalc/sdk-patches/pico-sdk-2.3.1-picoos.patch
+git -C pico-sdk-picoos checkout 055ec2725b7ccdd0c648294d9abe7e48b17fafdc
+git -C pico-sdk-picoos submodule update --init --recursive
+git -C pico-sdk-picoos apply /absolute/path/to/Satchel_OS/picocalc/sdk-patches/pico-sdk-cyw43-v2-picoos.patch
+export PICO_SDK_PATH="$(pwd)/pico-sdk-picoos"
 ```
 
-From the Satchel/OS checkout, configure with CMake and Ninja using Arm GNU Toolchain 14.3.Rel1:
-
-```sh
-cmake -S picocalc -B build-release -G Ninja -DPICO_SDK_PATH=/absolute/path/to/pico-sdk-picoos -DPICO_BOARD=pico2_w -DCMAKE_BUILD_TYPE=Release -DPICOOS_CYW43_BACKGROUND=OFF -DPICOOS_SD_READ_ONLY=OFF
-cmake --build build-release
-```
-
-The hardware-qualified configuration is Pico 2 W, single core, polling Wi-Fi. The patch preserves the tested SDK changes, including some DHCP diagnostic output. A reproducible source build is not a guarantee of byte-identical UF2 output across toolchains or build paths. Other boards require separate qualification.
+With Arm GNU Toolchain 14.3.Rel1 on PATH, run `make all-targets BUILD_JOBS=2`
+and `make size-gate` from the Satchel/OS repository root. See
+[build source](../../docs/release-5.0/BUILD-SOURCE.md) for exact source revisions.
