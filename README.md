@@ -45,3 +45,5 @@ Original Satchel/OS code is [GPL-3.0-only](LICENSE). Earlier MIT grants and thir
 ## Satchel/OS 5.0.0
 
 See the [release notes](docs/release-5.0/RELEASE-NOTES.md).
+
+Maintained by Honey Badger Universe LLC. Existing copyright, license grants and third-party notices remain in effect.
