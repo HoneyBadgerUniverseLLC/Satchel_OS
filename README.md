@@ -47,3 +47,7 @@ Original Satchel/OS code is [GPL-3.0-only](LICENSE). Earlier MIT grants and thir
 See the [release notes](docs/release-5.0/RELEASE-NOTES.md).
 
 Maintained by Honey Badger Universe LLC. Existing copyright, license grants and third-party notices remain in effect.
+
+## Community
+
+Join the [Honey Badger Universe Discord](https://discord.gg/Vu2sq8WYbN) for informal project discussion. Please use GitHub for reproducible bug reports and source changes.
