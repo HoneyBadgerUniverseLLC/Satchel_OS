@@ -19,6 +19,8 @@
 #define SD_WRITE_HISTORY 512
 #define UNDO_CAPACITY 8
 
+typedef uint8_t fake_sector_t[512];
+
 typedef struct {
     uint32_t lba[UNDO_CAPACITY];
     uint8_t data[UNDO_CAPACITY][512];
@@ -311,7 +313,7 @@ static void test_replacement_cuts(bool wide) {
     memset(after, 0xa2, sizeof after);
     const char *path = "/Interrupted document.txt";
     if (wide) {
-        uint8_t (*image)[512] = calloc(F32_SECTORS, 512);
+        fake_sector_t *image = calloc(F32_SECTORS, 512);
         CHECK(image != NULL);
         if (!image) return;
         fake_disk = image;
@@ -408,10 +410,10 @@ static void check_file_seek(const char *path, const uint8_t *data, uint32_t n) {
 }
 
 static void test_fat32_scan(void) {
-    uint8_t (*image)[512] = calloc(F32_SECTORS, 512u);
+    fake_sector_t *image = calloc(F32_SECTORS, 512u);
     CHECK(image != NULL);
     if (!image) return;
-    uint8_t (*saved_disk)[512] = fake_disk;
+    fake_sector_t *saved_disk = fake_disk;
     fake_disk = image;
     disk_sectors = F32_SECTORS;
     format_fake_fat32();
