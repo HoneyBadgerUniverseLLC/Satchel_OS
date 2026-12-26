@@ -288,6 +288,12 @@ static bool _cancelled(const volume_copy_opts_t *opts) {
     return opts && opts->cancelled && opts->cancelled(opts->cancelled_ctx);
 }
 
+static void _copy_progress(const volume_copy_opts_t *opts, const char *phase,
+                           uint32_t done, uint32_t total) {
+    if (opts && opts->progress && (!done || done==total || !(done&4095u)))
+        opts->progress(opts->progress_ctx,phase,done,total);
+}
+
 volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
                                  volume_id_t dst_volume, const char *dst_path,
                                  const volume_copy_opts_t *opts) {
@@ -305,6 +311,7 @@ volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
 
     uint8_t chunk[VOLUME_CHUNK];
     uint32_t remaining = reader.size;
+    _copy_progress(opts,"Copying",0,reader.size);
     bool first = true;
     while (remaining > 0) {
         if (_cancelled(opts)) {
@@ -326,6 +333,7 @@ volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
         }
         first = false;
         remaining -= (uint32_t)got;
+        _copy_progress(opts,"Copying",reader.size-remaining,reader.size);
     }
 
     if (reader.size == 0) {
@@ -641,6 +649,7 @@ static volume_result_t _sd_compare_files(const char *a_path, const char *b_path,
     uint8_t chunk_a[256];
     uint8_t chunk_b[256];
     uint32_t remaining = a.size;
+    _copy_progress(opts,"Verifying",0,a.size);
     while (remaining > 0) {
         if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
         uint32_t want = remaining < sizeof chunk_a ? remaining : (uint32_t)sizeof chunk_a;
@@ -649,6 +658,7 @@ static volume_result_t _sd_compare_files(const char *a_path, const char *b_path,
         if (na != (int32_t)want || nb != (int32_t)want) return VOLUME_ERR_IO;
         if (memcmp(chunk_a, chunk_b, want) != 0) return VOLUME_ERR_IO;
         remaining -= want;
+        _copy_progress(opts,"Verifying",a.size-remaining,a.size);
     }
     return VOLUME_OK;
 }

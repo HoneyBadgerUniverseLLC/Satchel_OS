@@ -116,7 +116,7 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `tee <file>`                 | Tee stdin to file (and stdout)                       |
 | `write <file>`               | Read stdin until `.` line, write to file             |
 | `edit <file>` / `bedit`      | Line editor (`run` executes the buffer as Tiny C; long lines refused) |
-| `commander` | Burrows Commander dual-pane browser with verified non-overwriting multi-file and recursive copy/move (6.0 development) |
+| `commander` | Burrows Commander dual-pane browser with verified multi-file/recursive transfers, ZIP browser, search and filters (6.0 development) |
 | `zipdesk` | ZIP directory listing, multi-file and streaming recursive ZIP creation and extraction (6.0 development) |
 | `browse` / `files`           | Visual file browser                                  |
 

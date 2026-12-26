@@ -257,6 +257,26 @@ first failure; inspect partial destinations. If source deletion fails,
 the verified destination remains. Marks clear after a transfer, navigation
 or manual refresh.
 
+Commander integrates ZIP Desk without leaving the two-pane workflow.
+Z compresses the cursor item or up to 32 marked files/directories into a
+new named ZIP in the opposite pane. Enter or V opens a selected ZIP in
+the scrollable archive browser. J/K navigate; Space marks an entry,
+Enter marks a directory and its descendants, U clears marks, X extracts
+marked members (or the cursor member), A extracts all, and Q returns.
+Extraction creates a new named directory under the opposite pane, never
+overwriting existing data. Header listing is not payload verification;
+selected payloads are CRC-checked before output, then checked again on
+extraction and readback. ZIP streaming limits below still apply.
+
+F applies a case-insensitive substring or * / ? wildcard name/alias
+filter to the active pane; blank clears it. D cycles All, Files, Dirs,
+ZIP. S searches the active directory and descendants (up to 64 hits,
+4096 visited entries, eight levels); arrows/J/K browse results and Enter
+locates the result in its containing folder with an alias filter. Q/Esc
+cancels search. Filter changes clear marks; navigation resets filters.
+Copy, verification and streaming ZIP operations show byte progress bars;
+batch transfers also show completed item counts.
+
 ZIP Desk L lists archive entries; X extracts one numbered file to a new
 absolute path; C compresses one file into a new ZIP (stored fallback), and
 S creates a stored archive. B compresses multiple input files: enter the

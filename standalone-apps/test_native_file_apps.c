@@ -1,3 +1,5 @@
+#define _DARWIN_C_SOURCE 1
+#define _DEFAULT_SOURCE 1
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
 #include "apps/native_file_apps.h"
@@ -48,24 +50,39 @@ static int32_t line(const char *label, char *buf, uint32_t cap) {
     strcpy(buf, p);
     return (int32_t)strlen(p);
 }
+static const char *mapped(const char *path, char buf[512]) {
+    const char *base = getenv("SATCHEL_TEST_ROOT");
+    if (!base) return path;
+    assert(snprintf(buf, 512, "%s%s", base, path) < 512);
+    return buf;
+}
+static int32_t real_list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
+    char buf[512];
+    const char *path = mapped(dir, buf);
+    struct dirent **entries = NULL;
+    int count = scandir(path, &entries, NULL, alphasort);
+    if (count < 0) return -1;
+    int result = 0;
+    for (int i = 0; i < count; i++) {
+        struct dirent *ent = entries[i];
+        if (strcmp(ent->d_name, ".") && strcmp(ent->d_name, "..")) {
+            char child[1024];
+            struct stat st;
+            snprintf(child, sizeof child, "%s/%s", path, ent->d_name);
+            if (stat(child, &st) || (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))) result = -1;
+            else
+                cb(ent->d_name, NULL, (uint32_t)st.st_size, S_ISDIR(st.st_mode), ctx);
+        }
+        free(ent);
+    }
+    free(entries);
+    return result;
+}
 static int32_t list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
 #ifndef TEST_COMMANDER
-    DIR *d = opendir(dir);
-    if (!d) return -1;
-    struct dirent *ent;
-    while ((ent = readdir(d))) {
-        if (!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, "..")) continue;
-        char path[512];
-        struct stat st;
-        snprintf(path, sizeof path, "%s/%s", dir, ent->d_name);
-        if (stat(path, &st) || (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))) {
-            closedir(d);
-            return -1;
-        }
-        cb(ent->d_name, NULL, (uint32_t)st.st_size, S_ISDIR(st.st_mode), ctx);
-    }
-    return closedir(d);
+    return real_list(dir, cb, ctx);
 #else
+    if (getenv("SATCHEL_TEST_ROOT")) return real_list(dir, cb, ctx);
     if (!strcmp(dir, "/")) {
         cb("DOCS", NULL, 0, 1, ctx);
         cb("LONGNA~1", "Long name.txt", 55, 0, ctx);
@@ -84,7 +101,8 @@ static int32_t list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
 }
 static int32_t open_file(const char *p, uint32_t flags) {
     assert(!fp && flags == MAPP_FILE_READ);
-    fp = fopen(p, "rb");
+    char buf[512];
+    fp = fopen(mapped(p, buf), "rb");
     if (!fp) return -1;
     opens++;
     return 0;
@@ -112,15 +130,18 @@ const char *native_file_transfer(const char *src, const char *dst, bool move, bo
     return "verified test";
 }
 static int32_t mkdir_mock(const char *path) {
-    return mkdir(path, 0700);
+    char buf[512];
+    return mkdir(mapped(path, buf), 0700);
 }
 int32_t native_ensure_directory(const char *path) {
     if (!mkdir_mock(path)) return 0;
     struct stat st;
-    return errno == EEXIST && !stat(path, &st) && S_ISDIR(st.st_mode) ? 0 : -1;
+    char buf[512];
+    return errno == EEXIST && !stat(mapped(path, buf), &st) && S_ISDIR(st.st_mode) ? 0 : -1;
 }
 int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t len) {
-    FILE *out = fopen(path, "wbx");
+    char buf[512];
+    FILE *out = fopen(mapped(path, buf), "wbx");
     if (!out) return -3;
     assert(fwrite(bytes, 1, len, out) == len);
     assert(fclose(out) == 0);
@@ -140,6 +161,8 @@ bool native_zip_seek(int32_t h, uint32_t offset) {
 }
 bool native_zip_append(const char *path, uint32_t offset, const uint8_t *data, uint32_t len) {
     struct stat st;
+    char buf[512];
+    path = mapped(path, buf);
     if (stat(path, &st) || st.st_size != offset) return false;
     FILE *out = fopen(path, "ab");
     if (!out) return false;

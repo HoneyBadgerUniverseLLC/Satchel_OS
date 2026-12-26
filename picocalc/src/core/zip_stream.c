@@ -43,6 +43,23 @@ static void w32(uint8_t *p, uint32_t x) {
     w16(p, x);
     w16(p + 2, x >> 16);
 }
+void native_file_progress(const mapp_api_t *a, const char *phase, uint32_t done, uint32_t total) {
+    if (!a->display_set_cursor || !a->display_print) return;
+    char line[41], bar[11];
+    unsigned percent = total ? (unsigned)((uint64_t)done * 100u / total) : 100u;
+    if (percent > 100) percent = 100;
+    for (unsigned i = 0; i < 10; i++)
+        bar[i] = i < percent / 10 ? '#' : '-';
+    bar[10] = 0;
+    snprintf(line, sizeof line, "%-12.12s [%s] %3u%%", phase, bar, percent);
+    unsigned n = (unsigned)strlen(line);
+    while (n < 40)
+        line[n++] = ' ';
+    line[n] = 0;
+    a->display_set_cursor(0, 16);
+    a->display_print(line);
+    a->display_set_cursor(0, 17);
+}
 static bool cancelled(void *ctx) {
     const mapp_api_t *a = ctx;
     a->yield();
@@ -92,12 +109,14 @@ static bool verify(const mapp_api_t *a, const char *path, uint32_t n, uint32_t e
     uint8_t b[512];
     uint32_t crc = 0xffffffffu, left = n;
     bool ok = native_zip_size(r.h) == (int32_t)n;
+    native_file_progress(a, "Readback", 0, n);
     while (ok && left) {
         uint32_t take = left > sizeof b ? sizeof b : left;
         ok = exact(&r, b, take);
         if (ok) {
             crc = zip_crc_update(crc, b, take);
             left -= take;
+            if (!left || !((n - left) & 4095u)) native_file_progress(a, "Readback", n - left, n);
         }
     }
     if (a->file_close(r.h)) ok = false;
@@ -199,6 +218,7 @@ static bool payload(const mapp_api_t *a, const char *src, member_t *e, uint8_t *
     if (r.h < 0) return false;
     bool ok = native_zip_size(r.h) == (int32_t)e->plain;
     uint32_t left = e->plain, npacked = 0, crc = 0xffffffffu;
+    native_file_progress(a, measure ? "Measuring" : "Compressing", 0, e->plain);
     while (ok && left) {
         uint32_t n = left > ZIP_STREAM_CHUNK ? ZIP_STREAM_CHUNK : left, got = n;
         ok = exact(&r, data, n);
@@ -212,6 +232,7 @@ static bool payload(const mapp_api_t *a, const char *src, member_t *e, uint8_t *
         } else if (out)
             ok = emit(out, data, n);
         npacked += got;
+        native_file_progress(a, measure ? "Measuring" : "Compressing", e->plain - left, e->plain);
     }
     if (a->file_close(r.h)) ok = false;
     if (!ok) return false;
@@ -244,27 +265,15 @@ static bool header(sink_t *s, const member_t *e, bool central) {
            emit(s, (const uint8_t *)e->name, n - (e->directory ? 1 : 0)) &&
            (!e->directory || emit(s, (const uint8_t *)"/", 1));
 }
-void native_zip_stream_pack(const mapp_api_t *a, bool tree) {
-    char root[128], dst[128], src[256];
-    if (!ask(a, tree ? "Source directory: " : "Source file: ", root) ||
-        !ask(a, "New /archive.zip: ", dst) || !dst[1])
-        return;
-    manifest_t m = {.m = calloc(MEMBERS, sizeof(member_t))};
+static void pack_manifest(const mapp_api_t *a, const char *root, const char *dst, manifest_t m,
+                          bool tree) {
+    char src[256];
     uint8_t *work = malloc(3 * ZIP_STREAM_CHUNK + 5);
-    if (!m.m || !work) {
+    if (!work) {
         a->display_print("Not enough RAM.\n");
         goto done;
     }
-    bool ok;
-    if (tree) ok = a->file_list && scan(a, root, "", &m, 0);
-    else {
-        int32_t h = a->file_open(root, MAPP_FILE_READ);
-        int32_t n = h < 0 ? -1 : native_zip_size(h);
-        if (h >= 0) a->file_close(h);
-        const char *base = strrchr(root, '/');
-        ok = n >= 0 && base && add(&m, base + 1, (uint32_t)n, false);
-    }
-    if (!ok || !m.count) {
+    if (!m.count) {
         a->display_print("Empty, invalid, cancelled or over limits.\n");
         goto done;
     }
@@ -321,6 +330,54 @@ done:
     free(m.m);
 }
 
+void native_zip_stream_pack(const mapp_api_t *a, bool tree) {
+    char root[128], dst[128];
+    if (!ask(a, tree ? "Source directory: " : "Source file: ", root) ||
+        !ask(a, "New /archive.zip: ", dst) || !dst[1])
+        return;
+    manifest_t m = {.m = calloc(MEMBERS, sizeof(member_t))};
+    if (!m.m) {
+        a->display_print("Not enough RAM.\n");
+        return;
+    }
+    bool ok;
+    if (tree) ok = a->file_list && scan(a, root, "", &m, 0);
+    else {
+        int32_t h = a->file_open(root, MAPP_FILE_READ);
+        int32_t n = h < 0 ? -1 : native_zip_size(h);
+        if (h >= 0) a->file_close(h);
+        const char *base = strrchr(root, '/');
+        ok = n >= 0 && base && add(&m, base + 1, (uint32_t)n, false);
+    }
+    if (!ok) {
+        free(m.m);
+        a->display_print("Empty, invalid, cancelled or over limits.\n");
+        return;
+    }
+    pack_manifest(a, root, dst, m, tree);
+}
+void native_zip_pack_selection(const mapp_api_t *a, const char *root, const char *dst,
+                               const native_zip_source_t *items, unsigned count) {
+    manifest_t m = {.m = calloc(MEMBERS, sizeof(member_t))};
+    if (!m.m) {
+        a->display_print("Not enough RAM.\n");
+        return;
+    }
+    bool ok = count > 0 && count <= 32;
+    for (unsigned i = 0; ok && i < count; i++) {
+        const native_zip_source_t *e = &items[i];
+        ok = zip_safe_name((const uint8_t *)e->name, (uint32_t)strlen(e->name), true) &&
+             add(&m, e->name, e->directory ? 0 : e->size, e->directory);
+        if (ok && e->directory) ok = scan(a, root, e->name, &m, 1);
+    }
+    if (!ok) {
+        free(m.m);
+        a->display_print("Invalid, cancelled or over limits.\n");
+        return;
+    }
+    pack_manifest(a, root, dst, m, true);
+}
+
 typedef struct {
     uint32_t cd, end, count;
 } catalog_t;
@@ -372,15 +429,31 @@ static bool metadata(reader_t *r, const catalog_t *cat, uint32_t *next, member_t
     e->offset = loc + head;
     return e->method || e->packed == e->plain;
 }
+typedef struct {
+    const mapp_api_t *a;
+    sink_t *sink;
+    uint32_t done, total;
+    const char *phase;
+} progress_output_t;
+static bool decoded_progress(void *ctx, const uint8_t *p, uint32_t n) {
+    progress_output_t *pr = ctx;
+    if (pr->sink && !emit(pr->sink, p, n)) return false;
+    pr->done += n;
+    if (pr->done == pr->total || !(pr->done & 4095u))
+        native_file_progress(pr->a, pr->phase, pr->done, pr->total);
+    return true;
+}
 static bool decode(reader_t *r, const member_t *e, uint8_t *window, sink_t *sink) {
     if (!native_zip_seek(r->h, e->offset)) return false;
+    progress_output_t pr = {r->a, sink, 0, e->plain, sink ? "Inflating" : "Checking CRC"};
+    native_file_progress(r->a, pr.phase, 0, pr.total);
     if (e->method == 8)
-        return zip_inflate_stream(exact, r, e->packed, sink ? emit : NULL, sink, e->plain, e->crc,
+        return zip_inflate_stream(exact, r, e->packed, decoded_progress, &pr, e->plain, e->crc,
                                   window, cancelled, (void *)r->a) == ZIP_SMALL_OK;
     uint32_t crc = 0xffffffffu, left = e->plain;
     while (left) {
         uint32_t n = left > ZIP_STREAM_CHUNK ? ZIP_STREAM_CHUNK : left;
-        if (!exact(r, window, n) || (sink && !emit(sink, window, n))) return false;
+        if (!exact(r, window, n) || !decoded_progress(&pr, window, n)) return false;
         crc = zip_crc_update(crc, window, n);
         left -= n;
     }
@@ -396,12 +469,11 @@ static bool parents(char *path, unsigned start) {
         }
     return true;
 }
-void native_zip_stream_extract(const mapp_api_t *a) {
-    char src[128], root[128], path[256];
+static void extract_members(const mapp_api_t *a, const char *src, const char *root,
+                            uint64_t selection, unsigned expected_count) {
+    char path[256];
     catalog_t cat;
-    if (!ask(a, "ZIP input: ", src) || !ask(a, "New /output directory: ", root) || !root[1] ||
-        !a->file_mkdir)
-        return;
+    if (!a->file_mkdir) return;
     uint8_t *window = malloc(32768u + ZIP_STREAM_CHUNK);
     if (!window) {
         a->display_print("Not enough RAM for streaming inflate.\n");
@@ -409,7 +481,7 @@ void native_zip_stream_extract(const mapp_api_t *a) {
     }
     reader_t r = {a, a->file_open(src, MAPP_FILE_READ)};
     bool created = false;
-    if (r.h < 0 || !catalog(&r, &cat)) goto fail;
+    if (r.h < 0 || !catalog(&r, &cat) || (expected_count && cat.count != expected_count)) goto fail;
     for (unsigned pass = 0; pass < 2; pass++) {
         uint32_t next = cat.cd, total = 0;
         for (unsigned i = 0; i < cat.count; i++) {
@@ -418,6 +490,8 @@ void native_zip_stream_extract(const mapp_api_t *a) {
                 !join(path, root, e.name))
                 goto fail;
             total += e.plain;
+            if (!(selection & (UINT64_C(1) << i))) continue;
+            native_file_progress(a, pass ? "Extracting" : "Checking ZIP", i, cat.count);
             if (!pass) {
                 if (!decode(&r, &e, window, NULL)) goto fail;
                 continue;
@@ -445,7 +519,7 @@ void native_zip_stream_extract(const mapp_api_t *a) {
         }
         if (next != cat.end) goto fail;
         if (!pass) {
-            a->display_print("All members verified. Y extract to new dir.\n");
+            a->display_print("All selected members verified. Y extract to new dir.\n");
             if (!confirm(a)) goto done;
             if (a->file_mkdir(root)) {
                 a->display_print("Cannot create new directory.\n");
@@ -454,6 +528,7 @@ void native_zip_stream_extract(const mapp_api_t *a) {
             created = true;
         }
     }
+    native_file_progress(a, "Extracting", cat.count, cat.count);
     a->display_print("Streaming ZIP extracted; CRC readback verified.\n");
     goto done;
 fail:
@@ -462,4 +537,131 @@ fail:
 done:
     if (r.h >= 0) a->file_close(r.h);
     free(window);
+}
+
+void native_zip_stream_extract(const mapp_api_t *a) {
+    char src[128], root[128];
+    if (!ask(a, "ZIP input: ", src) || !ask(a, "New /output directory: ", root) || !root[1]) return;
+    extract_members(a, src, root, UINT64_MAX, 0);
+}
+
+static bool load_browser(const mapp_api_t *a, const char *archive, member_t *items,
+                         unsigned *count) {
+    reader_t r = {a, a->file_open(archive, MAPP_FILE_READ)};
+    if (r.h < 0) return false;
+    catalog_t cat;
+    bool ok = catalog(&r, &cat);
+    uint32_t next = ok ? cat.cd : 0, total = 0;
+    for (unsigned i = 0; ok && i < cat.count; i++) {
+        ok = metadata(&r, &cat, &next, &items[i]) && items[i].plain <= TOTAL_LIMIT - total;
+        if (ok) total += items[i].plain;
+    }
+    if (ok) ok = next == cat.end;
+    if (a->file_close(r.h)) ok = false;
+    if (ok) *count = cat.count;
+    return ok;
+}
+void native_zip_browser(const mapp_api_t *a, const char *archive, const char *destination_dir) {
+    unsigned selected = 0, top = 0, count = 0;
+    uint64_t marked = 0;
+    member_t *items = NULL;
+    for (;;) {
+        if (!items) {
+            items = calloc(MEMBERS, sizeof(member_t));
+            if (!items) {
+                a->display_print("Not enough RAM.\n");
+                (void)a->keyboard_read();
+                return;
+            }
+            if (!load_browser(a, archive, items, &count)) {
+                free(items);
+                a->display_print("Unsupported or invalid ZIP. Any key: back.\n");
+                (void)a->keyboard_read();
+                return;
+            }
+        }
+        if (selected >= count) selected = 0;
+        if (top > selected) top = selected;
+        if (selected >= top + 12) top = selected - 11;
+        a->display_clear();
+        a->display_print("ZIP browser - headers only\nJ/K Space mark X extract A all Q back\n");
+        for (unsigned i = top; i < count && i < top + 12; i++) {
+            char line[41];
+            snprintf(line, sizeof line, "%c%c%c %-34.34s", i == selected ? '>' : ' ',
+                     marked & (UINT64_C(1) << i) ? '*' : ' ', items[i].directory ? '/' : ' ',
+                     items[i].name);
+            a->display_set_cursor(0, (int32_t)(i - top + 2));
+            a->display_print(line);
+        }
+        member_t *e = &items[selected];
+        a->display_set_cursor(0, 14);
+        char detail[41];
+        snprintf(detail, sizeof detail, "%u/%u  %lu bytes  %s", selected + 1, count,
+                 (unsigned long)e->plain,
+                 e->directory ? "dir"
+                 : e->method  ? "deflate"
+                              : "store");
+        a->display_print(detail);
+        a->display_set_cursor(0, 15);
+        a->display_print(e->name);
+        a->display_set_cursor(0, 19);
+        a->display_print("Enter mark tree; U clear");
+        int k = a->keyboard_read();
+        if (k == 'q' || k == 'Q' || k == 27 || k == 3) {
+            free(items);
+            return;
+        }
+        if (k == 'j' || k == 'J' || k == 0xb4) {
+            if (selected + 1 < count) selected++;
+            continue;
+        }
+        if (k == 'k' || k == 'K' || k == 0xb5) {
+            if (selected) selected--;
+            continue;
+        }
+        if (k == ' ') {
+            marked ^= UINT64_C(1) << selected;
+            continue;
+        }
+        if (k == 13 || k == 10) {
+            uint64_t mask = UINT64_C(1) << selected;
+            if (items[selected].directory) {
+                size_t len = strlen(items[selected].name);
+                for (unsigned i = 0; i < count; i++) {
+                    if (!strncmp(items[i].name, items[selected].name, len) &&
+                        items[i].name[len] == '/')
+                        mask |= UINT64_C(1) << i;
+                }
+            }
+            if ((marked & mask) == mask) marked &= ~mask;
+            else
+                marked |= mask;
+            continue;
+        }
+        if (k == 'u' || k == 'U') {
+            marked = 0;
+            continue;
+        }
+        if (k != 'x' && k != 'X' && k != 'a' && k != 'A') continue;
+        uint64_t mask = (k == 'a' || k == 'A') ? UINT64_MAX
+                        : marked               ? marked
+                                               : UINT64_C(1) << selected;
+        char name[128], root[256];
+        a->display_clear();
+        a->display_print("New extraction folder in:\n");
+        a->display_print(destination_dir);
+        a->display_print("\n");
+        name[0] = name[127] = 0;
+        int32_t n = a->keyboard_read_line("Folder name: ", name, sizeof name);
+        name[127] = 0;
+        if (n <= 0 || n >= 127 || !zip_safe_name((const uint8_t *)name, (uint32_t)n, true) ||
+            !join(root, destination_dir, name))
+            continue;
+        free(items);
+        items = NULL;
+        extract_members(a, archive, root, mask, count);
+        a->display_print("Any key: back to archive\n");
+        (void)a->keyboard_read();
+        marked = 0;
+    }
 }

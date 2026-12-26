@@ -612,11 +612,22 @@ static void test_copy_job(void) {
     CHECK_EQ(len, sizeof data);
     CHECK(!memcmp(data, check, sizeof data));
 }
+typedef struct { unsigned copy,verify; } progress_test_t;
+static void progress_test(void *ctx,const char *phase,uint32_t done,uint32_t total) {
+    progress_test_t *p=ctx;
+    CHECK(done<=total);
+    if(!strcmp(phase,"Copying")) p->copy++;
+    else if(!strcmp(phase,"Verifying")) p->verify++;
+}
 static void test_verified_sd_transfer(void) {
     reset_volumes();
     CHECK_EQ(fat_mkdir("/TO"), FAT_OK);
     CHECK_EQ(fat_create("/SOURCE.TXT", payload, sizeof payload), FAT_OK);
-    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", false, NULL), VOLUME_OK);
+    progress_test_t progress={0};
+    volume_copy_opts_t reporting={.progress=progress_test,.progress_ctx=&progress};
+    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", false, &reporting), VOLUME_OK);
+    CHECK(progress.copy>=2);
+    CHECK(progress.verify>=2);
     uint8_t buf[64];
     size_t n;
     read_sd_file("/TO/Long copy.txt", buf, sizeof buf, &n);

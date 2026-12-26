@@ -86,3 +86,10 @@ creation. Creation preserves paths relative to the chosen directory.
 Both streaming paths are CRC-readback verified and never overwrite;
 partial new output may remain on failure. The existing small operations
 retain their limits and the portable BITE interface remains read-only.
+
+Commander Z creates a streaming ZIP from the cursor or marked items in
+the other pane; V/Enter browses a ZIP and X extracts marked members,
+A extracts all, Enter marks a directory subtree. F filters by substring
+or wildcard, D cycles file types, S searches descendants. Progress
+indicators cover item counts and copy/verify/ZIP bytes. The archive
+browser is a flat path list; no existing output is replaced. 6.0 only.

@@ -16,3 +16,14 @@ bool native_zip_seek(int32_t handle, uint32_t offset);
 bool native_zip_append(const char *path, uint32_t offset, const uint8_t *data, uint32_t len);
 void native_zip_stream_pack(const mapp_api_t *a, bool tree);
 void native_zip_stream_extract(const mapp_api_t *a);
+
+/* Shared Commander/ZIP Desk workflows. No public ABI changes. */
+typedef struct {
+    char name[128];
+    bool directory;
+    uint32_t size;
+} native_zip_source_t;
+void native_file_progress(const mapp_api_t *a, const char *phase, uint32_t done, uint32_t total);
+void native_zip_pack_selection(const mapp_api_t *a, const char *source_dir, const char *archive,
+                               const native_zip_source_t *items, unsigned count);
+void native_zip_browser(const mapp_api_t *a, const char *archive, const char *destination_dir);

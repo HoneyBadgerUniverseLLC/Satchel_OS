@@ -606,8 +606,12 @@ static bool native_cancel(void *ctx) {
     return k == 27 || k == 3 || k == 'q' || k == 'Q';
 }
 
+static void native_transfer_progress(void *ctx, const char *phase, uint32_t done, uint32_t total) {
+    (void)ctx;
+    native_file_progress(&_api,phase,done,total);
+}
 const char *native_file_transfer(const char *src, const char *dst, bool move, bool directory, bool *ok) {
-    volume_copy_opts_t opts = {.cancelled = native_cancel};
+    volume_copy_opts_t opts = {.cancelled = native_cancel, .progress=native_transfer_progress};
     volume_result_t result = directory ? volume_transfer_tree_sd(src, dst, move, &opts) :
                                          volume_copy_verified_sd(src, dst, move, &opts);
     *ok = result == VOLUME_OK;

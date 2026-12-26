@@ -3,6 +3,9 @@
 #include "mapp.h"
 #ifdef SATCHEL_NATIVE_FILE_APPS
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include "core/zip_small.h"
 #include "apps/native_file_apps.h"
 #endif
 
@@ -27,6 +30,8 @@ typedef struct {
 #ifdef SATCHEL_NATIVE_FILE_APPS
     entry_t marks[32];
     unsigned marked;
+    char filter[32];
+    unsigned kind;
 #endif
 } pane_t;
 #ifdef SATCHEL_NATIVE_FILE_APPS
@@ -56,10 +61,60 @@ static bool alias_ok(const char *s) {
     }
     return true;
 }
+#ifdef SATCHEL_NATIVE_FILE_APPS
+static unsigned fold(unsigned c) {
+    return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+static bool zip_ext(const char *n) {
+    size_t z = strlen(n);
+    return z >= 4 && n[z - 4] == '.' && fold(n[z - 3]) == 'Z' && fold(n[z - 2]) == 'I' &&
+           fold(n[z - 1]) == 'P';
+}
+static bool match(const char *name, const char *query) {
+    if (!*query) return true;
+    if (!strpbrk(query, "*?")) {
+        for (const char *p = name; *p; p++) {
+            const char *q = query, *n = p;
+            while (*q && *n && fold((unsigned char)*q) == fold((unsigned char)*n)) {
+                q++;
+                n++;
+            }
+            if (!*q) return true;
+        }
+        return false;
+    }
+    const char *p = name, *q = query, *star = NULL, *retry = NULL;
+    while (*p) {
+        if (*q == '?' || (*q && fold((unsigned char)*q) == fold((unsigned char)*p))) {
+            p++;
+            q++;
+        } else if (*q == '*') {
+            star = q++;
+            retry = p;
+        } else if (star) {
+            q = star + 1;
+            p = ++retry;
+        } else
+            return false;
+    }
+    while (*q == '*')
+        q++;
+    return !*q;
+}
+static bool visible(const pane_t *p, const char *alias, const char *name, bool dir) {
+    if (p->kind == 1 && dir) return false;
+    if (p->kind == 2 && !dir) return false;
+    if (p->kind == 3 && (dir || (!zip_ext(alias) && (!name || !zip_ext(name))))) return false;
+    return match(alias, p->filter) || (name && match(name, p->filter));
+}
+#endif
 static void collect(const char *short_name, const char *long_name, uint32_t size, uint32_t dir,
                     void *context) {
     pane_t *p = context;
     if (!alias_ok(short_name)) return;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    if (!visible(p, short_name, long_name, dir != 0)) return;
+#endif
     if (p->count == ENTRY_LIMIT) {
         p->truncated = true;
         return;
@@ -194,15 +249,26 @@ static void draw(const mapp_api_t *a, unsigned active) {
 #ifndef SATCHEL_NATIVE_FILE_APPS
     text(a, 0, 17, "Tab switch  Arrows/J K move");
 #endif
+#ifndef SATCHEL_NATIVE_FILE_APPS
     text(a, 0, 18, "Enter dir  Backspace up  R refresh");
+#endif
 #ifdef SATCHEL_NATIVE_FILE_APPS
-    text(a, 0, 17, "Tab pane  Arrows/J K  Space mark");
-    text(a, 0, 19, "C copy M move U unmark Q exit");
+    text(a, 0, 17, "Tab  Arrows/J K  Space mark  U clear");
+    text(a, 0, 18, "C copy M move Z zip V view Q exit");
+    text(a, 0, 19, "F filter D type S search Enter/up");
+    char filter[21];
+    snprintf(filter, sizeof filter, "%s:%.14s",
+             p->kind == 1   ? "Files"
+             : p->kind == 2 ? "Dirs"
+             : p->kind == 3 ? "ZIP"
+                            : "All",
+             p->filter[0] ? p->filter : "*");
+    text(a, 0, 1, filter);
     if (p->marked) {
         char count[11];
         number(count, p->marked);
-        text(a, 0, 1, count);
-        text(a, 3, 1, "marked (max 32)");
+        text(a, 22, 1, count);
+        text(a, 25, 1, "marked");
     }
 #else
     text(a, 0, 19, "Q/Esc exit  No file writes");
@@ -272,6 +338,7 @@ static void transfer(const mapp_api_t *a, unsigned active, bool move) {
             a->display_print("Unsupported path/name.\n");
             break;
         }
+        native_file_progress(a, "Items", i, count);
         bool ok = false;
         const char *status = native_file_transfer(src, dst, move, e->directory, &ok);
         if (!ok) {
@@ -281,6 +348,7 @@ static void transfer(const mapp_api_t *a, unsigned active, bool move) {
         }
         completed++;
     }
+    native_file_progress(a, "Items", completed, count);
     number(num, completed);
     a->display_print(num);
     a->display_print(" item(s) verified.\nAny key: back\n");
@@ -288,6 +356,220 @@ static void transfer(const mapp_api_t *a, unsigned active, bool move) {
     p->marked = other->marked = 0;
     refresh(a, p);
     refresh(a, other);
+}
+static entry_t *current(pane_t *p) {
+    return !p->error && p->selected >= p->top && p->selected - p->top < p->shown
+               ? &p->entries[p->selected - p->top]
+               : NULL;
+}
+static void reset_view(const mapp_api_t *a, pane_t *p) {
+    p->marked = 0;
+    p->top = p->selected = 0;
+    refresh(a, p);
+}
+static void filter_prompt(const mapp_api_t *a, pane_t *p) {
+    if (!a->keyboard_read_line) return;
+    char query[32] = {0};
+    a->display_clear();
+    int32_t n = a->keyboard_read_line("Name/alias (* ? or text; blank=all): ", query, sizeof query);
+    query[31] = 0;
+    if (n < 0 || n >= 31) return;
+    strcpy(p->filter, query);
+    reset_view(a, p);
+}
+typedef struct {
+    char path[PATH_CAP], label[32];
+} hit_t;
+typedef struct {
+    hit_t *hits;
+    const char *query;
+    unsigned count, visited;
+    bool limited, cancelled, error;
+} search_t;
+typedef struct {
+    unsigned target, seen;
+    bool found, dir;
+    char alias[13], name[128];
+} candidate_t;
+static void search_collect(const char *alias, const char *name, uint32_t size, uint32_t dir,
+                           void *ctx) {
+    (void)size;
+    candidate_t *c = ctx;
+    if (!alias_ok(alias) || c->seen++ != c->target) return;
+    c->found = true;
+    c->dir = dir != 0;
+    strcpy(c->alias, alias);
+    printable(c->name, sizeof c->name, name && *name ? name : alias);
+}
+static void search_walk(const mapp_api_t *a, const char *root, search_t *s, unsigned depth) {
+    if (depth >= 8) {
+        s->limited = true;
+        return;
+    }
+    for (unsigned i = 0;; i++) {
+        if (s->count >= 64 || s->visited >= 4096) {
+            s->limited = true;
+            return;
+        }
+        if (a->yield) a->yield();
+        if (a->keyboard_try_read) {
+            int k = a->keyboard_try_read();
+            if (k == 'q' || k == 'Q' || k == 27 || k == 3) {
+                s->cancelled = true;
+                return;
+            }
+        }
+        candidate_t c = {.target = i};
+        if (a->file_list(root, search_collect, &c)) {
+            s->error = true;
+            return;
+        }
+        if (!c.found) return;
+        s->visited++;
+        if (!(s->visited & 63u)) {
+            char line[40];
+            snprintf(line, sizeof line, "Scanned %u entries...", s->visited);
+            text(a, 0, 16, line);
+        }
+        char path[PATH_CAP];
+        if (!joined(path, root, c.alias)) {
+            s->limited = true;
+            continue;
+        }
+        if (match(c.alias, s->query) || match(c.name, s->query)) {
+            hit_t *h = &s->hits[s->count++];
+            strcpy(h->path, path);
+            printable(h->label, sizeof h->label, c.name);
+        }
+        if (c.dir) search_walk(a, path, s, depth + 1);
+        if (s->count >= 64 || s->visited >= 4096) s->limited = true;
+        if (s->cancelled || s->count >= 64 || s->visited >= 4096) return;
+    }
+}
+static void search(const mapp_api_t *a, pane_t *p) {
+    if (!a->keyboard_read_line) return;
+    char query[32] = {0};
+    a->display_clear();
+    int32_t n = a->keyboard_read_line("Find in tree (* ? or text): ", query, sizeof query);
+    query[31] = 0;
+    if (n <= 0 || n >= 31) return;
+    search_t s = {.hits = calloc(64, sizeof(hit_t)), .query = query};
+    if (!s.hits) {
+        a->display_print("Not enough RAM.\n");
+        (void)a->keyboard_read();
+        return;
+    }
+    a->display_print("Searching... Q/Esc cancels.\n");
+    search_walk(a, p->path, &s, 0);
+    unsigned selected = 0, top = 0;
+    for (;;) {
+        a->display_clear();
+        char title[41];
+        snprintf(title, sizeof title, "Search: %u results%s", s.count,
+                 s.cancelled            ? " (cancelled)"
+                 : s.limited || s.error ? " (partial)"
+                                        : "");
+        text(a, 0, 0, title);
+        text(a, 0, 1, "Enter locate; J/K move; Q back");
+        for (unsigned i = top; i < s.count && i < top + 12; i++) {
+            char line[41];
+            snprintf(line, sizeof line, "%c %.37s", i == selected ? '>' : ' ', s.hits[i].label);
+            text(a, 0, (int)(i - top + 2), line);
+        }
+        if (s.count) text(a, 0, 14, s.hits[selected].path);
+        int k = a->keyboard_read();
+        if (k == 'q' || k == 'Q' || k == 27 || k == 3) break;
+        if ((k == 'j' || k == 'J' || k == 0xb4) && selected + 1 < s.count) selected++;
+        if ((k == 'k' || k == 'K' || k == 0xb5) && selected) selected--;
+        if (selected < top) top = selected;
+        if (selected >= top + 12) top = selected - 11;
+        if ((k == 13 || k == 10) && s.count) {
+            char *slash = strrchr(s.hits[selected].path, '/');
+            strcpy(p->filter, slash + 1);
+            p->kind = 0;
+            if (slash == s.hits[selected].path) slash[1] = 0;
+            else
+                *slash = 0;
+            strcpy(p->path, s.hits[selected].path);
+            reset_view(a, p);
+            break;
+        }
+    }
+    free(s.hits);
+}
+typedef struct {
+    char path[128], filter[32];
+    unsigned kind;
+} saved_pane_t;
+static void suspend(saved_pane_t save[2]) {
+    for (unsigned i = 0; i < 2; i++) {
+        strcpy(save[i].path, panes[i].path);
+        strcpy(save[i].filter, panes[i].filter);
+        save[i].kind = panes[i].kind;
+    }
+    free(panes);
+    panes = NULL;
+}
+static bool resume(const mapp_api_t *a, const saved_pane_t save[2]) {
+    panes = calloc(2, sizeof(*panes));
+    if (!panes) {
+        a->display_print("Not enough RAM to restore panes.\n");
+        return false;
+    }
+    for (unsigned i = 0; i < 2; i++) {
+        strcpy(panes[i].path, save[i].path);
+        strcpy(panes[i].filter, save[i].filter);
+        panes[i].kind = save[i].kind;
+        refresh(a, &panes[i]);
+    }
+    return true;
+}
+static bool archive_action(const mapp_api_t *a, unsigned active, bool pack) {
+    pane_t *p = &panes[active], *other = &panes[active ^ 1u];
+    entry_t *e = current(p);
+    if (!e || other->error || !a->keyboard_read_line || !a->file_open || !a->file_read ||
+        !a->file_close || !a->keyboard_try_read || !a->yield)
+        return true;
+    char src[128], dst[128];
+    saved_pane_t save[2];
+    if (!pack) {
+        if (e->directory || !zip_ext(e->full) || !joined(src, p->path, e->alias)) return true;
+        suspend(save);
+        native_zip_browser(a, src, save[active ^ 1u].path);
+        return resume(a, save);
+    }
+    unsigned count = p->marked ? p->marked : 1;
+    native_zip_source_t *items = calloc(count, sizeof(*items));
+    if (!items) return true;
+    for (unsigned i = 0; i < count; i++) {
+        e = p->marked ? &p->marks[i] : current(p);
+        if (!e || !e->full_ok) {
+            free(items);
+            return true;
+        }
+        strcpy(items[i].name, e->full);
+        items[i].directory = e->directory;
+        items[i].size = e->size;
+    }
+    char name[128] = {0};
+    a->display_clear();
+    a->display_print("New ZIP in opposite pane:\n");
+    a->display_print(other->path);
+    a->display_print("\n");
+    int32_t n = a->keyboard_read_line("Archive name (.zip): ", name, sizeof name);
+    name[127] = 0;
+    if (n <= 0 || n >= 127 || !zip_ext(name) ||
+        !zip_safe_name((const uint8_t *)name, (uint32_t)n, true) ||
+        !joined(dst, other->path, name)) {
+        free(items);
+        return true;
+    }
+    suspend(save);
+    native_zip_pack_selection(a, save[active].path, dst, items, count);
+    free(items);
+    a->display_print("Any key: back\n");
+    (void)a->keyboard_read();
+    return resume(a, save);
 }
 #define mapp_main satchel_commander_main
 #endif
@@ -302,7 +584,7 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         return -1;
     if (a->display_columns() < 40 || a->display_rows() < 20) return -1;
 #ifdef SATCHEL_NATIVE_FILE_APPS
-    panes = malloc(2u * sizeof(*panes));
+    panes = calloc(2u, sizeof(*panes));
     if (!panes) {
         a->display_print("Not enough RAM for Commander.\n");
         return -1;
@@ -324,6 +606,28 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         int k = a->keyboard_read();
         if (k == 'q' || k == 'Q' || k == 27 || k == 3) break;
 #ifdef SATCHEL_NATIVE_FILE_APPS
+        if (k == 'f' || k == 'F') {
+            filter_prompt(a, p);
+            continue;
+        }
+        if (k == 'd' || k == 'D') {
+            p->kind = (p->kind + 1) % 4;
+            reset_view(a, p);
+            continue;
+        }
+        if (k == 's' || k == 'S') {
+            search(a, p);
+            continue;
+        }
+        if (k == 'z' || k == 'Z' || k == 'v' || k == 'V') {
+            if (!archive_action(a, active, k == 'z' || k == 'Z')) break;
+            continue;
+        }
+        if ((k == 13 || k == 10) && current(p) && !current(p)->directory &&
+            zip_ext(current(p)->full)) {
+            if (!archive_action(a, active, false)) break;
+            continue;
+        }
         if (k == ' ') {
             toggle(p);
             continue;
@@ -351,6 +655,8 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         } else if (k == 13 || k == 10) {
 #ifdef SATCHEL_NATIVE_FILE_APPS
             p->marked = 0;
+            p->filter[0] = 0;
+            p->kind = 0;
 #endif
             enter_dir(p);
             refresh(a, p);
@@ -358,6 +664,8 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         } else if (k == 8 || k == 127) {
 #ifdef SATCHEL_NATIVE_FILE_APPS
             p->marked = 0;
+            p->filter[0] = 0;
+            p->kind = 0;
 #endif
             parent(p);
             refresh(a, p);

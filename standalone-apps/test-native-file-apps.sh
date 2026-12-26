@@ -9,7 +9,7 @@ trap 'exit 1' HUP INT TERM
 cc=${CC:-clang}
 common="$src/../picocalc/src"
 "$cc" -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I"$common" \
-  -DSATCHEL_NATIVE_FILE_APPS=1 -DTEST_COMMANDER "$src/commander.c" "$src/test_native_file_apps.c" -o "$out/commander"
+  -DSATCHEL_NATIVE_FILE_APPS=1 -DTEST_COMMANDER "$src/commander.c" "$src/test_native_file_apps.c" "$common/core/zip_small.c" "$common/core/zip_stream.c" -o "$out/commander"
 "$cc" -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I"$common" \
   -DSATCHEL_NATIVE_FILE_APPS=1 "$src/zipdesk.c" "$src/test_native_file_apps.c" "$common/core/zip_small.c" "$common/core/zip_stream.c" -o "$out/zipdesk"
 "$cc" -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I"$common" \
@@ -146,4 +146,42 @@ with zipfile.ZipFile(linkzip,'w') as z:
 run('zipdesk','exq',linkzip,p/'linkout',expect='Invalid, unsupported, cancelled or over limits.')
 assert not (p/'linkout').exists()
 print('PASS 14 streaming ZIP UI cases')
+# Exercise the genuine integrated Commander/streaming workflows against a
+# deterministic virtual SD directory, rather than stubbing the ZIP calls.
+import os
+sd=p/'sd';sd.mkdir();sdir=sd/'SRC';sdir.mkdir();ddir=sd/'DST';ddir.mkdir()
+(sdir/'A.TXT').write_bytes(b'A'*12000);(sdir/'B.TXT').write_bytes(b'BCD'*5000)
+(sdir/'DIR').mkdir();(sdir/'DIR'/'NEEDLE.TXT').write_bytes(b'needle')
+with zipfile.ZipFile(sdir/'IN.ZIP','w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.writestr('first.txt',b'first'*2000);z.writestr('second.txt',b'second')
+    z.writestr('nested/third.txt',b'third'*4000);z.writestr('nested/','')
+def commander(keys,*args,expect=''):
+    env=dict(os.environ,SATCHEL_TEST_ROOT=str(sd))
+    r=subprocess.run([str(p/'commander'),keys,*args],env=env,capture_output=True,text=True,timeout=20)
+    assert r.returncode==0,(r.stdout[-3000:],r.stderr)
+    assert expect in r.stdout,(expect,r.stdout[-3000:])
+    return r.stdout
+panes='\t\r\tj\r'
+commander(panes+' j zyxq','PACK.ZIP',expect='Streaming ZIP created; CRC readback verified.')
+with zipfile.ZipFile(ddir/'PACK.ZIP') as z:
+    assert z.testzip() is None and z.namelist()==['A.TXT','B.TXT']
+    assert z.read('A.TXT')==(sdir/'A.TXT').read_bytes() and z.read('B.TXT')==(sdir/'B.TXT').read_bytes()
+commander(panes+'jjzyxq','TREE.ZIP',expect='Streaming ZIP created; CRC readback verified.')
+with zipfile.ZipFile(ddir/'TREE.ZIP') as z:
+    assert z.testzip() is None and z.read('DIR/NEEDLE.TXT')==b'needle'
+out=commander(panes+'f\r jj xyxqq','*.zip','SELECT',expect='Streaming ZIP extracted; CRC readback verified.')
+assert 'ZIP browser' in out and 'Checking CRC' in out and 'Readback' in out
+assert (ddir/'SELECT'/'first.txt').read_bytes()==b'first'*2000
+assert (ddir/'SELECT'/'nested'/'third.txt').read_bytes()==b'third'*4000
+assert not (ddir/'SELECT'/'second.txt').exists()
+commander(panes+'f\rayxqq','*.zip','ALL',expect='Streaming ZIP extracted; CRC readback verified.')
+assert (ddir/'ALL'/'second.txt').read_bytes()==b'second'
+commander(panes+'s\rq','needle',expect='Search: 1 results')
+commander(panes+'fdq','*.txt',expect='Files:*.txt')
+commander(panes+'f\rjjj\rxyxqq','*.zip','SUBTREE',expect='Streaming ZIP extracted; CRC readback verified.')
+assert (ddir/'SUBTREE'/'nested'/'third.txt').read_bytes()==b'third'*4000
+assert not (ddir/'SUBTREE'/'first.txt').exists()
+commander(panes+'f\rxyxqq','*.zip','SELECT',expect='Cannot create new directory.')
+assert (ddir/'SELECT'/'first.txt').read_bytes()==b'first'*2000
+print('PASS 8 integrated Commander scenarios')
 PY

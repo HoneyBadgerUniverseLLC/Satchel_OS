@@ -200,3 +200,39 @@ Flash/static RAM bytes: Pico 464580/192284; Pico 2 473908/255444;
 Pico 2 W 901680/343336. All physical budgets pass. The unchanged
 historical size gate still flags Pico text/BSS and Pico 2 text; Pico 2 W
 passes. No hardware tests or flashing; 6.0 development only.
+
+## File management milestone 5 — integrated Commander
+
+- Z packs marked items or cursor file/directory into a new ZIP in the
+  opposite pane. V/Enter browses validated ZIP headers in a scrollable
+  path list. Space marks entries, Enter marks a directory subtree, U
+  clears, X extracts marked/cursor entries, A extracts all. Output is
+  a new directory in the opposite pane. Verify selected payloads before
+  creating output and verify readback; never overwrite. Partial new
+  output may remain on I/O error or cancellation. Streaming bounds apply.
+- F case-insensitive substring or wildcard name/alias filter, D cycles
+  All/Files/Dirs/ZIP. S recursive search, bounded to 64 results, 4096
+  entries and eight directory levels; Enter locates result with alias
+  filter. Filter changes clear marks. Search reports partial results.
+- Byte-based progress for file copy, readback, measurement, compression,
+  inflate/CRC and verification; top-level batch item counts. Pane
+  allocations are suspended during ZIP workflows, then restored with
+  paths/filter/type but cleared selections, to avoid exceeding Pico
+  link-time heap. The browser releases member metadata before allocating
+  the 36 KiB inflate buffer. BITE ABI remains unchanged.
+
+### Milestone 5 qualification
+
+Mac Studio Apple Clang ASan/UBSan: 13,927 core checks with zero failures,
+19 legacy file-app cases, 82 ZIP codec cases, 20 native UI cases, 14
+streaming cases, eight integrated Commander scenarios passed. Integrated
+cases cover multi-selection ZIP creation, directory archive creation,
+selective nested extraction, all-member extraction, subtree marking,
+existing output refusal, recursive search and wildcard/type filtering.
+Copy/verify progress callbacks tested. Registry checks and all three
+firmware builds passed. Flash/static RAM bytes: Pico 469884/192284;
+Pico 2 479132/255444; Pico 2 W 906984/343336. Physical budgets pass;
+historical size gate unchanged (Pico text/BSS, Pico 2 text regression;
+Pico 2 W passes). Original Pico link-time heap 48,780 bytes; runtime
+heap, LCD layout, keyboard and real SD performance remain unqualified.
+No flash or release.

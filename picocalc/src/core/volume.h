@@ -68,6 +68,8 @@ bool volume_parse_path(const char *path, volume_id_t *volume, const char **rest)
 typedef struct {
     bool (*cancelled)(void *ctx);
     void *cancelled_ctx;
+    void (*progress)(void *ctx, const char *phase, uint32_t done, uint32_t total);
+    void *progress_ctx;
 } volume_copy_opts_t;
 
 /*
