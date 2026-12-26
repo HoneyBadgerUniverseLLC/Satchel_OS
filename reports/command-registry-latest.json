@@ -92,6 +92,10 @@
     "source": "shell completion"
   },
   {
+    "name": "commander",
+    "source": "app dispatch"
+  },
+  {
     "name": "control",
     "source": "shell completion"
   },
@@ -898,5 +902,9 @@
   {
     "name": "ymodem",
     "source": "shell completion"
+  },
+  {
+    "name": "zipdesk",
+    "source": "app dispatch"
   }
 ]

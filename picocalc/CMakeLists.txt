@@ -117,6 +117,10 @@ set(PICOOS_SOURCES
 )
 
 add_executable(PicoOS ${PICOOS_SOURCES})
+target_sources(PicoOS PRIVATE src/core/zip_small.c
+    ../standalone-apps/commander.c ../standalone-apps/zipdesk.c)
+set_source_files_properties(../standalone-apps/commander.c ../standalone-apps/zipdesk.c
+    PROPERTIES COMPILE_DEFINITIONS SATCHEL_NATIVE_FILE_APPS=1)
 if (NOT PICO_PLATFORM STREQUAL "rp2040")
     target_sources(PicoOS PRIVATE src/media/player.c src/media/tjpgd.c)
     target_compile_definitions(PicoOS PRIVATE SATCHEL_MEDIA=1)
@@ -132,8 +136,11 @@ if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     if (PICOOS_WERROR)
         list(APPEND PICOOS_WARNINGS -Werror)
     endif()
-    set_source_files_properties(${PICOOS_SOURCES}
+    set_source_files_properties(${PICOOS_SOURCES} src/core/zip_small.c
+        ../standalone-apps/commander.c ../standalone-apps/zipdesk.c
         PROPERTIES COMPILE_OPTIONS "${PICOOS_WARNINGS}")
+    set_property(SOURCE src/core/zip_small.c ../standalone-apps/commander.c
+        ../standalone-apps/zipdesk.c APPEND PROPERTY COMPILE_OPTIONS -Os)
     # File browser and storage commands favor size on all boards.
     set_property(SOURCE src/apps/fs.c APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
     # The portable text-cell helpers sit on the LCD path but add little work

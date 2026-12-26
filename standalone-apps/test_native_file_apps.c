@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
+#include "apps/native_file_apps.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+static const char *keys;
+static char **inputs;
+static unsigned ki, li, argc_inputs, opens, closes;
+static FILE *fp;
+static void clear(void) {}
+static void print(const char *s) {
+    fputs(s, stdout);
+}
+static void cursor(int32_t x, int32_t y) {
+    assert(x >= 0 && x < 40 && y >= 0 && y < 20);
+}
+static void color(uint32_t f, uint32_t b) {
+    (void)f;
+    (void)b;
+}
+static int32_t cols(void) {
+    return 40;
+}
+static int32_t rows(void) {
+    return 20;
+}
+static int32_t key(void) {
+    assert(keys[ki]);
+    return (unsigned char)keys[ki++];
+}
+static int32_t poll(void) {
+    return -1;
+}
+static void yield_mock(void) {}
+static uint32_t caps(void) {
+    return MAPP_CAP_DISPLAY | MAPP_CAP_KEYS | MAPP_CAP_FILES | MAPP_CAP_YIELD;
+}
+static int32_t line(const char *label, char *buf, uint32_t cap) {
+    (void)label;
+    assert(li < argc_inputs);
+    const char *p = inputs[li++];
+    assert(strlen(p) + 1 < cap);
+    strcpy(buf, p);
+    return (int32_t)strlen(p);
+}
+static int32_t list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
+    if (!strcmp(dir, "/")) {
+        cb("DOCS", NULL, 0, 1, ctx);
+        cb("LONGNA~1", "Long name.txt", 55, 0, ctx);
+        return 0;
+    }
+    if (!strcmp(dir, "/DOCS")) return 0;
+    return -1;
+}
+static int32_t open_file(const char *p, uint32_t flags) {
+    assert(!fp && flags == MAPP_FILE_READ);
+    fp = fopen(p, "rb");
+    if (!fp) return -1;
+    opens++;
+    return 0;
+}
+static int32_t read_file(int32_t h, void *buf, uint32_t cap) {
+    assert(h == 0 && fp);
+    size_t n = fread(buf, 1, cap, fp);
+    return ferror(fp) ? -1 : (int32_t)n;
+}
+static int32_t close_file(int32_t h) {
+    assert(h == 0 && fp);
+    int r = fclose(fp);
+    fp = NULL;
+    closes++;
+    return r;
+}
+const char *native_file_transfer(const char *src, const char *dst, bool move) {
+    assert(!strcmp(src, "/LONGNA~1") && !strcmp(dst, "/DOCS/Long name.txt"));
+    printf("\n[transfer %s]\n", move ? "move" : "copy");
+    return "verified test";
+}
+int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t len) {
+    FILE *out = fopen(path, "wbx");
+    if (!out) return -3;
+    assert(fwrite(bytes, 1, len, out) == len);
+    assert(fclose(out) == 0);
+    return 0;
+}
+int main(int argc, char **argv) {
+    assert(argc >= 2);
+    keys = argv[1];
+    inputs = argv + 2;
+    argc_inputs = (unsigned)(argc - 2);
+    const mapp_api_t a = {.version = 3,
+                          .size = sizeof(a),
+                          .capabilities = caps,
+                          .display_clear = clear,
+                          .display_print = print,
+                          .display_set_cursor = cursor,
+                          .display_set_color = color,
+                          .display_columns = cols,
+                          .display_rows = rows,
+                          .keyboard_read = key,
+                          .keyboard_try_read = poll,
+                          .keyboard_read_line = line,
+                          .file_list = list,
+                          .file_open = open_file,
+                          .file_read = read_file,
+                          .file_close = close_file,
+                          .yield = yield_mock};
+#ifdef TEST_COMMANDER
+    assert(!satchel_commander_main(&a, 0, NULL));
+#else
+    assert(!satchel_zipdesk_main(&a, 0, NULL));
+#endif
+    assert(keys[ki] == 0 && li == argc_inputs && !fp && opens == closes);
+    return 0;
+}

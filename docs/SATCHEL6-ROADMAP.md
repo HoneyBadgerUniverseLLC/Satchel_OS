@@ -33,8 +33,8 @@ Build and test host code and all firmware targets before release; physical
 tests must use scratch SD cards and exact candidate artifacts. Record missing
 checks honestly and obtain James's approval before release.
 
-The version in firmware remains the 5.0.0 baseline until the first integrated
-6.0 prerelease versioning pass; the branch is not a released build.
+The integrated development firmware identifies as 6.0.0 (the build system requires
+a numeric version). This branch is a development candidate, not a released build.
 
 ## Initial development evidence — 2026-12-26
 
@@ -69,3 +69,63 @@ Next: integrate Commander with a tested non-overwriting verified copy/move
 path; design and test ZIP local/central record agreement, CRC and exclusive
 staging before enabling stored extraction or creation. Add DEFLATE only
 after measured memory and throughput checks. Never auto-extract.
+
+## File management milestone 2 — native 6.0 integration
+
+The built-in RASH commands and Home launcher entries **commander** and
+**zipdesk** add write operations without extending the published BITE ABI.
+Standalone COMMANDR/ZIPDESK BITE modules remain the read-only prototypes.
+
+- Commander C copies and M moves one regular file to the opposite pane after
+  confirmation. It preserves supported long names, refuses an existing
+  destination, streams in chunks, compares the two files byte-for-byte, and
+  removes a move source only after successful verification. Directory moves
+  are out of scope. Cancellation or I/O failure may leave a new destination to
+  inspect; a failed source removal retains the already verified destination.
+- ZIP Desk L lists up to 4 MiB/512 entries; X extracts one numbered regular
+  entry to an explicitly chosen new absolute output path; C creates a
+  single-file ZIP with fixed-Huffman LZ compression (stored fallback when not
+  smaller); S creates a stored single-file ZIP. Write operations are capped at
+  8 KiB uncompressed per file and 12 KiB archive, allocating at most 20 KiB
+  for input/output buffers and failing cleanly if RAM is unavailable.
+- Reader supports stored and DEFLATE stored/fixed/dynamic blocks. It requires
+  matching central/local records, bounded lengths and matching CRC-32
+  before writing. Reject ZIP64, split disks, archive comments, encrypted or
+  data-descriptor entries, unsafe names, symlinks and directories. No archive
+  path is used to construct a destination. All new files are created
+  exclusively, then read back against the verified bytes; no overwrite option.
+- This is not a full multi-file archiver or large-file streaming inflater.
+  Untrusted archive bytes are never executed. Power-loss and real SD
+  interruption still require physical qualification, and readback failures
+  can leave incomplete new outputs for inspection.
+
+### Milestone 2 qualification — 2026-12-26
+
+- On Mac Studio with Apple Clang 21 ASan/UBSan: 13,864 host checks (0 failures),
+  all 19 previous file-app cases, 82 ZIP codec interoperability/rejection
+  cases (including Python zlib raw fixed/dynamic/stored streams and Python
+  zipfile validation of created files), 7 native UI cases, and the original
+  19 standalone application cases passed. All nine BITE modules packed and
+  passed header/arena checks. Command registry documentation coverage passed.
+- All three firmware UF2 targets built with Arm GNU Toolchain 14.3.Rel1 and
+  pinned Pico SDK 055ec2725b7ccdd0c648294d9abe7e48b17fafdc. The initial
+  Homebrew toolchain lacked Newlib; switching toolchains resolved the build
+  without modifying installations.
+- Commander allocates pane storage only while running. Removed ZIP persistent
+  scratch buffer; saved 4,740 bytes static RAM relative to initial integrated
+  build. ZIP write path allocates up to 20 KiB heap while active.
+- Same-toolchain comparison to archived, untouched 5.x main fe418ee:
+
+| Board | 5.x flash | 6.0 flash | delta | 5.x static RAM | 6.0 static RAM | delta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pico | 445012 | 454620 | 9608 | 192136 | 192284 | 148 |
+| Pico 2 | 454852 | 464132 | 9280 | 255296 | 255444 | 148 |
+| Pico 2 W | 878872 | 888264 | 9392 | 343188 | 343336 | 148 |
+
+All values are bytes. Physical flash/RAM budgets pass; link-time heap is
+48,828 / 247,228 / 158,168 bytes respectively, not measured free heap.
+The historical size-gate baselines reference Pico/OS 3.2: Pico fails the old
+text/BSS regression tolerance and Pico 2 fails old text tolerance; Pico 2 W
+passes. Do not weaken or silently refresh the baseline. This is development
+only, not release qualified. No firmware flashed, no physical SD, LCD, keys,
+real-time performance, heap/stack high-water, or power-loss tests performed.

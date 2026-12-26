@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
 #include "mapp.h"
+#ifdef SATCHEL_NATIVE_FILE_APPS
+#include <stdlib.h>
+#include "apps/native_file_apps.h"
+#include "core/zip_small.h"
+#endif
 
 #define ZIP_MAX (4u * 1024u * 1024u)
 #define ENTRY_MAX 512u
 #define EOCD_LEN 22u
-static uint8_t block[512];
 static uint16_t le16(const uint8_t *p) {
     return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 static uint32_t le32(const uint8_t *p) {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
-           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 static bool quit(int k) {
     return k == 'q' || k == 'Q' || k == 27 || k == 3;
@@ -32,6 +35,7 @@ static int exact(const mapp_api_t *a, int32_t h, uint8_t *dst, uint32_t n) {
     return 0;
 }
 static int skip(const mapp_api_t *a, int32_t h, uint32_t n) {
+    uint8_t block[512];
     while (n) {
         uint32_t take = n > sizeof block ? sizeof block : n;
         int status = exact(a, h, block, take);
@@ -42,6 +46,7 @@ static int skip(const mapp_api_t *a, int32_t h, uint32_t n) {
 }
 // Read only the final 22 bytes, refusing archives larger than our scan budget.
 static int tail(const mapp_api_t *a, int32_t h, uint8_t *last, uint32_t *total) {
+    uint8_t block[512];
     *total = 0;
     unsigned have = 0;
     for (;;) {
@@ -60,7 +65,8 @@ static int tail(const mapp_api_t *a, int32_t h, uint8_t *last, uint32_t *total) 
             unsigned keep = have < EOCD_LEN - n ? have : EOCD_LEN - n;
             for (unsigned i = 0; i < keep; i++)
                 last[i] = last[have - keep + i];
-            for (unsigned i = 0; i < n; i++) last[keep + i] = block[i];
+            for (unsigned i = 0; i < n; i++)
+                last[keep + i] = block[i];
             have = keep + n;
         }
     }
@@ -73,7 +79,10 @@ static void number(const mapp_api_t *a, uint32_t v) {
         uint32_t q = 0, r = 0;
         for (int i = 31; i >= 0; i--) {
             r = (r << 1) | ((v >> (unsigned)i) & 1u);
-            if (r >= 10) { r -= 10; q |= 1u << (unsigned)i; }
+            if (r >= 10) {
+                r -= 10;
+                q |= 1u << (unsigned)i;
+            }
         }
         s[--p] = (char)('0' + r);
         v = q;
@@ -93,15 +102,18 @@ static int list(const mapp_api_t *a, const char *path) {
         le16(end + 8) != le16(end + 10) || le16(end + 20))
         return -1;
     uint32_t count = le16(end + 10), size = le32(end + 12), offset = le32(end + 16);
-    if (count > ENTRY_MAX || offset > total - EOCD_LEN ||
-        size != total - EOCD_LEN - offset || count * 46u > size)
+    if (count > ENTRY_MAX || offset > total - EOCD_LEN || size != total - EOCD_LEN - offset ||
+        count * 46u > size)
         return -1;
     h = a->file_open(path, MAPP_FILE_READ);
     if (h < 0) return -1;
     result = skip(a, h, offset);
     uint32_t remaining = size;
     for (uint32_t i = 0; !result && i < count; i++) {
-        if (remaining < sizeof header) { result = -1; break; }
+        if (remaining < sizeof header) {
+            result = -1;
+            break;
+        }
         result = exact(a, h, header, sizeof header);
         if (result) break;
         remaining -= sizeof header;
@@ -123,6 +135,14 @@ static int list(const mapp_api_t *a, const char *path) {
         for (uint32_t j = 0; j < take; j++)
             if (name[j] < 32 || name[j] > 126) name[j] = '?';
         name[take] = 0;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+        number(a, i + 1);
+        a->display_print(" ");
+        if (take > 18) {
+            name[18] = 0;
+            take = 18;
+        }
+#endif
         a->display_print((const char *)name);
         if (names > take) a->display_print("~");
         a->display_print(" ");
@@ -133,7 +153,8 @@ static int list(const mapp_api_t *a, const char *path) {
         if ((i & 7u) == 7u && i + 1 < count) {
             a->display_print("Any key: more; Q: stop\n");
             if (quit(a->keyboard_read())) result = -2;
-            else a->display_clear();
+            else
+                a->display_clear();
         }
     }
     if (!result && remaining) result = -1;
@@ -144,7 +165,8 @@ static int list(const mapp_api_t *a, const char *path) {
         if (!result) {
             for (unsigned i = 0; i < sizeof again; i++)
                 if (again[i] != end[i]) result = -1;
-            if (!result && a->file_read(h, block, 1) != 0) result = -1;
+            uint8_t trailing;
+            if (!result && a->file_read(h, &trailing, 1) != 0) result = -1;
         }
     }
     if (a->file_close(h) != 0 && !result) result = -1;
@@ -155,21 +177,134 @@ static int list(const mapp_api_t *a, const char *path) {
     }
     return result;
 }
+#ifdef SATCHEL_NATIVE_FILE_APPS
+static bool cancel_zip(void *ctx) {
+    return !alive((const mapp_api_t *)ctx);
+}
+static bool prompt(const mapp_api_t *a, const char *label, char *buf, uint32_t cap) {
+    buf[0] = 0;
+    buf[cap - 1] = 0;
+    int32_t n = a->keyboard_read_line(label, buf, cap);
+    buf[cap - 1] = 0;
+    return n > 0 && (uint32_t)n < cap - 1;
+}
+static bool read_small(const mapp_api_t *a, const char *path, uint8_t *data, uint32_t cap,
+                       uint32_t *used) {
+    int32_t h = a->file_open(path, MAPP_FILE_READ);
+    if (h < 0) return false;
+    uint32_t n = 0;
+    bool ok = true;
+    while (n < cap) {
+        if (!alive(a)) {
+            ok = false;
+            break;
+        }
+        uint32_t want = cap - n;
+        if (want > 512) want = 512;
+        int32_t got = a->file_read(h, data + n, want);
+        if (got < 0 || (uint32_t)got > want) {
+            ok = false;
+            break;
+        }
+        if (!got) break;
+        n += (uint32_t)got;
+    }
+    if (n == cap) {
+        uint8_t extra;
+        if (a->file_read(h, &extra, 1) != 0) ok = false;
+    }
+    if (a->file_close(h) != 0) ok = false;
+    *used = n;
+    return ok;
+}
+static void write_action(const mapp_api_t *a, int k) {
+    bool extract = k == 'x' || k == 'X';
+    char src[128], dst[128], which[8];
+    uint32_t entry = 0;
+    if (!prompt(a, extract ? "ZIP input: " : "Source file: ", src, sizeof src)) return;
+    if (extract) {
+        if (!prompt(a, "Entry number (1-512): ", which, sizeof which)) return;
+        for (unsigned i = 0; which[i]; i++) {
+            if (which[i] < '0' || which[i] > '9' || entry > 512u) return;
+            entry = entry * 10u + (uint32_t)(which[i] - '0');
+        }
+        if (!entry || entry > 512) return;
+    }
+    if (!prompt(a, extract ? "New /output file: " : "New /archive.zip: ", dst, sizeof dst) ||
+        dst[0] != '/')
+        return;
+    a->display_print("New output only. Y confirm.\n");
+    int key = a->keyboard_read();
+    if (key != 'y' && key != 'Y') return;
+    uint32_t inc = extract ? ZIP_SMALL_ARCHIVE_MAX : ZIP_SMALL_FILE_MAX;
+    uint32_t outc = extract ? ZIP_SMALL_FILE_MAX : ZIP_SMALL_ARCHIVE_MAX;
+    uint8_t *in = malloc(inc), *out = malloc(outc);
+    if (!in || !out) {
+        free(in);
+        free(out);
+        a->display_print("Not enough RAM.\n");
+        return;
+    }
+    uint32_t n, written;
+    if (!read_small(a, src, in, inc, &n)) {
+        a->display_print("Read failed, cancelled or too large.\n");
+    } else {
+        const char *base = src;
+        for (const char *p = src; *p; p++)
+            if (*p == '/') base = p + 1;
+        zip_small_result_t r =
+            extract ? zip_small_extract(in, n, entry, out, outc, &written, cancel_zip, (void *)a)
+                    : zip_small_pack(base, in, n, out, outc, k == 'c' || k == 'C', &written,
+                                     cancel_zip, (void *)a);
+        if (r != ZIP_SMALL_OK) {
+            a->display_print(zip_small_message(r));
+            a->display_print("\n");
+        } else if (!alive(a))
+            a->display_print("Cancelled.\n");
+        else {
+            int32_t result = native_create_verified(dst, out, written);
+            if (!result) a->display_print("Created; readback verified.\n");
+            else if (result == -2)
+                a->display_print("Readback failed; inspect output.\n");
+            else if (result == -3)
+                a->display_print("Destination exists; unchanged.\n");
+            else
+                a->display_print("Create failed; inspect destination.\n");
+        }
+    }
+    free(out);
+    free(in);
+}
+#define mapp_main satchel_zipdesk_main
+#endif
 int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
     (void)argc;
     (void)argv;
     const uint32_t need = MAPP_CAP_DISPLAY | MAPP_CAP_KEYS | MAPP_CAP_FILES | MAPP_CAP_YIELD;
     if (!a || a->version < 2 || a->size < sizeof(*a) || !a->capabilities ||
-        (a->capabilities() & need) != need || !a->display_clear ||
-        !a->display_print || !a->keyboard_read || !a->keyboard_try_read ||
-        !a->keyboard_read_line || !a->file_open || !a->file_read ||
-        !a->file_close || !a->yield)
+        (a->capabilities() & need) != need || !a->display_clear || !a->display_print ||
+        !a->keyboard_read || !a->keyboard_try_read || !a->keyboard_read_line || !a->file_open ||
+        !a->file_read || !a->file_close || !a->yield)
         return -1;
     for (;;) {
         a->display_clear();
-        a->display_print("ZIP DESK / list archive\nS stored  D deflate  E encrypted\nL list  Q exit\n");
+#ifdef SATCHEL_NATIVE_FILE_APPS
+        a->display_print("ZIP DESK\nL list  X extract entry  Q exit\nC compress  S create stored "
+                         "ZIP\n8 KiB files / 12 KiB archive writes\n");
+#else
+        a->display_print(
+            "ZIP DESK / list archive\nS stored  D deflate  E encrypted\nL list  Q exit\n");
+#endif
         int k = a->keyboard_read();
         if (quit(k)) return 0;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+        if (k == 'x' || k == 'X' || k == 'c' || k == 'C' || k == 's' || k == 'S') {
+            write_action(a, k);
+            a->display_print("Any key: menu\n");
+            if (quit(a->keyboard_read())) return 0;
+            continue;
+        }
+#endif
         if (k != 'l' && k != 'L') continue;
         char path[128];
         path[0] = 0;
@@ -179,7 +314,8 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         a->display_clear();
         int result = list(a, path);
         if (result == -2) a->display_print("Cancelled.\n");
-        else if (result) a->display_print("Unsupported or invalid archive.\n");
+        else if (result)
+            a->display_print("Unsupported or invalid archive.\n");
         a->display_print("Any key: menu\n");
         if (quit(a->keyboard_read())) return 0;
     }

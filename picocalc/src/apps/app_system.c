@@ -384,6 +384,8 @@ void app_dashboard(const char *arg) {
 static const launcher_item_t _launcher_builtins[] = {
     { "Dashboard", "dashboard", LAUNCHER_CAT_SYSTEM, "*" },
     { "File browser", "browse", LAUNCHER_CAT_FILES, "/" },
+    { "Burrows Commander", "commander", LAUNCHER_CAT_FILES, "/" },
+    { "ZIP Desk", "zipdesk", LAUNCHER_CAT_FILES, "/" },
     { "Notes", "notes", LAUNCHER_CAT_NOTES, "n" },
     { "Todo", "todo", LAUNCHER_CAT_NOTES, "t" },
     { "Planner", "planner", LAUNCHER_CAT_NOTES, "p" },

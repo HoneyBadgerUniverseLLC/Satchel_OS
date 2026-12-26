@@ -243,6 +243,23 @@ Use `recent clear` to empty the list or `settings set recent off` to clear
 and disable it. Use `settings set recent on` to enable it again. This option
 does not change the shell's separate command history.
 
+### Burrows Commander and ZIP Desk (6.0 development)
+
+Launch `commander` or `zipdesk` from RASH or Home. Commander uses Tab to
+switch panes, arrows/J/K to select, Enter to enter a directory, Backspace to
+go up, C to copy and M to move regular files to the other pane. Confirm
+the source and destination; Q or Esc cancels a transfer when polled.
+Existing files are never overwritten.
+
+ZIP Desk L lists archive entries; X extracts one numbered file to a
+new absolute path; C compresses one file into a new ZIP (stored fallback),
+and S creates a stored archive. The 6.0 development codec is limited to
+8 KiB uncompressed files and 12 KiB archives for write/extract; the list
+operation supports 4 MiB archives. CRC, local-directory agreement and
+readback are checked before success. No batch extraction, encrypted,
+ZIP64, multipart or archive comments; extraction also refuses data
+descriptors, directories and symlinks. No physical qualification yet.
+
 ### File browser
 
 Run:

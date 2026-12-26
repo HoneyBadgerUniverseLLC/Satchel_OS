@@ -570,7 +570,49 @@ static void test_copy_job(void) {
     CHECK_EQ(len, sizeof data);
     CHECK(!memcmp(data, check, sizeof data));
 }
+static void test_verified_sd_transfer(void) {
+    reset_volumes();
+    CHECK_EQ(fat_mkdir("/TO"), FAT_OK);
+    CHECK_EQ(fat_create("/SOURCE.TXT", payload, sizeof payload), FAT_OK);
+    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", false, NULL), VOLUME_OK);
+    uint8_t buf[64];
+    size_t n;
+    read_sd_file("/TO/Long copy.txt", buf, sizeof buf, &n);
+    CHECK_EQ(n, sizeof payload);
+    CHECK(!memcmp(buf, payload, n));
+    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", true, NULL), VOLUME_ERR_EXISTS);
+    fat_file_t f;
+    CHECK_EQ(fat_open("/SOURCE.TXT", &f), FAT_OK);
+    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/MOVED.TXT", true, NULL), VOLUME_OK);
+    CHECK_EQ(fat_open("/SOURCE.TXT", &f), FAT_ERR_NOTFOUND);
+    read_sd_file("/TO/MOVED.TXT", buf, sizeof buf, &n);
+    CHECK_EQ(n, sizeof payload);
+    CHECK(!memcmp(buf, payload, n));
+    CHECK_EQ(fat_create("/EMPTY", payload, 0), FAT_OK);
+    CHECK_EQ(volume_copy_verified_sd("/EMPTY", "/TO/EMPTY", true, NULL), VOLUME_OK);
+    CHECK_EQ(fat_open("/TO/EMPTY", &f), FAT_OK);
+    CHECK_EQ(f.size, 0);
+    CHECK_EQ(fat_create("/AGAIN", payload, sizeof payload), FAT_OK);
+    int allowed = 1;
+    volume_copy_opts_t opts = {.cancelled = cancel_now, .cancelled_ctx = &allowed};
+    CHECK_EQ(volume_copy_verified_sd("/AGAIN", "/TO/CANCEL", true, &opts), VOLUME_ERR_CANCELLED);
+    CHECK_EQ(fat_open("/AGAIN", &f), FAT_OK);
+    CHECK_EQ(fat_open("/TO/CANCEL", &f), FAT_OK); /* copied but verification cancelled */
+    test_sd_fail_writes(true);
+    CHECK(volume_copy_verified_sd("/AGAIN", "/TO/FAIL", true, NULL) != VOLUME_OK);
+    test_sd_fail_writes(false);
+    CHECK_EQ(fat_open("/AGAIN", &f), FAT_OK);
+    CHECK_EQ(volume_create_verified_sd("/NEWZIP", payload, sizeof payload, NULL), VOLUME_OK);
+    CHECK_EQ(volume_create_verified_sd("/NEWZIP", payload, 0, NULL), VOLUME_ERR_EXISTS);
+    read_sd_file("/NEWZIP", buf, sizeof buf, &n);
+    CHECK_EQ(n, sizeof payload);
+    CHECK(!memcmp(buf, payload, n));
+    allowed = 0;
+    CHECK_EQ(volume_create_verified_sd("/NEW2", payload, sizeof payload, &opts), VOLUME_ERR_CANCELLED);
+    CHECK_EQ(fat_open("/NEW2", &f), FAT_ERR_NOTFOUND);
+}
 void test_volume(void) {
+    test_verified_sd_transfer();
     test_copy_job();
     test_volume_query();
     test_volume_parse_path();

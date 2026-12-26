@@ -116,6 +116,8 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `tee <file>`                 | Tee stdin to file (and stdout)                       |
 | `write <file>`               | Read stdin until `.` line, write to file             |
 | `edit <file>` / `bedit`      | Line editor (`run` executes the buffer as Tiny C; long lines refused) |
+| `commander` | Burrows Commander dual-pane browser with verified non-overwriting file copy/move (6.0 development) |
+| `zipdesk` | ZIP directory listing, bounded stored/deflate archive creation and selected-entry extraction (6.0 development) |
 | `browse` / `files`           | Visual file browser                                  |
 
 ## Shell

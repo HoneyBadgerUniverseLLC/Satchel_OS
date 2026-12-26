@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
 #include "mapp.h"
+#ifdef SATCHEL_NATIVE_FILE_APPS
+#include <stdlib.h>
+#include "apps/native_file_apps.h"
+#endif
 
 #define ROWS 12u
 #define PATH_CAP 128u
@@ -8,6 +12,10 @@
 typedef struct {
     char alias[13];
     char label[17];
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    char full[PATH_CAP];
+    bool full_ok;
+#endif
     bool directory;
     uint32_t size;
 } entry_t;
@@ -17,7 +25,11 @@ typedef struct {
     bool error, truncated;
     entry_t entries[ROWS];
 } pane_t;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+static pane_t *panes;
+#else
 static pane_t panes[2];
+#endif
 
 static void text(const mapp_api_t *a, int x, int y, const char *s) {
     a->display_set_cursor(x, y);
@@ -33,32 +45,42 @@ static void printable(char *dst, unsigned cap, const char *src) {
 }
 static bool alias_ok(const char *s) {
     unsigned n = 0;
-    if (!s || !s[0] || s[0] == '.')
-        return false;
+    if (!s || !s[0] || s[0] == '.') return false;
     for (; s[n]; n++) {
         unsigned char c = (unsigned char)s[n];
-        if (n >= 12 || c < 32 || c > 126 || c == '/' || c == ':' || c == '\\')
-            return false;
+        if (n >= 12 || c < 32 || c > 126 || c == '/' || c == ':' || c == '\\') return false;
     }
     return true;
 }
-static void collect(const char *short_name, const char *long_name, uint32_t size,
-                    uint32_t dir, void *context) {
+static void collect(const char *short_name, const char *long_name, uint32_t size, uint32_t dir,
+                    void *context) {
     pane_t *p = context;
-    if (!alias_ok(short_name))
-        return;
+    if (!alias_ok(short_name)) return;
     if (p->count == ENTRY_LIMIT) {
         p->truncated = true;
         return;
     }
     uint32_t index = p->count++;
-    if (index < p->top || index - p->top >= ROWS)
-        return;
+    if (index < p->top || index - p->top >= ROWS) return;
     entry_t *e = &p->entries[index - p->top];
     printable(e->alias, sizeof e->alias, short_name);
     printable(e->label, sizeof e->label, long_name && long_name[0] ? long_name : short_name);
     e->directory = dir != 0;
     e->size = size;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    const char *full = long_name && long_name[0] ? long_name : short_name;
+    unsigned n = 0;
+    e->full_ok = true;
+    for (; full[n] && n + 1 < sizeof e->full; n++) {
+        unsigned char c = (unsigned char)full[n];
+        if (c < 32 || c > 126 || c == '/' || c == '\\' || c == ':' || c == '"' || c == '*' ||
+            c == '?' || c == '<' || c == '>' || c == '|')
+            e->full_ok = false;
+        e->full[n] = (char)c;
+    }
+    e->full[n] = 0;
+    if (full[n] || !n || e->full[n - 1] == ' ' || e->full[n - 1] == '.') e->full_ok = false;
+#endif
     p->shown++;
 }
 static void refresh(const mapp_api_t *a, pane_t *p) {
@@ -76,8 +98,7 @@ static void refresh(const mapp_api_t *a, pane_t *p) {
             p->count = p->shown = 0;
             p->truncated = false;
             p->error = a->file_list(p->path, collect, p) != 0;
-            if (p->error)
-                p->count = p->shown = p->selected = p->top = 0;
+            if (p->error) p->count = p->shown = p->selected = p->top = 0;
         }
     }
 }
@@ -88,18 +109,26 @@ static void number(char *dst, uint32_t v) {
         uint32_t q = 0, r = 0;
         for (int i = 31; i >= 0; i--) {
             r = (r << 1) | ((v >> (unsigned)i) & 1u);
-            if (r >= 10) { r -= 10; q |= 1u << (unsigned)i; }
+            if (r >= 10) {
+                r -= 10;
+                q |= 1u << (unsigned)i;
+            }
         }
         reversed[n++] = (char)('0' + r);
         v = q;
     } while (v);
-    for (unsigned i = 0; i < n; i++) dst[i] = reversed[n - i - 1];
+    for (unsigned i = 0; i < n; i++)
+        dst[i] = reversed[n - i - 1];
     dst[n] = 0;
 }
 static void draw(const mapp_api_t *a, unsigned active) {
     a->display_set_color(0xE7EDDB, 0x101820);
     a->display_clear();
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    text(a, 0, 0, "BURROWS COMMANDER");
+#else
     text(a, 0, 0, "BURROWS COMMANDER  |  read only");
+#endif
     for (unsigned side = 0; side < 2; side++) {
         pane_t *p = &panes[side];
         int x = side ? 20 : 0;
@@ -111,19 +140,16 @@ static void draw(const mapp_api_t *a, unsigned active) {
         for (unsigned i = 0; i < p->shown; i++) {
             entry_t *e = &p->entries[i];
             bool current = side == active && p->top + i == p->selected;
-            a->display_set_color(current ? 0x101820 : 0xE7EDDB,
-                                 current ? 0x80D6A0 : 0x101820);
+            a->display_set_color(current ? 0x101820 : 0xE7EDDB, current ? 0x80D6A0 : 0x101820);
             char mark[3] = {e->directory ? '/' : ' ', ' ', 0};
             text(a, x, (int)i + 3, mark);
             text(a, x + 2, (int)i + 3, e->label);
         }
         a->display_set_color(0xE7EDDB, 0x101820);
-        if (p->error)
-            text(a, x, 3, "Cannot list");
+        if (p->error) text(a, x, 3, "Cannot list");
         else if (!p->count)
             text(a, x, 3, "(empty)");
-        if (p->truncated)
-            text(a, x, 15, "4096 entry limit");
+        if (p->truncated) text(a, x, 15, "4096 entry limit");
         else if (p->top + p->shown < p->count)
             text(a, x, 15, "More below");
     }
@@ -131,8 +157,7 @@ static void draw(const mapp_api_t *a, unsigned active) {
     if (!p->error && p->selected >= p->top && p->selected - p->top < p->shown) {
         entry_t *e = &p->entries[p->selected - p->top];
         text(a, 0, 16, e->alias);
-        if (e->directory)
-            text(a, 14, 16, "Directory");
+        if (e->directory) text(a, 14, 16, "Directory");
         else {
             char bytes[11];
             number(bytes, e->size);
@@ -142,42 +167,99 @@ static void draw(const mapp_api_t *a, unsigned active) {
     }
     text(a, 0, 17, "Tab switch  Arrows/J K move");
     text(a, 0, 18, "Enter dir  Backspace up  R refresh");
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    text(a, 0, 19, "C copy  M move  Q/Esc exit");
+#else
     text(a, 0, 19, "Q/Esc exit  No file writes");
+#endif
 }
 static void enter_dir(pane_t *p) {
-    if (p->error || p->selected < p->top || p->selected - p->top >= p->shown)
-        return;
+    if (p->error || p->selected < p->top || p->selected - p->top >= p->shown) return;
     entry_t *e = &p->entries[p->selected - p->top];
-    if (!e->directory)
-        return;
+    if (!e->directory) return;
     unsigned n = 0, m = 0;
-    while (p->path[n]) n++;
-    while (e->alias[m]) m++;
+    while (p->path[n])
+        n++;
+    while (e->alias[m])
+        m++;
     unsigned slash = n > 1 ? 1u : 0u;
-    if (n + slash + m >= PATH_CAP)
-        return;
+    if (n + slash + m >= PATH_CAP) return;
     if (slash) p->path[n++] = '/';
-    for (unsigned i = 0; i <= m; i++) p->path[n + i] = e->alias[i];
+    for (unsigned i = 0; i <= m; i++)
+        p->path[n + i] = e->alias[i];
     p->top = p->selected = 0;
 }
 static void parent(pane_t *p) {
     unsigned n = 0;
-    while (p->path[n]) n++;
-    while (n > 1 && p->path[n - 1] != '/') n--;
+    while (p->path[n])
+        n++;
+    while (n > 1 && p->path[n - 1] != '/')
+        n--;
     p->path[n > 1 ? n - 1 : 1] = 0;
     p->selected = p->top = 0;
 }
+#ifdef SATCHEL_NATIVE_FILE_APPS
+static bool joined(char *dst, const char *dir, const char *name) {
+    unsigned n = 0, m = 0;
+    while (dir[n])
+        n++;
+    while (name[m])
+        m++;
+    unsigned slash = n > 1 ? 1u : 0u;
+    if (!m || n + slash + m >= PATH_CAP) return false;
+    for (unsigned i = 0; i < n; i++)
+        dst[i] = dir[i];
+    if (slash) dst[n++] = '/';
+    for (unsigned i = 0; i <= m; i++)
+        dst[n + i] = name[i];
+    return true;
+}
+static void transfer(const mapp_api_t *a, unsigned active, bool move) {
+    pane_t *p = &panes[active], *other = &panes[active ^ 1u];
+    if (p->error || other->error || p->selected < p->top || p->selected - p->top >= p->shown)
+        return;
+    entry_t *e = &p->entries[p->selected - p->top];
+    char src[PATH_CAP], dst[PATH_CAP];
+    a->display_clear();
+    if (e->directory || !e->full_ok || !joined(src, p->path, e->alias) ||
+        !joined(dst, other->path, e->full)) {
+        a->display_print("Files only; path/name unsupported.\nAny key: back\n");
+        (void)a->keyboard_read();
+        return;
+    }
+    a->display_print(move ? "MOVE file (copy then verify)\n" : "COPY file (verify readback)\n");
+    a->display_print(src);
+    a->display_print("\nTo: ");
+    a->display_print(dst);
+    a->display_print("\nNever overwrites. Y confirm.\n");
+    int key = a->keyboard_read();
+    if (key != 'y' && key != 'Y') return;
+    const char *status = native_file_transfer(src, dst, move);
+    a->display_print(status);
+    a->display_print("\nAny key: back\n");
+    (void)a->keyboard_read();
+    refresh(a, p);
+    refresh(a, other);
+}
+#define mapp_main satchel_commander_main
+#endif
 int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
     (void)argc;
     (void)argv;
     const uint32_t need = MAPP_CAP_DISPLAY | MAPP_CAP_KEYS | MAPP_CAP_FILES;
     if (!a || a->version < 2 || a->size < sizeof(*a) || !a->capabilities ||
-        (a->capabilities() & need) != need || !a->display_clear ||
-        !a->display_set_cursor || !a->display_print || !a->display_set_color ||
-        !a->display_columns || !a->display_rows || !a->keyboard_read || !a->file_list)
+        (a->capabilities() & need) != need || !a->display_clear || !a->display_set_cursor ||
+        !a->display_print || !a->display_set_color || !a->display_columns || !a->display_rows ||
+        !a->keyboard_read || !a->file_list)
         return -1;
-    if (a->display_columns() < 40 || a->display_rows() < 20)
+    if (a->display_columns() < 40 || a->display_rows() < 20) return -1;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    panes = malloc(2u * sizeof(*panes));
+    if (!panes) {
+        a->display_print("Not enough RAM for Commander.\n");
         return -1;
+    }
+#endif
     for (unsigned i = 0; i < 2; i++) {
         panes[i].path[0] = '/';
         panes[i].path[1] = 0;
@@ -189,8 +271,13 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         draw(a, active);
         pane_t *p = &panes[active];
         int k = a->keyboard_read();
-        if (k == 'q' || k == 'Q' || k == 27 || k == 3)
-            break;
+        if (k == 'q' || k == 'Q' || k == 27 || k == 3) break;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+        if (k == 'c' || k == 'C' || k == 'm' || k == 'M') {
+            transfer(a, active, k == 'm' || k == 'M');
+            continue;
+        }
+#endif
         if (k == 9) {
             active ^= 1u;
             continue;
@@ -215,9 +302,12 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
             continue;
         } else
             continue;
-        if (p->top != old_top)
-            refresh(a, p);
+        if (p->top != old_top) refresh(a, p);
     }
     a->display_clear();
+#ifdef SATCHEL_NATIVE_FILE_APPS
+    free(panes);
+    panes = NULL;
+#endif
     return 0;
 }

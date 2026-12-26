@@ -11,6 +11,8 @@
 #include <string.h>
 
 #include "apps/app_internal.h"
+#include "apps/native_file_apps.h"
+#include "core/volume.h"
 #include "audio.h"
 #include "console.h"
 #include "core/mixer.h"
@@ -596,6 +598,43 @@ static const mapp_api_t _api = {
     .audio_note = _audio_note,
     .audio_voice_stop = _audio_voice_stop,
 };
+
+static bool native_cancel(void *ctx) {
+    (void)ctx;
+    _yield();
+    int k = _keyboard_try_read();
+    return k == 27 || k == 3 || k == 'q' || k == 'Q';
+}
+
+const char *native_file_transfer(const char *src, const char *dst, bool move) {
+    volume_copy_opts_t opts = {.cancelled = native_cancel};
+    volume_result_t result = volume_copy_verified_sd(src, dst, move, &opts);
+    if (result == VOLUME_OK) return move ? "Moved; readback verified." : "Copied; readback verified.";
+    if (result == VOLUME_ERR_EXISTS) return "Destination exists; unchanged.";
+    if (result == VOLUME_ERR_CANCELLED) return "Cancelled; inspect destination.";
+    return "Operation failed; inspect both paths.";
+}
+
+int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t len) {
+    if (len > 12288u) return -1;
+    volume_copy_opts_t opts = {.cancelled = native_cancel};
+    volume_result_t result = volume_create_verified_sd(path, bytes, len, &opts);
+    if (result == VOLUME_OK) return 0;
+    if (result == VOLUME_ERR_EXISTS) return -3;
+    if (result == VOLUME_ERR_CANCELLED || result == VOLUME_ERR_IO) return -2;
+    return -1;
+}
+
+void app_commander(const char *arg) {
+    (void)arg;
+    (void)satchel_commander_main(&_api, 0, NULL);
+    app_settings_reload_theme();
+}
+void app_zipdesk(const char *arg) {
+    (void)arg;
+    (void)satchel_zipdesk_main(&_api, 0, NULL);
+    app_settings_reload_theme();
+}
 
 static bool _bytecode_run(const uint8_t *code, uint32_t length) {
     int32_t stack[32];

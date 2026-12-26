@@ -61,3 +61,19 @@ Both apps are native read-only BITE prototypes using the existing ABI. On-device
 keyboard, LCD, SD and native loader qualification remains pending. No firmware
 changes are required by this milestone. Safe exclusive creation and verified
 streaming copy/extraction will require additional design and tests.
+
+## Native 6.0 file applications
+
+The firmware commands `commander` and `zipdesk` (also Home launcher entries)
+now provide the writable versions. C/M in Commander transfer a regular
+file to the opposite pane only after confirmation and readback verification.
+ZIP Desk L lists, X extracts a numbered entry to your explicit new path, C
+creates a compressed single-file archive, and S creates a stored archive.
+File limit 8 KiB, archive write/extract limit 12 KiB; listing still allows
+4 MiB. DEFLATE supports stored, fixed and dynamic blocks; create falls back
+to stored when compression is not smaller. Unsupported: encrypted, ZIP64,
+split disks, archive comments, data descriptors on extraction, directory
+or symlink extraction. Destination names must be new, no overwrites.
+Readback failure can leave a new output to inspect. BITE builds remain read
+only to preserve the existing ABI. Host tests:
+`CC=/usr/bin/clang sh standalone-apps/test-native-file-apps.sh`.

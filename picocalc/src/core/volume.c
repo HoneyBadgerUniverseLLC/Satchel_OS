@@ -578,6 +578,38 @@ static volume_result_t _sd_compare_files(const char *a_path, const char *b_path,
     return VOLUME_OK;
 }
 
+volume_result_t volume_copy_verified_sd(const char *src, const char *dst,
+                                        bool move, const volume_copy_opts_t *opts) {
+    if (!src || !dst || src[0] != '/' || dst[0] != '/')
+        return VOLUME_ERR_INVALID;
+    volume_result_t result = volume_copy_file(VOLUME_SD, src, VOLUME_SD, dst, opts);
+    if (result != VOLUME_OK) return result;
+    result = _sd_compare_files(src, dst, opts);
+    if (result != VOLUME_OK) return result; /* retain source and inspect new copy */
+    if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
+    if (move) return _from_fat(fat_unlink(src));
+    return VOLUME_OK;
+}
+
+volume_result_t volume_create_verified_sd(const char *path, const uint8_t *bytes,
+                                          uint32_t len, const volume_copy_opts_t *opts) {
+    if (!path || path[0] != '/' || !bytes) return VOLUME_ERR_INVALID;
+    if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
+    fat_result_t r = fat_create(path, bytes, len);
+    if (r != FAT_OK) return _from_fat(r);
+    fat_file_t file;
+    if (fat_open(path, &file) != FAT_OK || file.size != len) return VOLUME_ERR_IO;
+    uint8_t chunk[256];
+    for (uint32_t at = 0; at < len;) {
+        if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
+        uint32_t want = len - at < sizeof chunk ? len - at : sizeof chunk;
+        int32_t got = fat_read(&file, chunk, want);
+        if (got != (int32_t)want || memcmp(chunk, bytes + at, want)) return VOLUME_ERR_IO;
+        at += want;
+    }
+    return VOLUME_OK;
+}
+
 volume_result_t volume_trash(volume_id_t volume, const char *path, const volume_copy_opts_t *opts,
                              char *trash_name, size_t trash_name_cap) {
     if (!path || !*path) return VOLUME_ERR_INVALID;

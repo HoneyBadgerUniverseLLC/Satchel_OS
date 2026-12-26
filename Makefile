@@ -16,7 +16,7 @@ PICO_ELF = $(PICO_BUILD_DIR)/PicoOS.elf
 PICO_UF2 = $(PICO_BUILD_DIR)/PicoOS.uf2
 PICOTOOL = $(or $(wildcard $(PICO_BUILD_DIR)/_deps/picotool/picotool),$(shell command -v picotool))
 
-.PHONY: all all-targets picocalc picocalc-pico2 pico2 picocalc-pico2w pico2w picocalc-sdk picocalc-config picocalc-build picocalc-uf2 picocalc-clean picocalc-pico2-clean picocalc-pico2w-clean baseline-report doc-consistency-check command-registry-report command-registry-check quality-check test lint format-check size-report size-baseline size-gate starter-pack flasher-check licensing-package-check sim sim-check sim-sdl-check mdev-test hub-test hblink-test hub-index clean
+.PHONY: all all-targets picocalc picocalc-pico2 pico2 picocalc-pico2w pico2w picocalc-sdk picocalc-config picocalc-build picocalc-uf2 picocalc-clean picocalc-pico2-clean picocalc-pico2w-clean baseline-report doc-consistency-check command-registry-report command-registry-check quality-check test lint format-check size-report size-baseline size-gate starter-pack flasher-check licensing-package-check sim sim-check sim-sdl-check mdev-test hub-test hblink-test file-apps-test hub-index clean
 
 all: picocalc
 
@@ -216,7 +216,12 @@ hub-index:
 	@echo "=== Building the community package index ==="
 	@python3 tools/hub/indexer.py --out build/index.json
 
-quality-check: baseline-report doc-consistency-check command-registry-check licensing-package-check size-report test sim-check mdev-test hub-test hblink-test
+file-apps-test:
+	@echo "=== Testing 6.0 file apps and ZIP codec ==="
+	@CC="$(CC)" sh standalone-apps/test-file-apps.sh
+	@CC="$(CC)" sh standalone-apps/test-native-file-apps.sh
+
+quality-check: baseline-report doc-consistency-check command-registry-check licensing-package-check size-report test sim-check mdev-test hub-test hblink-test file-apps-test
 	@echo "=== Quality checks passed ==="
 
 clean: picocalc-clean picocalc-pico2-clean picocalc-pico2w-clean

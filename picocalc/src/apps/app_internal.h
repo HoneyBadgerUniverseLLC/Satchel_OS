@@ -71,6 +71,8 @@ int         day_of_week_local(int y, int m, int d);
 
 /* Command handlers implemented across the app modules. */
 void app_2048(const char *arg);
+void app_commander(const char *arg);
+void app_zipdesk(const char *arg);
 void app_base64(const char *arg);
 void app_basename(const char *arg);
 void app_basic(const char *arg);
