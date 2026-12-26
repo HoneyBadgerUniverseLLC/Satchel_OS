@@ -6,4 +6,4 @@ Follow the [HB style standard](https://github.com/HoneyBadgerUniverseLLC/.github
 
 ## Development and release boundaries
 
-Satchel/OS 5 is the active development line. Favor original, resource-conscious improvements that fit the PicoCalc workstation architecture; preserve RASH, Burrows Micro, BITE ABI compatibility, user data, and supported boards. Keep 4.x maintenance fixes separate from new development. Record exact build, test, and hardware qualification evidence, and obtain James's approval before publishing a release.
+This branch (develop/satchel-6.0) is the Satchel/OS 6 development line. Main and 5.x are maintenance-only: bug fixes and necessary corrections, not new features. Favor original, resource-conscious improvements that fit the PicoCalc workstation architecture; preserve RASH, Burrows Micro, BITE ABI compatibility, user data, and supported boards. Keep 4.x and 5.x maintenance fixes separate from new development. Record exact build, test, and hardware qualification evidence, and obtain James's approval before publishing a release.

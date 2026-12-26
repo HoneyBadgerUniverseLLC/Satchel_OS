@@ -1,6 +1,6 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-# Satchel/OS 4.0.0
+# Satchel/OS 6.0 — development
 
 <!-- hbu-portfolio-badges -->
 [![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
@@ -8,7 +8,7 @@
 
 [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
-Released December 17, 2026. Independent of ClockworkPi and Raspberry Pi.
+Unreleased development branch. The stable release remains 5.0.0. Independent of ClockworkPi and Raspberry Pi. See the [6.0 roadmap](docs/SATCHEL6-ROADMAP.md).
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
 

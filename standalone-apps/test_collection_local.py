@@ -15,6 +15,11 @@ run('DATEDESK','dxdxdxdxq',['20000228','20000301','19000228','19000301','2026122
 run('RESISTOR','rgxrxq',['472','999'],['Resistance: 4700 ohms','Tolerance: +/-5%','Invalid'])
 run('FOCUS','sxq',['1'],['Session complete.','1:00 RUNNING','0:00 RUNNING'])
 run('FOCUS','sxq',['0'],['Invalid duration.'])
+run('WORKSHOP','gxgxrxq',['20','60','60','20','30','10'],['Reduction ratio: 3.000:1','Output turns per input turn: 0.333','Reduction ratio: 0.333:1','Output turns per input turn: 3.000','Nominal RPM: 955'])
+for keys, values in [('gxq',['0']),('gxq',['10001']),('gxq',['abc']),('gxq',['5','0']),('rxq',['5','0']),('rxq',['1001']),('rxq',['5','1001'])]:
+ run('WORKSHOP',keys,values,['Invalid value.'])
+run('WORKSHOP','gxrxq',['1','10000','1000','1'],['Reduction ratio: 10000.000:1','Output turns per input turn: <0.001','Nominal RPM: 318310'])
+run('WORKSHOP','q',[],['WORKSHOP DESK'])
 raw=source.read_text()
 start=raw.index('maps[3][8]')
 end=raw.index('};',start)

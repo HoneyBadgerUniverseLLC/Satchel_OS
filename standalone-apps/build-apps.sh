@@ -4,9 +4,10 @@
 set -eu
 src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 sdk=$(realpath "$1")
-out=$(realpath -m "$2")
+mkdir -p "$2"
+out=$(CDPATH= cd -- "$2" && pwd)
 i=0
-for app in RADIX UNITDESK DATEDESK RESISTOR FOCUS COURIER; do
+for app in RADIX UNITDESK DATEDESK RESISTOR FOCUS COURIER WORKSHOP; do
  i=$((i+1)); flag=""; [ "$app" != COURIER ] || flag="-fno-jump-tables"
  make -C "$sdk" APP="$app" APP_SRC="$src/collection.c" BUILD_DIR="$out" APP_CFLAGS="-DAPP_KIND=$i $flag" bite
 done

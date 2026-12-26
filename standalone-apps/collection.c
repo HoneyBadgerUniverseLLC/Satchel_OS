@@ -426,4 +426,58 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
   a->display_clear();
   return 0;
 }
+#elif APP_KIND == 7
+static bool positive(const mapp_api_t *a, const char *prompt, uint32_t max,
+                     uint32_t *value) {
+  char b[40];
+  return input(a, prompt, b) && parse(b, 10, max, value) && *value != 0;
+}
+static void ratio(const mapp_api_t *a, uint32_t n, uint32_t d) {
+  uint32_t rounded = divmod(n * 1000u + d / 2u, d, 0);
+  if (!rounded)
+    out(a, "<0.001");
+  else
+    fixed(a, rounded);
+}
+int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
+  (void)argc;
+  (void)argv;
+  if (!ready(a, MAPP_CAP_DISPLAY | MAPP_CAP_KEYS))
+    return -1;
+  for (;;) {
+    header(a, "WORKSHOP DESK");
+    out(a, "G gear ratio\nR nominal spindle RPM (metric)\nQ exit\n");
+    int k = a->keyboard_read();
+    if (quit(k))
+      return 0;
+    uint32_t x, y;
+    if (k == 'g' || k == 'G') {
+      if (!positive(a, "Driver teeth (1-10000): ", 10000, &x) ||
+          !positive(a, "Driven teeth (1-10000): ", 10000, &y)) {
+        out(a, "Invalid value.\n");
+      } else {
+        out(a, "Reduction ratio: ");
+        ratio(a, y, x);
+        out(a, ":1\nOutput turns per input turn: ");
+        ratio(a, x, y);
+        out(a, "\n");
+      }
+    } else if (k == 'r' || k == 'R') {
+      if (!positive(a, "Surface speed m/min (1-1000): ", 1000, &x) ||
+          !positive(a, "Diameter mm (1-1000): ", 1000, &y)) {
+        out(a, "Invalid value.\n");
+      } else {
+        /* RPM = 1000 * surface speed / (pi * diameter).
+           318.310 approximates 1000/pi; round to whole RPM.
+           Bounds keep the numerator and denominator in uint32_t. */
+        uint32_t d = y * 1000u;
+        out(a, "Nominal RPM: ");
+        number(a, divmod(318310u * x + d / 2u, d, 0), 10);
+        out(a, "\nMath only; not a machine setting.\n");
+      }
+    } else
+      continue;
+    waitkey(a);
+  }
+}
 #endif
