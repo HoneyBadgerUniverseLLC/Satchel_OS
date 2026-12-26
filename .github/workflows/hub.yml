@@ -71,4 +71,4 @@ jobs:
       - name: Deploy to GitHub Pages
         if: vars.ENABLE_PAGES == 'true'
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
