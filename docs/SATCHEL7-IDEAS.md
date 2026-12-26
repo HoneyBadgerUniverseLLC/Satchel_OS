@@ -5,6 +5,14 @@ prototype, build, firmware flash, or release is authorized for 7.x at this
 stage. Finish and qualify Satchel/OS 6.0 first; revisit scope with James's
 approval after 6.0 is released. This is an ideas list, not a commitment.
 
+## Release policy
+
+James designated 7.0 Ultimate as the final major Satchel/OS feature release
+on 2026-12-26. After it is released, restrict the 7.x line to bug fixes,
+security updates, reliability, compatibility and necessary corrections.
+Do not plan an 8.0 or further major feature expansion. This decision does
+not authorize starting 7.x development before 6.0 is finished.
+
 ## Vision
 
 - 5.x: mature standalone handheld operating system (maintenance only).
