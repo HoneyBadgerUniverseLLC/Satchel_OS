@@ -5,6 +5,9 @@ Development takes place on develop/satchel-6.0. Main/5.x receive only bug fixes
 and necessary corrections. No feature backports, tags, releases, flashing or
 ABI breaks without owner approval. Keep the stable 5.0.0 artifacts intact.
 
+Future 7.x ideas are recorded in [SATCHEL7-IDEAS.md](SATCHEL7-IDEAS.md).
+They are deferred until 6.0 is finished and released; no 7.x development.
+
 ## Planned work
 
 | Area | Scope and qualification |
