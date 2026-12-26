@@ -389,22 +389,22 @@ static void test_replacement_cuts(bool wide) {
 static void check_file_seek(const char *path, const uint8_t *data, uint32_t n) {
     fat_file_t f;
     uint8_t b[37];
-    CHECK_EQ(fat_open(path,&f),FAT_OK);
-    CHECK_EQ(fat_seek(&f,511),FAT_OK);
-    CHECK_EQ(fat_read(&f,b,sizeof b),sizeof b);
-    CHECK(!memcmp(b,data+511,sizeof b));
-    CHECK_EQ(fat_seek(&f,1024),FAT_OK);
-    CHECK_EQ(fat_read(&f,b,sizeof b),sizeof b);
-    CHECK(!memcmp(b,data+1024,sizeof b));
-    CHECK_EQ(fat_seek(&f,7),FAT_OK);
-    CHECK_EQ(fat_read(&f,b,sizeof b),sizeof b);
-    CHECK(!memcmp(b,data+7,sizeof b));
-    CHECK_EQ(fat_seek(&f,n),FAT_OK);
-    CHECK_EQ(fat_read(&f,b,1),FAT_ERR_EOF);
-    CHECK_EQ(fat_seek(&f,n+1),FAT_ERR_IO);
-    CHECK_EQ(fat_seek(&f,n-1),FAT_OK);
-    CHECK_EQ(fat_read(&f,b,sizeof b),1);
-    CHECK_EQ(b[0],data[n-1]);
+    CHECK_EQ(fat_open(path, &f), FAT_OK);
+    CHECK_EQ(fat_seek(&f, 511), FAT_OK);
+    CHECK_EQ(fat_read(&f, b, sizeof b), sizeof b);
+    CHECK(!memcmp(b, data + 511, sizeof b));
+    CHECK_EQ(fat_seek(&f, 1024), FAT_OK);
+    CHECK_EQ(fat_read(&f, b, sizeof b), sizeof b);
+    CHECK(!memcmp(b, data + 1024, sizeof b));
+    CHECK_EQ(fat_seek(&f, 7), FAT_OK);
+    CHECK_EQ(fat_read(&f, b, sizeof b), sizeof b);
+    CHECK(!memcmp(b, data + 7, sizeof b));
+    CHECK_EQ(fat_seek(&f, n), FAT_OK);
+    CHECK_EQ(fat_read(&f, b, 1), FAT_ERR_EOF);
+    CHECK_EQ(fat_seek(&f, n + 1), FAT_ERR_IO);
+    CHECK_EQ(fat_seek(&f, n - 1), FAT_OK);
+    CHECK_EQ(fat_read(&f, b, sizeof b), 1);
+    CHECK_EQ(b[0], data[n - 1]);
 }
 
 static void test_fat32_scan(void) {
@@ -420,7 +420,7 @@ static void test_fat32_scan(void) {
     for (size_t i = 0; i < sizeof payload; ++i)
         payload[i] = (uint8_t)(i * 29u + 5u);
     CHECK_EQ(fat_create("/SCAN.BIN", payload, sizeof payload), FAT_OK);
-    check_file_seek("/SCAN.BIN",payload,sizeof payload);
+    check_file_seek("/SCAN.BIN", payload, sizeof payload);
     fat_usage_t baseline = {0};
     CHECK_EQ(fat_get_usage(&baseline), FAT_OK);
     CHECK(baseline.total_bytes > 0);
@@ -641,23 +641,24 @@ void test_fat(void) {
     /* Sequential ZIP writes from a newly created empty file: verify exact
      * data across sectors, wrong offset refusal, and generation invalidation. */
     {
-        uint8_t zero=0, data[1537], readback[1537];
-        for (unsigned i=0;i<sizeof data;i++) data[i]=(uint8_t)(i*17u+3u);
-        fat_append_cursor_t cursor={0};
-        CHECK_EQ(fat_create("/ZIPTEST.BIN",&zero,0),FAT_OK);
-        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",0,data,513,&cursor),FAT_OK);
-        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",512,data,1,&cursor),FAT_ERR_IO);
-        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",513,data+513,511,&cursor),FAT_OK);
-        CHECK_EQ(fat_create("/OTHER.BIN",&zero,1),FAT_OK);
-        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",1024,data+1024,513,&cursor),FAT_OK);
+        uint8_t zero = 0, data[1537], readback[1537];
+        for (unsigned i = 0; i < sizeof data; i++)
+            data[i] = (uint8_t)(i * 17u + 3u);
+        fat_append_cursor_t cursor = {0};
+        CHECK_EQ(fat_create("/ZIPTEST.BIN", &zero, 0), FAT_OK);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN", 0, data, 513, &cursor), FAT_OK);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN", 512, data, 1, &cursor), FAT_ERR_IO);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN", 513, data + 513, 511, &cursor), FAT_OK);
+        CHECK_EQ(fat_create("/OTHER.BIN", &zero, 1), FAT_OK);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN", 1024, data + 1024, 513, &cursor), FAT_OK);
         fat_file_t stream;
-        CHECK_EQ(fat_open("/ZIPTEST.BIN",&stream),FAT_OK);
-        CHECK_EQ(stream.size,sizeof data);
-        CHECK_EQ(fat_read(&stream,readback,sizeof readback),sizeof readback);
-        CHECK_EQ(memcmp(data,readback,sizeof data),0);
-        CHECK_EQ(fat_append_at("/NONE.BIN",0,data,1,&cursor),FAT_ERR_NOTFOUND);
-        CHECK_EQ(fat_unlink("/ZIPTEST.BIN"),FAT_OK);
-        CHECK_EQ(fat_unlink("/OTHER.BIN"),FAT_OK);
+        CHECK_EQ(fat_open("/ZIPTEST.BIN", &stream), FAT_OK);
+        CHECK_EQ(stream.size, sizeof data);
+        CHECK_EQ(fat_read(&stream, readback, sizeof readback), sizeof readback);
+        CHECK_EQ(memcmp(data, readback, sizeof data), 0);
+        CHECK_EQ(fat_append_at("/NONE.BIN", 0, data, 1, &cursor), FAT_ERR_NOTFOUND);
+        CHECK_EQ(fat_unlink("/ZIPTEST.BIN"), FAT_OK);
+        CHECK_EQ(fat_unlink("/OTHER.BIN"), FAT_OK);
     }
     CHECK_EQ(fat_append("/HELLO.TXT", extra, sizeof extra), FAT_OK);
     CHECK_EQ(fat_open("/HELLO.TXT", &file), FAT_OK);
@@ -755,7 +756,7 @@ void test_fat(void) {
     for (size_t i = 0; i < sizeof big; i++)
         big[i] = (uint8_t)(i * 7u + 3u);
     CHECK_EQ(fat_create("/BIG.BIN", big, sizeof big), FAT_OK);
-    check_file_seek("/BIG.BIN",big,sizeof big);
+    check_file_seek("/BIG.BIN", big, sizeof big);
     CHECK_EQ(fat_create("/ODD.BIN", big, 1000), FAT_OK);
 
     uint8_t expected[SHA256_DIGEST_SIZE];

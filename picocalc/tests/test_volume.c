@@ -275,8 +275,8 @@ static void test_copy_tree(void) {
     CHECK_EQ(got, sizeof payload);
 }
 
-static void tree_alias(const char *short_name, const char *long_name, uint32_t size,
-                       bool dir, void *ctx) {
+static void tree_alias(const char *short_name, const char *long_name, uint32_t size, bool dir,
+                       void *ctx) {
     (void)size;
     if (dir && long_name && !strcmp(long_name, "Long Source"))
         snprintf(ctx, 32, "/%s/Sub/Copy", short_name);
@@ -295,26 +295,27 @@ static void test_verified_tree(void) {
     CHECK_EQ(volume_transfer_tree_sd("/Long Source", alias, false, NULL), VOLUME_ERR_INVALID);
     CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/Copy", false, NULL), VOLUME_OK);
     CHECK_EQ(fat_is_dir("/Copy/Empty"), FAT_OK);
-    uint8_t buf[64]; size_t got=0;
-    read_sd_file("/Copy/Sub/Note.txt",buf,sizeof buf,&got);
-    CHECK_EQ(got,sizeof payload);
-    CHECK(memcmp(buf,payload,sizeof payload)==0);
+    uint8_t buf[64];
+    size_t got = 0;
+    read_sd_file("/Copy/Sub/Note.txt", buf, sizeof buf, &got);
+    CHECK_EQ(got, sizeof payload);
+    CHECK(memcmp(buf, payload, sizeof payload) == 0);
     CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/Copy", true, NULL), VOLUME_ERR_EXISTS);
     CHECK_EQ(fat_is_dir("/Long Source"), FAT_OK);
-    int allowed=1;
-    volume_copy_opts_t opts={.cancelled=cancel_now,.cancelled_ctx=&allowed};
-    CHECK_EQ(volume_transfer_tree_sd("/Long Source","/Cancel",true,&opts),VOLUME_ERR_CANCELLED);
+    int allowed = 1;
+    volume_copy_opts_t opts = {.cancelled = cancel_now, .cancelled_ctx = &allowed};
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/Cancel", true, &opts), VOLUME_ERR_CANCELLED);
     CHECK_EQ(fat_is_dir("/Long Source"), FAT_OK);
     test_sd_fail_writes(true);
     CHECK(volume_transfer_tree_sd("/Long Source", "/Failed", true, NULL) != VOLUME_OK);
     test_sd_fail_writes(false);
     CHECK_EQ(fat_is_dir("/Long Source"), FAT_OK);
-    CHECK_EQ(volume_transfer_tree_sd("/Long Source","/Moved",true,NULL),VOLUME_OK);
-    CHECK_EQ(fat_is_dir("/Long Source"),FAT_ERR_NOTFOUND);
-    CHECK_EQ(fat_is_dir("/Moved/Empty"),FAT_OK);
-    read_sd_file("/Moved/Sub/Note.txt",buf,sizeof buf,&got);
-    CHECK_EQ(got,sizeof payload);
-    CHECK(memcmp(buf,payload,sizeof payload)==0);
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/Moved", true, NULL), VOLUME_OK);
+    CHECK_EQ(fat_is_dir("/Long Source"), FAT_ERR_NOTFOUND);
+    CHECK_EQ(fat_is_dir("/Moved/Empty"), FAT_OK);
+    read_sd_file("/Moved/Sub/Note.txt", buf, sizeof buf, &got);
+    CHECK_EQ(got, sizeof payload);
+    CHECK(memcmp(buf, payload, sizeof payload) == 0);
 }
 
 static void test_integrity_check(void) {
@@ -612,28 +613,33 @@ static void test_copy_job(void) {
     CHECK_EQ(len, sizeof data);
     CHECK(!memcmp(data, check, sizeof data));
 }
-typedef struct { unsigned copy,verify; } progress_test_t;
-static void progress_test(void *ctx,const char *phase,uint32_t done,uint32_t total) {
-    progress_test_t *p=ctx;
-    CHECK(done<=total);
-    if(!strcmp(phase,"Copying")) p->copy++;
-    else if(!strcmp(phase,"Verifying")) p->verify++;
+typedef struct {
+    unsigned copy, verify;
+} progress_test_t;
+static void progress_test(void *ctx, const char *phase, uint32_t done, uint32_t total) {
+    progress_test_t *p = ctx;
+    CHECK(done <= total);
+    if (!strcmp(phase, "Copying")) p->copy++;
+    else if (!strcmp(phase, "Verifying"))
+        p->verify++;
 }
 static void test_verified_sd_transfer(void) {
     reset_volumes();
     CHECK_EQ(fat_mkdir("/TO"), FAT_OK);
     CHECK_EQ(fat_create("/SOURCE.TXT", payload, sizeof payload), FAT_OK);
-    progress_test_t progress={0};
-    volume_copy_opts_t reporting={.progress=progress_test,.progress_ctx=&progress};
-    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", false, &reporting), VOLUME_OK);
-    CHECK(progress.copy>=2);
-    CHECK(progress.verify>=2);
+    progress_test_t progress = {0};
+    volume_copy_opts_t reporting = {.progress = progress_test, .progress_ctx = &progress};
+    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", false, &reporting),
+             VOLUME_OK);
+    CHECK(progress.copy >= 2);
+    CHECK(progress.verify >= 2);
     uint8_t buf[64];
     size_t n;
     read_sd_file("/TO/Long copy.txt", buf, sizeof buf, &n);
     CHECK_EQ(n, sizeof payload);
     CHECK(!memcmp(buf, payload, n));
-    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", true, NULL), VOLUME_ERR_EXISTS);
+    CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/Long copy.txt", true, NULL),
+             VOLUME_ERR_EXISTS);
     fat_file_t f;
     CHECK_EQ(fat_open("/SOURCE.TXT", &f), FAT_OK);
     CHECK_EQ(volume_copy_verified_sd("/SOURCE.TXT", "/TO/MOVED.TXT", true, NULL), VOLUME_OK);
@@ -661,7 +667,8 @@ static void test_verified_sd_transfer(void) {
     CHECK_EQ(n, sizeof payload);
     CHECK(!memcmp(buf, payload, n));
     allowed = 0;
-    CHECK_EQ(volume_create_verified_sd("/NEW2", payload, sizeof payload, &opts), VOLUME_ERR_CANCELLED);
+    CHECK_EQ(volume_create_verified_sd("/NEW2", payload, sizeof payload, &opts),
+             VOLUME_ERR_CANCELLED);
     CHECK_EQ(fat_open("/NEW2", &f), FAT_ERR_NOTFOUND);
 }
 void test_volume(void) {

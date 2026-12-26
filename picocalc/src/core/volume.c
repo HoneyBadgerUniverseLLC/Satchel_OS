@@ -288,10 +288,10 @@ static bool _cancelled(const volume_copy_opts_t *opts) {
     return opts && opts->cancelled && opts->cancelled(opts->cancelled_ctx);
 }
 
-static void _copy_progress(const volume_copy_opts_t *opts, const char *phase,
-                           uint32_t done, uint32_t total) {
-    if (opts && opts->progress && (!done || done==total || !(done&4095u)))
-        opts->progress(opts->progress_ctx,phase,done,total);
+static void _copy_progress(const volume_copy_opts_t *opts, const char *phase, uint32_t done,
+                           uint32_t total) {
+    if (opts && opts->progress && (!done || done == total || !(done & 4095u)))
+        opts->progress(opts->progress_ctx, phase, done, total);
 }
 
 volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
@@ -311,7 +311,7 @@ volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
 
     uint8_t chunk[VOLUME_CHUNK];
     uint32_t remaining = reader.size;
-    _copy_progress(opts,"Copying",0,reader.size);
+    _copy_progress(opts, "Copying", 0, reader.size);
     bool first = true;
     while (remaining > 0) {
         if (_cancelled(opts)) {
@@ -333,7 +333,7 @@ volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
         }
         first = false;
         remaining -= (uint32_t)got;
-        _copy_progress(opts,"Copying",reader.size-remaining,reader.size);
+        _copy_progress(opts, "Copying", reader.size - remaining, reader.size);
     }
 
     if (reader.size == 0) {
@@ -482,7 +482,8 @@ static volume_result_t _tree_destination_safe(const char *src, const char *dst) 
         for (p++; *p;) {
             size_t n = strcspn(p, "/");
             if (!n || (n == 1 && p[0] == '.') || (n == 2 && !strncmp(p, "..", 2)) ||
-                p[n-1] == '.' || p[n-1] == ' ') return VOLUME_ERR_INVALID;
+                p[n - 1] == '.' || p[n - 1] == ' ')
+                return VOLUME_ERR_INVALID;
             p += n;
             if (*p && !*++p) return VOLUME_ERR_INVALID;
         }
@@ -495,7 +496,8 @@ static volume_result_t _tree_destination_safe(const char *src, const char *dst) 
     for (;;) {
         char *slash = strrchr(parent, '/');
         if (slash == parent) parent[1] = 0;
-        else *slash = 0;
+        else
+            *slash = 0;
         uint32_t cluster;
         r = fat_dir_identity(parent, &cluster);
         if (r != FAT_OK) return _from_fat(r);
@@ -515,22 +517,23 @@ static volume_result_t _verified_tree(const char *src, const char *dst,
         volume_result_t r = _sd_entry_at(src, i, entry);
         if (r != VOLUME_OK || !entry->found) return r;
         size_t name_len = strlen(entry->name);
-        if (!name_len || entry->name[name_len - 1] == '.' ||
-            entry->name[name_len - 1] == ' ' || strpbrk(entry->name, "/\\:"))
+        if (!name_len || entry->name[name_len - 1] == '.' || entry->name[name_len - 1] == ' ' ||
+            strpbrk(entry->name, "/\\:"))
             return VOLUME_ERR_INVALID;
         char a[VOLUME_TREE_PATH_MAX], b[VOLUME_TREE_PATH_MAX];
-        if (!_sd_join(a, sizeof a, src, entry->name) ||
-            !_sd_join(b, sizeof b, dst, entry->name)) return VOLUME_ERR_TOO_LARGE;
+        if (!_sd_join(a, sizeof a, src, entry->name) || !_sd_join(b, sizeof b, dst, entry->name))
+            return VOLUME_ERR_TOO_LARGE;
         if (entry->is_dir) {
             r = _from_fat(fat_mkdir(b));
             if (r == VOLUME_OK) r = _verified_tree(a, b, opts, entry, depth + 1);
-        } else r = volume_copy_verified_sd(a, b, false, opts);
+        } else
+            r = volume_copy_verified_sd(a, b, false, opts);
         if (r != VOLUME_OK) return r;
     }
 }
 
 volume_result_t volume_transfer_tree_sd(const char *src, const char *dst, bool move,
-                                         const volume_copy_opts_t *opts) {
+                                        const volume_copy_opts_t *opts) {
     volume_result_t r = _tree_destination_safe(src, dst);
     if (r != VOLUME_OK) return r;
     if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
@@ -649,7 +652,7 @@ static volume_result_t _sd_compare_files(const char *a_path, const char *b_path,
     uint8_t chunk_a[256];
     uint8_t chunk_b[256];
     uint32_t remaining = a.size;
-    _copy_progress(opts,"Verifying",0,a.size);
+    _copy_progress(opts, "Verifying", 0, a.size);
     while (remaining > 0) {
         if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
         uint32_t want = remaining < sizeof chunk_a ? remaining : (uint32_t)sizeof chunk_a;
@@ -658,15 +661,14 @@ static volume_result_t _sd_compare_files(const char *a_path, const char *b_path,
         if (na != (int32_t)want || nb != (int32_t)want) return VOLUME_ERR_IO;
         if (memcmp(chunk_a, chunk_b, want) != 0) return VOLUME_ERR_IO;
         remaining -= want;
-        _copy_progress(opts,"Verifying",a.size-remaining,a.size);
+        _copy_progress(opts, "Verifying", a.size - remaining, a.size);
     }
     return VOLUME_OK;
 }
 
-volume_result_t volume_copy_verified_sd(const char *src, const char *dst,
-                                        bool move, const volume_copy_opts_t *opts) {
-    if (!src || !dst || src[0] != '/' || dst[0] != '/')
-        return VOLUME_ERR_INVALID;
+volume_result_t volume_copy_verified_sd(const char *src, const char *dst, bool move,
+                                        const volume_copy_opts_t *opts) {
+    if (!src || !dst || src[0] != '/' || dst[0] != '/') return VOLUME_ERR_INVALID;
     volume_result_t result = volume_copy_file(VOLUME_SD, src, VOLUME_SD, dst, opts);
     if (result != VOLUME_OK) return result;
     result = _sd_compare_files(src, dst, opts);
@@ -676,8 +678,8 @@ volume_result_t volume_copy_verified_sd(const char *src, const char *dst,
     return VOLUME_OK;
 }
 
-volume_result_t volume_create_verified_sd(const char *path, const uint8_t *bytes,
-                                          uint32_t len, const volume_copy_opts_t *opts) {
+volume_result_t volume_create_verified_sd(const char *path, const uint8_t *bytes, uint32_t len,
+                                          const volume_copy_opts_t *opts) {
     if (!path || path[0] != '/' || !bytes) return VOLUME_ERR_INVALID;
     if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
     fat_result_t r = fat_create(path, bytes, len);
