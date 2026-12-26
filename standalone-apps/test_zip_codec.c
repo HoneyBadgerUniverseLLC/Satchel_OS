@@ -9,7 +9,8 @@ static uint8_t in[ZIP_SMALL_ARCHIVE_MAX + 1], out[ZIP_SMALL_ARCHIVE_MAX];
 static unsigned polls;
 static bool cancel(void *ctx) {
     unsigned max = *(unsigned *)ctx;
-    return max && ++polls >= max;
+    ++polls;
+    return max && polls >= max;
 }
 int main(int argc, char **argv) {
     assert(argc == 6);
@@ -24,10 +25,13 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "pack") || !strcmp(argv[1], "store"))
         r = zip_small_pack(argv[4], in, (uint32_t)n, out, sizeof out, !strcmp(argv[1], "pack"),
                            &written, cancel, &limit);
+    else if (!strcmp(argv[1], "chunk"))
+        r = zip_deflate_chunk(in, (uint32_t)n, out, sizeof out, &written, true,
+                              cancel, &limit);
     else
         r = zip_small_extract(in, (uint32_t)n, (uint32_t)strtoul(argv[4], NULL, 10), out,
                               ZIP_SMALL_FILE_MAX, &written, cancel, &limit);
-    printf("%d %u %s\n", (int)r, written, zip_small_message(r));
+    printf("%d %u %s (polls=%u)\n", (int)r, written, zip_small_message(r), polls);
     if (r != ZIP_SMALL_OK) {
         assert(!written);
         return (int)r;

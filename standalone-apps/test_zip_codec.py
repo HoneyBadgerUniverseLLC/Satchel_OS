@@ -13,6 +13,7 @@ def run(kind, source, dest, arg, expect=0, cancel=0):
     assert r.returncode == expect, (kind, source, arg, expect, r.returncode, r.stdout, r.stderr)
     assert dest.exists() == (expect==0)
     cases+=1
+    return r.stdout
 def external(path, data, strategy, level=6):
     # Construct a ZIP from Python's raw DEFLATE reference encoder, explicitly
     # covering fixed, dynamic and uncompressed blocks.
@@ -39,6 +40,24 @@ with tempfile.TemporaryDirectory() as tmp:
                     assert z.infolist()[0].compress_type==zipfile.ZIP_DEFLATED and z.infolist()[0].compress_size<200
             run('extract',arc,dest,1)
             assert dest.read_bytes()==data
+    # Slow physical keyboard: cancellation callbacks must occur within a
+    # bounded byte window, not once per random literal. Verify the stream
+    # itself against zlib and cancellation after work has started.
+    data=rng.randbytes(4096);source.write_bytes(data)
+    run('chunk',source,arc,'unused',0,32)
+    assert zlib.decompress(arc.read_bytes(),-15)==data
+    run('chunk',source,arc,'unused',5,2)
+    data=rng.randbytes(8192);source.write_bytes(data)
+    run('pack',source,arc,'random.bin',0,64)
+    assert zipfile.ZipFile(arc).read('random.bin')==data
+    run('pack',source,arc,'random.bin',5,3)
+    # A fixed Huffman stream of low-alphabet random literals exercises the
+    # decoder checkpoint rate, plus a cancellation after decoding starts.
+    data=bytes(rng.randrange(16) for _ in range(8192))
+    packed=external(arc,data,zlib.Z_FIXED)
+    assert (packed[0]>>1)&3==1
+    run('extract',arc,dest,1,0,64);assert dest.read_bytes()==data
+    run('extract',arc,dest,1,5,4)
     for strategy,level in [(zlib.Z_FIXED,6),(zlib.Z_DEFAULT_STRATEGY,6),(zlib.Z_DEFAULT_STRATEGY,0)]:
         data=(b'hello world! '*400+b'abcdef'*100)
         packed=external(arc,data,strategy,level)

@@ -21,6 +21,15 @@ static void w32(uint8_t *p, uint32_t v) {
 static bool stop(zip_cancel_fn cancel, void *ctx) {
     return cancel && cancel(ctx);
 }
+/* A physical keyboard transaction takes milliseconds. Poll by bytes consumed
+ * or produced rather than each literal/match, while keeping bounded work
+ * between checks. A single DEFLATE match advances at most 258 bytes. */
+#define ZIP_CANCEL_STEP 256u
+static bool checkpoint(zip_cancel_fn cancel, void *ctx, uint32_t at, uint32_t *next) {
+    if (at < *next) return false;
+    *next = at + ZIP_CANCEL_STEP;
+    return stop(cancel, ctx);
+}
 uint32_t zip_crc_update(uint32_t crc, const uint8_t *p, uint32_t n) {
     while (n--) {
         crc ^= *p++;
@@ -101,12 +110,17 @@ static zip_small_result_t deflate_fixed(const uint8_t *p, uint32_t n, uint8_t *o
                                         void *ctx) {
     bitout_t b = {.p = out, .cap = cap};
     put(&b, final ? 3 : 2, 3); // fixed-Huffman block
+    uint32_t next_poll = 0;
     for (uint32_t i = 0; i < n && !b.fail;) {
-        if (stop(cancel, ctx)) return ZIP_SMALL_CANCELLED;
+        if (checkpoint(cancel, ctx, i, &next_poll)) return ZIP_SMALL_CANCELLED;
         unsigned best = 0, dist = 0, maxdist = i < 256 ? i : 256,
                  maxlen = n - i < 258 ? n - i : 258;
-        for (unsigned d = 1; d <= maxdist && best < maxlen; d++) {
-            unsigned l = 0;
+        for (unsigned d = 1; maxlen >= 3 && d <= maxdist && best < maxlen; d++) {
+            // A match shorter than three bytes is not representable.
+            if (p[i] != p[i - d] || p[i + 1] != p[i + 1 - d] ||
+                p[i + 2] != p[i + 2 - d])
+                continue;
+            unsigned l = 3;
             while (l < maxlen && p[i + l] == p[i + l - d])
                 l++;
             if (l > best && l >= 3) {
@@ -296,8 +310,9 @@ static zip_small_result_t inflate(const uint8_t *p, uint32_t n, uint8_t *out, ui
         } else {
             huff_t lit, dist;
             if (!huffman(&b, type, &lit, &dist)) return ZIP_SMALL_INVALID;
+            uint32_t next_poll = at;
             for (;;) {
-                if (stop(cancel, ctx)) return ZIP_SMALL_CANCELLED;
+                if (checkpoint(cancel, ctx, at, &next_poll)) return ZIP_SMALL_CANCELLED;
                 int s = symbol(&b, &lit);
                 if (s < 0 || s > 285) return ZIP_SMALL_INVALID;
                 if (s == 256) break;
@@ -368,8 +383,9 @@ zip_small_result_t zip_inflate_stream(zip_read_fn read, void *read_ctx, uint32_t
         } else {
             huff_t lit, dist;
             if (!huffman(&b, type, &lit, &dist)) return ZIP_SMALL_INVALID;
+            uint32_t next_poll = o.at;
             for (;;) {
-                if (stop(cancel, cancel_ctx)) return ZIP_SMALL_CANCELLED;
+                if (checkpoint(cancel, cancel_ctx, o.at, &next_poll)) return ZIP_SMALL_CANCELLED;
                 int sym = symbol(&b, &lit);
                 if (sym < 0 || sym > 285) return ZIP_SMALL_INVALID;
                 if (sym == 256) break;
