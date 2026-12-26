@@ -593,6 +593,10 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
     for (unsigned i = 0; i < 2; i++) {
         panes[i].path[0] = '/';
         panes[i].path[1] = 0;
+#ifdef SATCHEL_NATIVE_FILE_APPS
+        if(argc==2&&argv&&argv[i]&&argv[i][0]=='/'&&strlen(argv[i])<PATH_CAP)
+            strcpy(panes[i].path,argv[i]);
+#endif
         panes[i].top = panes[i].selected = 0;
 #ifdef SATCHEL_NATIVE_FILE_APPS
         panes[i].marked = 0;

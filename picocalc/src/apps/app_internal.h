@@ -73,6 +73,9 @@ int         day_of_week_local(int y, int m, int d);
 void app_2048(const char *arg);
 void app_commander(const char *arg);
 void app_zipdesk(const char *arg);
+#ifdef SATCHEL_FILEQA
+void app_fileqa(const char *arg);
+#endif
 void app_base64(const char *arg);
 void app_basename(const char *arg);
 void app_basic(const char *arg);

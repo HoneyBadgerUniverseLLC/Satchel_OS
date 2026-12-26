@@ -119,6 +119,12 @@ set(PICOOS_SOURCES
 add_executable(PicoOS ${PICOOS_SOURCES})
 target_sources(PicoOS PRIVATE src/core/zip_small.c src/core/zip_stream.c
     ../standalone-apps/commander.c ../standalone-apps/zipdesk.c)
+option(SATCHEL_FILEQA "Include the 6.0 on-device file qualification command" OFF)
+if(SATCHEL_FILEQA)
+    target_sources(PicoOS PRIVATE src/apps/fileqa.c)
+    target_compile_definitions(PicoOS PRIVATE SATCHEL_FILEQA=1)
+    set_property(SOURCE src/apps/fileqa.c APPEND PROPERTY COMPILE_OPTIONS -Os -Wall -Wextra -Wshadow)
+endif()
 set_source_files_properties(../standalone-apps/commander.c ../standalone-apps/zipdesk.c
     PROPERTIES COMPILE_DEFINITIONS SATCHEL_NATIVE_FILE_APPS=1)
 if (NOT PICO_PLATFORM STREQUAL "rp2040")

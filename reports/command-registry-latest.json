@@ -204,6 +204,10 @@
     "source": "shell completion"
   },
   {
+    "name": "fileqa",
+    "source": "app dispatch"
+  },
+  {
     "name": "files",
     "source": "shell completion"
   },

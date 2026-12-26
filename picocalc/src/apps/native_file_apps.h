@@ -27,3 +27,7 @@ void native_file_progress(const mapp_api_t *a, const char *phase, uint32_t done,
 void native_zip_pack_selection(const mapp_api_t *a, const char *source_dir, const char *archive,
                                const native_zip_source_t *items, unsigned count);
 void native_zip_browser(const mapp_api_t *a, const char *archive, const char *destination_dir);
+
+#ifdef SATCHEL_FILEQA
+void native_fileqa_run(const mapp_api_t *a,const char *arg);
+#endif

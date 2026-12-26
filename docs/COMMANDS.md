@@ -118,6 +118,7 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `edit <file>` / `bedit`      | Line editor (`run` executes the buffer as Tiny C; long lines refused) |
 | `commander` | Burrows Commander dual-pane browser with verified multi-file/recursive transfers, ZIP browser, search and filters (6.0 development) |
 | `zipdesk` | ZIP directory listing, multi-file and streaming recursive ZIP creation and extraction (6.0 development) |
+| `fileqa /QA6XXXX` | Hardware qualification command (only in SATCHEL_FILEQA builds); creates a new scratch directory, never overwrites an existing directory |
 | `browse` / `files`           | Visual file browser                                  |
 
 ## Shell

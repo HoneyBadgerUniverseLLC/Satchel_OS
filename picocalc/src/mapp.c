@@ -13,6 +13,7 @@
 #include "apps/app_internal.h"
 #include "apps/native_file_apps.h"
 #include "core/volume.h"
+#include "metrics.h"
 #include "audio.h"
 #include "console.h"
 #include "core/mixer.h"
@@ -599,10 +600,31 @@ static const mapp_api_t _api = {
     .audio_voice_stop = _audio_voice_stop,
 };
 
+/* Native tools sample runtime high-water while their heap buffers are live.
+ * BITE ABI and its polling semantics remain unchanged. */
+static void native_yield(void) {
+    _yield();
+    metrics_heap_poll();
+}
+static int32_t native_key_read(void) {
+    metrics_heap_sample();
+    return _keyboard_read();
+}
+static int32_t native_key_poll(void) {
+    int k=getchar_timeout_us(0);
+    return k>=0?k:_keyboard_try_read();
+}
+static mapp_api_t native_api(void) {
+    mapp_api_t a=_api;
+    a.yield=native_yield;
+    a.keyboard_read=native_key_read;
+    a.keyboard_try_read=native_key_poll;
+    return a;
+}
 static bool native_cancel(void *ctx) {
     (void)ctx;
-    _yield();
-    int k = _keyboard_try_read();
+    native_yield();
+    int k = native_key_poll();
     return k == 27 || k == 3 || k == 'q' || k == 'Q';
 }
 
@@ -653,12 +675,21 @@ bool native_zip_append(const char *path, uint32_t offset, const uint8_t *data, u
 
 void app_commander(const char *arg) {
     (void)arg;
-    (void)satchel_commander_main(&_api, 0, NULL);
+    mapp_api_t a=native_api();
+    (void)satchel_commander_main(&a, 0, NULL);
     app_settings_reload_theme();
 }
+#ifdef SATCHEL_FILEQA
+void app_fileqa(const char *arg) {
+    mapp_api_t a=native_api();
+    native_fileqa_run(&a,arg);
+    app_settings_reload_theme();
+}
+#endif
 void app_zipdesk(const char *arg) {
     (void)arg;
-    (void)satchel_zipdesk_main(&_api, 0, NULL);
+    mapp_api_t a=native_api();
+    (void)satchel_zipdesk_main(&a, 0, NULL);
     app_settings_reload_theme();
 }
 

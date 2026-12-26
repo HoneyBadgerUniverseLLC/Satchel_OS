@@ -68,6 +68,9 @@ static app_cmd_entry_t *app_table(size_t *out_count) {
         {"backup", app_backup},
         {"stat", app_stat}, {"edit", app_edit}, {"bedit", app_edit},
         {"commander", app_commander}, {"zipdesk", app_zipdesk},
+#ifdef SATCHEL_FILEQA
+        {"fileqa", app_fileqa},
+#endif
         {"browse", app_browse}, {"files", app_browse}, {"notes", app_notes},
         {"memo", app_notes}, {"journal", app_journal}, {"diary", app_journal},
         {"habits", app_habits}, {"habit", app_habits},
