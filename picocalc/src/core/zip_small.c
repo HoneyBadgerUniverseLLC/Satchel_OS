@@ -516,7 +516,7 @@ zip_small_result_t zip_small_extract_named(const uint8_t *z, uint32_t n, uint32_
     uint32_t skip = 30u + (uint32_t)u16(h + 26) + u16(h + 28);
     if (u32(h) != 0x04034b50u || u16(h + 6) != flags || u16(h + 8) != method ||
         u32(h + 14) != crc || u32(h + 18) != packed || u32(h + 22) != plain || u16(h + 26) != nl ||
-        skip > cd - loc || packed > cd - loc - skip || memcmp(h + 30, c + 46, nl))
+        skip > cd - loc || packed > cd - loc - skip || memcmp(h + 30, c + 46, nl) != 0)
         return ZIP_SMALL_INVALID;
     if (stop(cancel, ctx)) return ZIP_SMALL_CANCELLED;
     uint32_t got = 0;

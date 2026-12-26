@@ -392,7 +392,8 @@ static void pack(const mapp_api_t *a, const char *root, const char *dst,
         free(p.work);
         return;
     }
-    sink_t sink = {a, dst, p.work + 2 * ZIP_STREAM_CHUNK + 5, 0, 0, 0xffffffffu, ARCHIVE_LIMIT};
+    sink_t sink = {a,           dst,          p.work + (size_t)2 * ZIP_STREAM_CHUNK + 5, 0, 0,
+                   0xffffffffu, ARCHIVE_LIMIT};
     p.sink = &sink;
     p.count = 0;
     p.expected = expected;
@@ -473,7 +474,7 @@ static bool metadata(reader_t *r, const catalog_t *cat, uint32_t *next, member_t
         return false;
     uint32_t head = 30u + nl + u16(h + 28);
     if (head > cat->cd - loc || e->packed > cat->cd - loc - head || !exact(r, localname, nl) ||
-        memcmp(localname, e->name, nl))
+        memcmp(localname, e->name, nl) != 0)
         return false;
     e->name[len] = 0;
     e->offset = loc + head;
@@ -650,8 +651,10 @@ void native_zip_browser(const mapp_api_t *a, const char *archive, const char *de
     unsigned selected = 0, top = 0, count = 0, loaded = UINT32_MAX;
     member_t *items = calloc(PAGE, sizeof *items);
     uint8_t *marks = NULL;
-    if (!items || !load_page(a, archive, items, 0, &count, true) ||
-        !(marks = calloc((count + 7) / 8, 1))) {
+    if (items && load_page(a, archive, items, 0, &count, true)) {
+        marks = calloc((count + 7) / 8, 1);
+    }
+    if (!marks) {
         a->display_print("Unsupported or invalid ZIP. Any key: back.\n");
         (void)a->keyboard_read();
         goto done;

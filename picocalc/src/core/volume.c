@@ -485,7 +485,10 @@ static volume_result_t _tree_destination_safe(const char *src, const char *dst) 
                 p[n - 1] == '.' || p[n - 1] == ' ')
                 return VOLUME_ERR_INVALID;
             p += n;
-            if (*p && !*++p) return VOLUME_ERR_INVALID;
+            if (*p) {
+                ++p;
+                if (!*p) return VOLUME_ERR_INVALID;
+            }
         }
     }
     uint32_t source;
@@ -691,7 +694,7 @@ volume_result_t volume_create_verified_sd(const char *path, const uint8_t *bytes
         if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
         uint32_t want = len - at < sizeof chunk ? len - at : sizeof chunk;
         int32_t got = fat_read(&file, chunk, want);
-        if (got != (int32_t)want || memcmp(chunk, bytes + at, want)) return VOLUME_ERR_IO;
+        if (got != (int32_t)want || memcmp(chunk, bytes + at, want) != 0) return VOLUME_ERR_IO;
         at += want;
     }
     return VOLUME_OK;
