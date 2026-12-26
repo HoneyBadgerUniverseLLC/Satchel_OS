@@ -117,9 +117,7 @@ static zip_small_result_t deflate_fixed(const uint8_t *p, uint32_t n, uint8_t *o
                  maxlen = n - i < 258 ? n - i : 258;
         for (unsigned d = 1; maxlen >= 3 && d <= maxdist && best < maxlen; d++) {
             // A match shorter than three bytes is not representable.
-            if (p[i] != p[i - d] || p[i + 1] != p[i + 1 - d] ||
-                p[i + 2] != p[i + 2 - d])
-                continue;
+            if (p[i] != p[i - d] || p[i + 1] != p[i + 1 - d] || p[i + 2] != p[i + 2 - d]) continue;
             unsigned l = 3;
             while (l < maxlen && p[i + l] == p[i + l - d])
                 l++;
