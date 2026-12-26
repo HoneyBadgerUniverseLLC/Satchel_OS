@@ -47,3 +47,25 @@ inputs tested. The initial non-system Clang host run timed out; the Apple
 Clang rerun passed. SDK linker emitted the existing RWX segment warnings.
 No physical PicoCalc, full firmware rebuild or release qualification was
 performed. The 5.x checkout and releases were not modified.
+
+## File management milestone 1 — 2026-12-26
+
+- Burrows Commander (COMMANDR.bite): read-only dual-pane browser prototype,
+  independent path and selection, page window, refresh and selected-file size.
+- ZIP Desk (ZIPDESK.bite): bounds-checked, two-pass ZIP central directory
+  inspection, 4 MiB/512 entries, classic single-disk with no archive comment,
+  display-safe names, compression markers, cancel/close handling. No payload
+  CRC validation or writes. No compression/extraction support yet.
+
+Mac Studio: 19 new scripted ASan/UBSan cases passed (three Commander,
+16 ZIP). The original 19 application cases also passed; all nine ARM BITE
+builds/header arena checks passed. COMMANDR 2,964 bytes, ZIPDESK 2,012 bytes,
+both below the 16 KiB arena. The initial ARM build needed the SDK's existing
+-fno-jump-tables workaround; normal linker RWX warnings remain. Physical
+PicoCalc, firmware builds, loader and SD-card tests have not been run.
+See standalone-apps/README.md for reproduction and restrictions.
+
+Next: integrate Commander with a tested non-overwriting verified copy/move
+path; design and test ZIP local/central record agreement, CRC and exclusive
+staging before enabling stored extraction or creation. Add DEFLATE only
+after measured memory and throughput checks. Never auto-extract.

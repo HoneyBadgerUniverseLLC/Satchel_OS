@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC
+#include "mapp.h"
+
+#define ROWS 12u
+#define PATH_CAP 128u
+#define ENTRY_LIMIT 4096u
+typedef struct {
+    char alias[13];
+    char label[17];
+    bool directory;
+    uint32_t size;
+} entry_t;
+typedef struct {
+    char path[PATH_CAP];
+    uint32_t top, selected, count, shown;
+    bool error, truncated;
+    entry_t entries[ROWS];
+} pane_t;
+static pane_t panes[2];
+
+static void text(const mapp_api_t *a, int x, int y, const char *s) {
+    a->display_set_cursor(x, y);
+    a->display_print(s);
+}
+static void printable(char *dst, unsigned cap, const char *src) {
+    unsigned i = 0;
+    while (i + 1 < cap && src && src[i]) {
+        unsigned char c = (unsigned char)src[i];
+        dst[i++] = c >= 32 && c <= 126 ? (char)c : '?';
+    }
+    dst[i] = 0;
+}
+static bool alias_ok(const char *s) {
+    unsigned n = 0;
+    if (!s || !s[0] || s[0] == '.')
+        return false;
+    for (; s[n]; n++) {
+        unsigned char c = (unsigned char)s[n];
+        if (n >= 12 || c < 32 || c > 126 || c == '/' || c == ':' || c == '\\')
+            return false;
+    }
+    return true;
+}
+static void collect(const char *short_name, const char *long_name, uint32_t size,
+                    uint32_t dir, void *context) {
+    pane_t *p = context;
+    if (!alias_ok(short_name))
+        return;
+    if (p->count == ENTRY_LIMIT) {
+        p->truncated = true;
+        return;
+    }
+    uint32_t index = p->count++;
+    if (index < p->top || index - p->top >= ROWS)
+        return;
+    entry_t *e = &p->entries[index - p->top];
+    printable(e->alias, sizeof e->alias, short_name);
+    printable(e->label, sizeof e->label, long_name && long_name[0] ? long_name : short_name);
+    e->directory = dir != 0;
+    e->size = size;
+    p->shown++;
+}
+static void refresh(const mapp_api_t *a, pane_t *p) {
+    p->count = p->shown = 0;
+    p->truncated = false;
+    p->error = a->file_list(p->path, collect, p) != 0;
+    if (p->error) {
+        p->count = p->shown = p->selected = p->top = 0;
+        return;
+    }
+    if (p->selected >= p->count) {
+        p->selected = p->count ? p->count - 1 : 0;
+        if (p->selected < p->top) {
+            p->top = p->selected;
+            p->count = p->shown = 0;
+            p->truncated = false;
+            p->error = a->file_list(p->path, collect, p) != 0;
+            if (p->error)
+                p->count = p->shown = p->selected = p->top = 0;
+        }
+    }
+}
+static void number(char *dst, uint32_t v) {
+    char reversed[10];
+    unsigned n = 0;
+    do {
+        uint32_t q = 0, r = 0;
+        for (int i = 31; i >= 0; i--) {
+            r = (r << 1) | ((v >> (unsigned)i) & 1u);
+            if (r >= 10) { r -= 10; q |= 1u << (unsigned)i; }
+        }
+        reversed[n++] = (char)('0' + r);
+        v = q;
+    } while (v);
+    for (unsigned i = 0; i < n; i++) dst[i] = reversed[n - i - 1];
+    dst[n] = 0;
+}
+static void draw(const mapp_api_t *a, unsigned active) {
+    a->display_set_color(0xE7EDDB, 0x101820);
+    a->display_clear();
+    text(a, 0, 0, "BURROWS COMMANDER  |  read only");
+    for (unsigned side = 0; side < 2; side++) {
+        pane_t *p = &panes[side];
+        int x = side ? 20 : 0;
+        char title[19];
+        printable(title, sizeof title, p->path);
+        a->display_set_color(side == active ? 0x101820 : 0xE7EDDB,
+                             side == active ? 0x80D6A0 : 0x101820);
+        text(a, x, 2, title);
+        for (unsigned i = 0; i < p->shown; i++) {
+            entry_t *e = &p->entries[i];
+            bool current = side == active && p->top + i == p->selected;
+            a->display_set_color(current ? 0x101820 : 0xE7EDDB,
+                                 current ? 0x80D6A0 : 0x101820);
+            char mark[3] = {e->directory ? '/' : ' ', ' ', 0};
+            text(a, x, (int)i + 3, mark);
+            text(a, x + 2, (int)i + 3, e->label);
+        }
+        a->display_set_color(0xE7EDDB, 0x101820);
+        if (p->error)
+            text(a, x, 3, "Cannot list");
+        else if (!p->count)
+            text(a, x, 3, "(empty)");
+        if (p->truncated)
+            text(a, x, 15, "4096 entry limit");
+        else if (p->top + p->shown < p->count)
+            text(a, x, 15, "More below");
+    }
+    pane_t *p = &panes[active];
+    if (!p->error && p->selected >= p->top && p->selected - p->top < p->shown) {
+        entry_t *e = &p->entries[p->selected - p->top];
+        text(a, 0, 16, e->alias);
+        if (e->directory)
+            text(a, 14, 16, "Directory");
+        else {
+            char bytes[11];
+            number(bytes, e->size);
+            text(a, 14, 16, bytes);
+            text(a, 25, 16, "bytes");
+        }
+    }
+    text(a, 0, 17, "Tab switch  Arrows/J K move");
+    text(a, 0, 18, "Enter dir  Backspace up  R refresh");
+    text(a, 0, 19, "Q/Esc exit  No file writes");
+}
+static void enter_dir(pane_t *p) {
+    if (p->error || p->selected < p->top || p->selected - p->top >= p->shown)
+        return;
+    entry_t *e = &p->entries[p->selected - p->top];
+    if (!e->directory)
+        return;
+    unsigned n = 0, m = 0;
+    while (p->path[n]) n++;
+    while (e->alias[m]) m++;
+    unsigned slash = n > 1 ? 1u : 0u;
+    if (n + slash + m >= PATH_CAP)
+        return;
+    if (slash) p->path[n++] = '/';
+    for (unsigned i = 0; i <= m; i++) p->path[n + i] = e->alias[i];
+    p->top = p->selected = 0;
+}
+static void parent(pane_t *p) {
+    unsigned n = 0;
+    while (p->path[n]) n++;
+    while (n > 1 && p->path[n - 1] != '/') n--;
+    p->path[n > 1 ? n - 1 : 1] = 0;
+    p->selected = p->top = 0;
+}
+int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
+    (void)argc;
+    (void)argv;
+    const uint32_t need = MAPP_CAP_DISPLAY | MAPP_CAP_KEYS | MAPP_CAP_FILES;
+    if (!a || a->version < 2 || a->size < sizeof(*a) || !a->capabilities ||
+        (a->capabilities() & need) != need || !a->display_clear ||
+        !a->display_set_cursor || !a->display_print || !a->display_set_color ||
+        !a->display_columns || !a->display_rows || !a->keyboard_read || !a->file_list)
+        return -1;
+    if (a->display_columns() < 40 || a->display_rows() < 20)
+        return -1;
+    for (unsigned i = 0; i < 2; i++) {
+        panes[i].path[0] = '/';
+        panes[i].path[1] = 0;
+        panes[i].top = panes[i].selected = 0;
+        refresh(a, &panes[i]);
+    }
+    unsigned active = 0;
+    for (;;) {
+        draw(a, active);
+        pane_t *p = &panes[active];
+        int k = a->keyboard_read();
+        if (k == 'q' || k == 'Q' || k == 27 || k == 3)
+            break;
+        if (k == 9) {
+            active ^= 1u;
+            continue;
+        }
+        uint32_t old_top = p->top;
+        if (k == 0xB5 || k == 'k' || k == 'K') {
+            if (p->selected) p->selected--;
+            if (p->selected < p->top) p->top = p->selected;
+        } else if (k == 0xB4 || k == 'j' || k == 'J') {
+            if (p->selected + 1 < p->count) p->selected++;
+            if (p->selected >= p->top + ROWS) p->top = p->selected - ROWS + 1;
+        } else if (k == 13 || k == 10) {
+            enter_dir(p);
+            refresh(a, p);
+            continue;
+        } else if (k == 8 || k == 127) {
+            parent(p);
+            refresh(a, p);
+            continue;
+        } else if (k == 'r' || k == 'R') {
+            refresh(a, p);
+            continue;
+        } else
+            continue;
+        if (p->top != old_top)
+            refresh(a, p);
+    }
+    a->display_clear();
+    return 0;
+}

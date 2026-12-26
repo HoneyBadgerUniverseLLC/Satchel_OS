@@ -10,6 +10,8 @@ Launch Home or type the app's short name. All applications work offline.
 | RESISTOR | Four-band resistor decoder, multipliers 0–6 | R; three digits, then tolerance |
 | FOCUS | Countdown 1–99 minutes; wraps safely across timer rollover | S; Space pause/resume; Q exit |
 | WORKSHOP | Gear ratios and nominal metric spindle RPM (6.0 development) | G gear ratio, R RPM, Q exit |
+| COMMANDR | Burrows Commander read-only dual-pane browser (6.0 prototype) | Tab pane, arrows/J/K move, Enter directory, Backspace parent, R refresh, Q exit |
+| ZIPDESK | ZIP central-directory viewer (6.0 prototype) | L list archive, Q exit/cancel |
 | COURIER | Original three-level graphical delivery puzzle | Arrows/WASD; R reset; Q exit |
 
 UnitDesk estimates pounds, miles and US gallons using rounded conversion factors;
@@ -32,3 +34,30 @@ loader acceptance remains required before commercial distribution.
 Copyright 2026 Honey Badger Universe LLC. All applications are GPL-3.0-only; see LICENSE. The external SDK and ABI retain MIT.
 
 Workshop Desk uses whole positive inputs, rounds ratios to three decimals and RPM to a whole number. Calculations are mathematical only, not operating recommendations. The 6.0 app is not hardware qualified.
+
+## 6.0 file app development
+
+Build all nine BITE modules with
+`sh standalone-apps/build-apps.sh tools/sdk /path/to/output`.
+Run the file app host tests with `CC=clang sh standalone-apps/test-file-apps.sh`
+(use `CC=/usr/bin/clang` on macOS if a different Clang is installed).
+Install compiled modules only on a scratch SD card for physical testing.
+
+- Commander uses the existing BITE directory-list API, independent panes,
+  12 visible entries per pane, 128-byte paths using FAT aliases, a 4096-entry
+  display cap per directory, selected file byte size and display-safe truncated
+  long names. Directory enumeration itself is not interruptible by the app.
+  Refresh manually after external SD changes. No copying, moving, deleting,
+  file opening or writes in this prototype.
+- ZIP Desk accepts classic single-disk ZIP files up to 4 MiB and up to 512
+  directory entries, without an archive comment. Names are display-sanitized;
+  the listing flags stored, deflate, encrypted or unknown methods. This is a
+  central-directory inspector only, not payload verification. ZIP64, multi-disk,
+  large and commented archives are unsupported. No decompression or extraction
+  is performed; malformed input, cancellation and SD read failures close handles.
+  Entries displayed before a detected parse error are not a validated listing.
+
+Both apps are native read-only BITE prototypes using the existing ABI. On-device
+keyboard, LCD, SD and native loader qualification remains pending. No firmware
+changes are required by this milestone. Safe exclusive creation and verified
+streaming copy/extraction will require additional design and tests.
