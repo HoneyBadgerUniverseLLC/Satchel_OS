@@ -7,7 +7,11 @@
 #include "core/zip_small.h"
 #endif
 
+#ifdef SATCHEL_NATIVE_FILE_APPS
+#define ZIP_MAX (4u * 1024u * 1024u + 65536u)
+#else
 #define ZIP_MAX (4u * 1024u * 1024u)
+#endif
 #define ENTRY_MAX 512u
 #define EOCD_LEN 22u
 static uint16_t le16(const uint8_t *p) {
@@ -435,7 +439,8 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         a->display_clear();
 #ifdef SATCHEL_NATIVE_FILE_APPS
         a->display_print("ZIP DESK\nL list  X extract entry  Q exit\nC compress  S create stored "
-                         "ZIP\nB batch compress  A extract all\n8 KiB files / 12 KiB archives\n");
+                         "ZIP\nB batch compress  A extract all\nP large file  T archive tree\nE "
+                         "extract large ZIP\n");
 #else
         a->display_print(
             "ZIP DESK / list archive\nS stored  D deflate  E encrypted\nL list  Q exit\n");
@@ -443,6 +448,14 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         int k = a->keyboard_read();
         if (quit(k)) return 0;
 #ifdef SATCHEL_NATIVE_FILE_APPS
+        if (k == 'p' || k == 'P' || k == 't' || k == 'T' || k == 'e' || k == 'E') {
+            if (k == 'e' || k == 'E') native_zip_stream_extract(a);
+            else
+                native_zip_stream_pack(a, k == 't' || k == 'T');
+            a->display_print("Any key: menu\n");
+            if (quit(a->keyboard_read())) return 0;
+            continue;
+        }
         if (k == 'b' || k == 'B' || k == 'a' || k == 'A') {
             if (k == 'b' || k == 'B') batch_pack(a);
             else

@@ -386,6 +386,27 @@ static void test_replacement_cuts(bool wide) {
     }
 }
 
+static void check_file_seek(const char *path, const uint8_t *data, uint32_t n) {
+    fat_file_t f;
+    uint8_t b[37];
+    CHECK_EQ(fat_open(path,&f),FAT_OK);
+    CHECK_EQ(fat_seek(&f,511),FAT_OK);
+    CHECK_EQ(fat_read(&f,b,sizeof b),sizeof b);
+    CHECK(!memcmp(b,data+511,sizeof b));
+    CHECK_EQ(fat_seek(&f,1024),FAT_OK);
+    CHECK_EQ(fat_read(&f,b,sizeof b),sizeof b);
+    CHECK(!memcmp(b,data+1024,sizeof b));
+    CHECK_EQ(fat_seek(&f,7),FAT_OK);
+    CHECK_EQ(fat_read(&f,b,sizeof b),sizeof b);
+    CHECK(!memcmp(b,data+7,sizeof b));
+    CHECK_EQ(fat_seek(&f,n),FAT_OK);
+    CHECK_EQ(fat_read(&f,b,1),FAT_ERR_EOF);
+    CHECK_EQ(fat_seek(&f,n+1),FAT_ERR_IO);
+    CHECK_EQ(fat_seek(&f,n-1),FAT_OK);
+    CHECK_EQ(fat_read(&f,b,sizeof b),1);
+    CHECK_EQ(b[0],data[n-1]);
+}
+
 static void test_fat32_scan(void) {
     uint8_t (*image)[512] = calloc(F32_SECTORS, 512u);
     CHECK(image != NULL);
@@ -399,6 +420,7 @@ static void test_fat32_scan(void) {
     for (size_t i = 0; i < sizeof payload; ++i)
         payload[i] = (uint8_t)(i * 29u + 5u);
     CHECK_EQ(fat_create("/SCAN.BIN", payload, sizeof payload), FAT_OK);
+    check_file_seek("/SCAN.BIN",payload,sizeof payload);
     fat_usage_t baseline = {0};
     CHECK_EQ(fat_get_usage(&baseline), FAT_OK);
     CHECK(baseline.total_bytes > 0);
@@ -712,6 +734,7 @@ void test_fat(void) {
     for (size_t i = 0; i < sizeof big; i++)
         big[i] = (uint8_t)(i * 7u + 3u);
     CHECK_EQ(fat_create("/BIG.BIN", big, sizeof big), FAT_OK);
+    check_file_seek("/BIG.BIN",big,sizeof big);
     CHECK_EQ(fat_create("/ODD.BIN", big, 1000), FAT_OK);
 
     uint8_t expected[SHA256_DIGEST_SIZE];

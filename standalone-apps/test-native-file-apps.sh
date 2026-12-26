@@ -11,7 +11,7 @@ common="$src/../picocalc/src"
 "$cc" -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I"$common" \
   -DSATCHEL_NATIVE_FILE_APPS=1 -DTEST_COMMANDER "$src/commander.c" "$src/test_native_file_apps.c" -o "$out/commander"
 "$cc" -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I"$common" \
-  -DSATCHEL_NATIVE_FILE_APPS=1 "$src/zipdesk.c" "$src/test_native_file_apps.c" "$common/core/zip_small.c" -o "$out/zipdesk"
+  -DSATCHEL_NATIVE_FILE_APPS=1 "$src/zipdesk.c" "$src/test_native_file_apps.c" "$common/core/zip_small.c" "$common/core/zip_stream.c" -o "$out/zipdesk"
 "$cc" -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I"$common" \
   "$common/core/zip_small.c" "$src/test_zip_codec.c" -o "$out/codec"
 python3 "$src/test_zip_codec.py" "$out/codec"
@@ -86,4 +86,64 @@ run('zipdesk','bxq',oversize,large1,large2,expect='Size limit or insufficient bu
 assert not oversize.exists()
 run('commander','\t\r\tj '+'j'*17+' cyxq',expect='2 item(s) verified.')
 print('PASS 20 native UI copy/move/ZIP cases')
+# Large streaming source and tree, including incompressible data, partial
+# final blocks, nested paths, empty directory and empty regular file.
+big=p/'big.txt';big.write_bytes((b'Satchel OS stream test\\n'*8000)+b'tail')
+bigzip=p/'big.zip'
+run('zipdesk','pyxq',big,bigzip,expect='Streaming ZIP created; CRC readback verified.')
+with zipfile.ZipFile(bigzip) as z:
+    assert z.testzip() is None and z.read('big.txt')==big.read_bytes()
+    assert z.infolist()[0].compress_type==zipfile.ZIP_DEFLATED
+bigout=p/'bigout'
+run('zipdesk','eyxq',bigzip,bigout,expect='Streaming ZIP extracted; CRC readback verified.')
+assert (bigout/'big.txt').read_bytes()==big.read_bytes()
+tree=p/'tree';tree.mkdir();(tree/'Sub Folder').mkdir();(tree/'emptydir').mkdir()
+(tree/'Sub Folder'/'big.txt').write_bytes(big.read_bytes())
+(tree/'random.bin').write_bytes(rng.randbytes(130123));(tree/'empty.txt').touch()
+treezip=p/'tree.zip'
+run('zipdesk','tyxq',tree,treezip,expect='Streaming ZIP created; CRC readback verified.')
+with zipfile.ZipFile(treezip) as z:
+    assert z.testzip() is None and z.read('Sub Folder/big.txt')==big.read_bytes()
+    assert z.read('random.bin')==(tree/'random.bin').read_bytes()
+    assert z.getinfo('random.bin').compress_type==zipfile.ZIP_STORED
+    assert z.read('empty.txt')==b'' and z.getinfo('emptydir/').is_dir()
+treeout=p/'treeout'
+run('zipdesk','eyxq',treezip,treeout,expect='Streaming ZIP extracted; CRC readback verified.')
+assert (treeout/'Sub Folder/big.txt').read_bytes()==big.read_bytes()
+assert (treeout/'random.bin').read_bytes()==(tree/'random.bin').read_bytes()
+assert (treeout/'emptydir').is_dir() and (treeout/'empty.txt').read_bytes()==b''
+# External dynamic deflate with full history window, crossing ring wrap.
+external=p/'external.zip';pattern=rng.randbytes(30000);externaldata=pattern*5+b'x'*5000
+with zipfile.ZipFile(external,'w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.writestr('external.bin',externaldata);z.writestr('nested/empty/','')
+externalout=p/'externalout'
+run('zipdesk','eyxq',external,externalout,expect='Streaming ZIP extracted; CRC readback verified.')
+assert (externalout/'external.bin').read_bytes()==externaldata and (externalout/'nested/empty').is_dir()
+run('zipdesk','eyxq',bigzip,bigout,expect='Cannot create new directory.')
+run('zipdesk','pyxq',big,bigzip,expect='Destination exists; unchanged.')
+run('zipdesk','exq',bad,p/'stream-bad',expect='Invalid, unsupported, cancelled or over limits.')
+assert not (p/'stream-bad').exists()
+run('zipdesk','exq',corrupt,p/'stream-crc',expect='Invalid, unsupported, cancelled or over limits.')
+assert not (p/'stream-crc').exists()
+run('zipdesk','enxq',bigzip,p/'stream-cancel')
+assert not (p/'stream-cancel').exists()
+huge=p/'huge.bin';huge.write_bytes(b'a'*(1024*1024+1))
+run('zipdesk','pxq',huge,p/'huge.zip',expect='Empty, invalid, cancelled or over limits.')
+assert not (p/'huge.zip').exists()
+mixed=p/'mixed.bin';mixeddata=b'A'*4096+rng.randbytes(4096)+b'XYZ'*2300+rng.randbytes(333)
+mixed.write_bytes(mixeddata);mixedzip=p/'mixed.zip'
+run('zipdesk','pyxq',mixed,mixedzip,expect='Streaming ZIP created; CRC readback verified.')
+with zipfile.ZipFile(mixedzip) as z:
+    assert z.testzip() is None and z.read('mixed.bin')==mixeddata
+    assert z.getinfo('mixed.bin').compress_type==zipfile.ZIP_DEFLATED
+mixedout=p/'mixedout'
+run('zipdesk','eyxq',mixedzip,mixedout,expect='Streaming ZIP extracted; CRC readback verified.')
+assert (mixedout/'mixed.bin').read_bytes()==mixeddata
+linkzip=p/'link.zip'
+with zipfile.ZipFile(linkzip,'w') as z:
+    info=zipfile.ZipInfo('link');info.create_system=3;info.external_attr=0o120777<<16
+    z.writestr(info,'../escape')
+run('zipdesk','exq',linkzip,p/'linkout',expect='Invalid, unsupported, cancelled or over limits.')
+assert not (p/'linkout').exists()
+print('PASS 14 streaming ZIP UI cases')
 PY

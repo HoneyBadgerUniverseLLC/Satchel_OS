@@ -162,3 +162,41 @@ command registry coverage passed. Size gate retains the historical Pico
 text/BSS and Pico 2 text regression warnings. Physical budgets pass:
 Pico 458508 flash / 192284 static RAM; Pico 2 467988 / 255444; Pico 2 W
 895768 / 343336 (bytes). No baseline updates or hardware flashing.
+
+## File management milestone 4 — streaming ZIP
+
+- P compresses a large single file; T archives directory contents with
+  relative paths and explicit empty subdirectories; E extracts a complete
+  archive to a newly created root. Existing C/S/B/X/A remain available for
+  bounded small archives.
+- Streaming limits: 1 MiB/member, 4 MiB aggregate uncompressed, 64
+  entries, eight directory levels in archive creation, 4 MiB + 64 KiB
+  aggregate archive. No ZIP64 or data descriptors; compression measures
+  CRC/length first then emits classic headers and deterministically
+  compresses in 4 KiB independent blocks with valid DEFLATE alignment,
+  falling back to STORE when the whole compressed stream is not smaller.
+- Streaming extraction with full 32 KiB history supports stored, fixed and
+  dynamic DEFLATE. Before creating output, validate every central/local
+  record name, size, type, path and payload CRC. Exclusive output creation
+  and final sequential CRC/length readback; cancellation and disk errors
+  can leave partial new output. At most 36 KiB explicit streaming
+  extraction buffer heap; runtime available heap is still unmeasured.
+- FAT16/32 seek supports back/forward and EOF; new internal file helpers
+  do not extend the BITE ABI. Creation uses append-based I/O, so throughput
+  on real SD cards needs qualification. No flash or release.
+
+### Milestone 4 qualification — 2026-12-26
+
+Mac Studio Apple Clang ASan/UBSan: 13,921 core checks, zero failures;
+19 legacy file-app cases, 82 codec interoperability/rejection cases,
+20 existing native UI cases and 14 streaming UI cases passed. Python
+zipfile round trips included mixed stored/compressed block streams,
+incompressible STORE fallback, long-distance dynamic DEFLATE across
+history wraps, nested directories, empty entries, CRC/path/symlink
+rejection, limits, cancellation and destination collisions. FAT16/32
+seek checks passed. Command registry coverage passed. All three UF2
+variants built with the pinned SDK and Arm GNU Toolchain 14.3.Rel1.
+Flash/static RAM bytes: Pico 464580/192284; Pico 2 473908/255444;
+Pico 2 W 901680/343336. All physical budgets pass. The unchanged
+historical size gate still flags Pico text/BSS and Pico 2 text; Pico 2 W
+passes. No hardware tests or flashing; 6.0 development only.

@@ -666,6 +666,25 @@ int32_t fat_read(fat_file_t *f, void *buf, uint32_t n) {
     return (int32_t)bytes_read;
 }
 
+fat_result_t fat_seek(fat_file_t *f, uint32_t offset) {
+    if (!_mounted) return FAT_ERR_NOTMOUNTED;
+    if (!f || offset > f->size) return FAT_ERR_IO;
+    if (offset == f->size) { f->cur_offset=offset; f->cur_cluster=0; return FAT_OK; }
+    uint32_t bytes=(uint32_t)_spc*512, cluster=f->first_cluster;
+    uint32_t steps=offset/bytes, from=0;
+    if (offset >= f->cur_offset && f->cur_offset < f->size) {
+        cluster=f->cur_cluster; from=f->cur_offset/bytes;
+    }
+    if (steps >= _cluster_count) return FAT_ERR_IO;
+    for (uint32_t i=from; i<steps; i++) {
+        if (cluster<2 || cluster>=_cluster_count+2 || is_eoc(cluster)) return FAT_ERR_IO;
+        cluster=fat_entry(cluster);
+    }
+    if (cluster<2 || cluster>=_cluster_count+2 || is_eoc(cluster)) return FAT_ERR_IO;
+    f->cur_cluster=cluster; f->cur_offset=offset;
+    return FAT_OK;
+}
+
 fat_result_t fat_geometry(fat_usage_t *out) {
     if (!out) return FAT_ERR_IO;
     memset(out, 0, sizeof *out);

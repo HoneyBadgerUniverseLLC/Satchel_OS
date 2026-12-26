@@ -271,6 +271,21 @@ data descriptors or symlink extraction. Output never overwrites existing
 files; an I/O failure can leave incomplete new output. No physical
 qualification yet.
 
+For larger archives, ZIP Desk P compresses a single source file, T archives
+the contents of a directory recursively (including empty subdirectories),
+and E extracts a complete streaming ZIP into a new directory. These
+native-only operations support 1 MiB per member, 4 MiB total uncompressed,
+64 entries, eight directory levels during creation, and a 4 MiB + 64 KiB
+archive bound. Compression uses 4 KiB blocks with stored fallback;
+extraction supports stored/fixed/dynamic DEFLATE with full 32 KiB history.
+The complete directory and all payload CRCs are checked before extraction;
+output is exclusive and CRC-readback verified. Creation measures each
+source before writing; it does not remove sources. Cancellation or I/O
+failure after creation starts can leave partial new output. ZIP64,
+encryption, split archives, archive comments, data descriptors and
+symlinks remain unsupported. Physical throughput and runtime free heap
+have not been measured.
+
 ### File browser
 
 Run:

@@ -21,16 +21,18 @@ static void w32(uint8_t *p, uint32_t v) {
 static bool stop(zip_cancel_fn cancel, void *ctx) {
     return cancel && cancel(ctx);
 }
-static uint32_t crc32(const uint8_t *p, uint32_t n) {
-    uint32_t crc = 0xffffffffu;
+uint32_t zip_crc_update(uint32_t crc, const uint8_t *p, uint32_t n) {
     while (n--) {
         crc ^= *p++;
         for (unsigned i = 0; i < 8; i++)
             crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
     }
-    return ~crc;
+    return crc;
 }
-static bool safe_name(const uint8_t *p, uint32_t n, bool flat) {
+static uint32_t crc32(const uint8_t *p, uint32_t n) {
+    return ~zip_crc_update(0xffffffffu, p, n);
+}
+bool zip_safe_name(const uint8_t *p, uint32_t n, bool flat) {
     if (!n || n > 127 || p[0] == '/' || p[n - 1] == '/') return false;
     uint32_t start = 0;
     for (uint32_t i = 0; i <= n; i++) {
@@ -95,9 +97,10 @@ static void fixed(bitout_t *b, unsigned sym) {
         put(b, rev(0xc0u + sym - 280, 8), 8);
 }
 static zip_small_result_t deflate_fixed(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap,
-                                        uint32_t *used, zip_cancel_fn cancel, void *ctx) {
+                                        uint32_t *used, bool final, zip_cancel_fn cancel,
+                                        void *ctx) {
     bitout_t b = {.p = out, .cap = cap};
-    put(&b, 3, 3); // final fixed-Huffman block
+    put(&b, final ? 3 : 2, 3); // fixed-Huffman block
     for (uint32_t i = 0; i < n && !b.fail;) {
         if (stop(cancel, ctx)) return ZIP_SMALL_CANCELLED;
         unsigned best = 0, dist = 0, maxdist = i < 256 ? i : 256,
@@ -127,9 +130,31 @@ static zip_small_result_t deflate_fixed(const uint8_t *p, uint32_t n, uint8_t *o
         i += best;
     }
     if (!b.fail) fixed(&b, 256);
+    // A non-final fixed block needs a valid byte-alignment marker, not
+    // raw padding. Add an empty non-final stored block (RFC 1951).
+    if (!final && !b.fail) {
+        put(&b, 0, 3);
+        if (b.have) put(&b, 0, 8 - b.have);
+        put(&b, 0, 16);
+        put(&b, 65535u, 16);
+    }
     if (!b.fail && b.have) put(&b, 0, 8 - b.have);
     if (b.fail) return ZIP_SMALL_LIMIT;
     *used = b.pos;
+    return ZIP_SMALL_OK;
+}
+zip_small_result_t zip_deflate_chunk(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap,
+                                     uint32_t *used, bool final, zip_cancel_fn cancel, void *ctx) {
+    if (!p || !out || !used || n > ZIP_STREAM_CHUNK || cap < n + 5u) return ZIP_SMALL_LIMIT;
+    zip_small_result_t r = deflate_fixed(p, n, out, cap, used, final, cancel, ctx);
+    if (r == ZIP_SMALL_CANCELLED) return r;
+    if (r == ZIP_SMALL_OK && *used < n + 5u) return r;
+    // Incompressible blocks are stored inside the same DEFLATE stream.
+    out[0] = final ? 1 : 0;
+    w16(out + 1, n);
+    w16(out + 3, ~n);
+    memcpy(out + 5, p, n);
+    *used = n + 5;
     return ZIP_SMALL_OK;
 }
 typedef struct {
@@ -137,6 +162,10 @@ typedef struct {
     uint32_t n, pos, bits;
     unsigned have;
     bool fail;
+    zip_read_fn read;
+    void *ctx;
+    uint8_t *buf;
+    uint32_t have_bytes, next_byte;
 } bitin_t;
 static unsigned get(bitin_t *b, unsigned n) {
     while (b->have < n) {
@@ -144,7 +173,23 @@ static unsigned get(bitin_t *b, unsigned n) {
             b->fail = true;
             return 0;
         }
-        b->bits |= (uint32_t)b->p[b->pos++] << b->have;
+        uint8_t byte;
+        if (b->read) {
+            if (b->next_byte == b->have_bytes) {
+                uint32_t take = b->n - b->pos;
+                if (take > 512) take = 512;
+                if (!b->read(b->ctx, b->buf, take)) {
+                    b->fail = true;
+                    return 0;
+                }
+                b->next_byte = 0;
+                b->have_bytes = take;
+            }
+            byte = b->buf[b->next_byte++];
+        } else
+            byte = b->p[b->pos];
+        b->pos++;
+        b->bits |= (uint32_t)byte << b->have;
         b->have += 8;
     }
     unsigned v = b->bits & ((1u << n) - 1u);
@@ -278,6 +323,83 @@ static zip_small_result_t inflate(const uint8_t *p, uint32_t n, uint8_t *out, ui
     *used = at;
     return ZIP_SMALL_OK;
 }
+typedef struct {
+    uint8_t *window;
+    uint32_t at, cap, crc;
+    zip_write_fn write;
+    void *ctx;
+} streamout_t;
+static bool emit(streamout_t *o, uint8_t byte) {
+    if (o->at == o->cap) return false;
+    o->window[o->at & 32767u] = byte;
+    o->at++;
+    if (!(o->at & 511u)) {
+        uint8_t *p = o->window + ((o->at - 512u) & 32767u);
+        o->crc = zip_crc_update(o->crc, p, 512);
+        if (o->write && !o->write(o->ctx, p, 512)) return false;
+    }
+    return true;
+}
+zip_small_result_t zip_inflate_stream(zip_read_fn read, void *read_ctx, uint32_t packed,
+                                      zip_write_fn write, void *write_ctx, uint32_t plain,
+                                      uint32_t expected_crc, uint8_t *window, zip_cancel_fn cancel,
+                                      void *cancel_ctx) {
+    uint8_t input[512];
+    bitin_t b = {.n = packed, .read = read, .ctx = read_ctx, .buf = input};
+    streamout_t o = {
+        .window = window, .cap = plain, .crc = 0xffffffffu, .write = write, .ctx = write_ctx};
+    unsigned last;
+    if (!read || !window) return ZIP_SMALL_INVALID;
+    do {
+        if (stop(cancel, cancel_ctx)) return ZIP_SMALL_CANCELLED;
+        last = get(&b, 1);
+        unsigned type = get(&b, 2);
+        if (b.fail || type == 3) return ZIP_SMALL_INVALID;
+        if (!type) {
+            b.bits = 0;
+            b.have = 0;
+            unsigned len = get(&b, 16), inv = get(&b, 16);
+            if (b.fail || (len ^ inv) != 65535u || len > plain - o.at) return ZIP_SMALL_INVALID;
+            while (len--) {
+                if (!(o.at & 511u) && stop(cancel, cancel_ctx)) return ZIP_SMALL_CANCELLED;
+                uint8_t byte = (uint8_t)get(&b, 8);
+                if (b.fail || !emit(&o, byte)) return ZIP_SMALL_INVALID;
+            }
+        } else {
+            huff_t lit, dist;
+            if (!huffman(&b, type, &lit, &dist)) return ZIP_SMALL_INVALID;
+            for (;;) {
+                if (stop(cancel, cancel_ctx)) return ZIP_SMALL_CANCELLED;
+                int sym = symbol(&b, &lit);
+                if (sym < 0 || sym > 285) return ZIP_SMALL_INVALID;
+                if (sym == 256) break;
+                if (sym < 256) {
+                    if (!emit(&o, (uint8_t)sym)) return ZIP_SMALL_INVALID;
+                } else {
+                    unsigned l = (unsigned)sym - 257u;
+                    unsigned len = lengths[l] + get(&b, lx[l]);
+                    int ds = symbol(&b, &dist);
+                    if (ds < 0 || ds >= 30) return ZIP_SMALL_INVALID;
+                    unsigned d = distances[ds] + get(&b, dx[ds]);
+                    if (b.fail || d > o.at || len > plain - o.at) return ZIP_SMALL_INVALID;
+                    while (len--) {
+                        uint8_t byte = window[(o.at - d) & 32767u];
+                        if (!emit(&o, byte)) return ZIP_SMALL_INVALID;
+                    }
+                }
+            }
+        }
+    } while (!last);
+    if (b.fail || b.pos != packed || o.at != plain) return ZIP_SMALL_INVALID;
+    uint32_t tail = o.at & 511u;
+    if (tail) {
+        uint8_t *p = window + ((o.at - tail) & 32767u);
+        o.crc = zip_crc_update(o.crc, p, tail);
+        if (write && !write(write_ctx, p, tail)) return ZIP_SMALL_INVALID;
+    }
+    return ~o.crc == expected_crc ? ZIP_SMALL_OK : ZIP_SMALL_CRC;
+}
+
 zip_small_result_t zip_small_pack(const char *name, const uint8_t *data, uint32_t n, uint8_t *out,
                                   uint32_t cap, bool compress, uint32_t *written,
                                   zip_cancel_fn cancel, void *ctx) {
@@ -287,14 +409,15 @@ zip_small_result_t zip_small_pack(const char *name, const uint8_t *data, uint32_
     uint32_t nl = 0;
     while (nl < 128 && name[nl])
         nl++;
-    if (!safe_name((const uint8_t *)name, nl, true)) return ZIP_SMALL_INVALID;
+    if (!zip_safe_name((const uint8_t *)name, nl, true)) return ZIP_SMALL_INVALID;
     uint32_t overhead = 98u + 2u * nl;
     if (cap < overhead || n > cap - overhead) return ZIP_SMALL_LIMIT;
     if (stop(cancel, ctx)) return ZIP_SMALL_CANCELLED;
     uint32_t packed = n, method = 0, head = 30 + nl;
     if (compress && n) {
         uint32_t c = 0;
-        zip_small_result_t r = deflate_fixed(data, n, out + head, cap - overhead, &c, cancel, ctx);
+        zip_small_result_t r =
+            deflate_fixed(data, n, out + head, cap - overhead, &c, true, cancel, ctx);
         if (r == ZIP_SMALL_CANCELLED) return r;
         if (r == ZIP_SMALL_OK && c < n) {
             packed = c;
@@ -371,7 +494,7 @@ zip_small_result_t zip_small_extract_named(const uint8_t *z, uint32_t n, uint32_
     if ((flags & ~0x0806u) || (method != 0 && method != 8) || (!dir && (attrs & 0x10u)) ||
         ((c[5] == 3) && mode && mode != (dir ? 0040000u : 0100000u)) ||
         (dir && (!directory || !name || plain || nl < 2)) ||
-        !safe_name(c + 46, nl - (dir ? 1u : 0u), false))
+        !zip_safe_name(c + 46, nl - (dir ? 1u : 0u), false))
         return ZIP_SMALL_UNSUPPORTED;
     if (plain > cap || plain > ZIP_SMALL_FILE_MAX) return ZIP_SMALL_LIMIT;
     if (loc > cd || cd - loc < 30) return ZIP_SMALL_INVALID;

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <dirent.h>
 static const char *keys;
 static char **inputs;
 static unsigned ki, li, argc_inputs, opens, closes;
@@ -48,6 +49,23 @@ static int32_t line(const char *label, char *buf, uint32_t cap) {
     return (int32_t)strlen(p);
 }
 static int32_t list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
+#ifndef TEST_COMMANDER
+    DIR *d = opendir(dir);
+    if (!d) return -1;
+    struct dirent *ent;
+    while ((ent = readdir(d))) {
+        if (!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, "..")) continue;
+        char path[512];
+        struct stat st;
+        snprintf(path, sizeof path, "%s/%s", dir, ent->d_name);
+        if (stat(path, &st) || (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))) {
+            closedir(d);
+            return -1;
+        }
+        cb(ent->d_name, NULL, (uint32_t)st.st_size, S_ISDIR(st.st_mode), ctx);
+    }
+    return closedir(d);
+#else
     if (!strcmp(dir, "/")) {
         cb("DOCS", NULL, 0, 1, ctx);
         cb("LONGNA~1", "Long name.txt", 55, 0, ctx);
@@ -62,6 +80,7 @@ static int32_t list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
     }
     if (!strcmp(dir, "/DOCS")) return 0;
     return -1;
+#endif
 }
 static int32_t open_file(const char *p, uint32_t flags) {
     assert(!fp && flags == MAPP_FILE_READ);
@@ -106,6 +125,27 @@ int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t 
     assert(fwrite(bytes, 1, len, out) == len);
     assert(fclose(out) == 0);
     return 0;
+}
+int32_t native_zip_size(int32_t h) {
+    assert(h == 0 && fp);
+    long pos = ftell(fp);
+    assert(pos >= 0 && !fseek(fp, 0, SEEK_END));
+    long n = ftell(fp);
+    assert(n >= 0 && !fseek(fp, pos, SEEK_SET));
+    return (int32_t)n;
+}
+bool native_zip_seek(int32_t h, uint32_t offset) {
+    assert(h == 0 && fp);
+    return !fseek(fp, (long)offset, SEEK_SET);
+}
+bool native_zip_append(const char *path, uint32_t offset, const uint8_t *data, uint32_t len) {
+    struct stat st;
+    if (stat(path, &st) || st.st_size != offset) return false;
+    FILE *out = fopen(path, "ab");
+    if (!out) return false;
+    bool ok = fwrite(data, 1, len, out) == len;
+    if (fclose(out)) ok = false;
+    return ok;
 }
 int main(int argc, char **argv) {
     assert(argc >= 2);

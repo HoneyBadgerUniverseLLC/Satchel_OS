@@ -32,3 +32,17 @@ zip_small_result_t zip_small_extract_named(const uint8_t *zip, uint32_t n, uint3
                                            uint8_t *out, uint32_t cap, uint32_t *written,
                                            char name[128], bool *directory, zip_cancel_fn cancel,
                                            void *ctx);
+
+/* Internal streaming helpers: exact read/write callbacks; caller owns the
+ * 32 KiB DEFLATE history window. Chunk encoder resets history per block. */
+#define ZIP_STREAM_CHUNK 4096u
+typedef bool (*zip_read_fn)(void *ctx, uint8_t *data, uint32_t n);
+typedef bool (*zip_write_fn)(void *ctx, const uint8_t *data, uint32_t n);
+uint32_t zip_crc_update(uint32_t crc, const uint8_t *p, uint32_t n);
+bool zip_safe_name(const uint8_t *p, uint32_t n, bool flat);
+zip_small_result_t zip_deflate_chunk(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t cap,
+                                     uint32_t *used, bool final, zip_cancel_fn cancel, void *ctx);
+zip_small_result_t zip_inflate_stream(zip_read_fn read, void *read_ctx, uint32_t packed,
+                                      zip_write_fn write, void *write_ctx, uint32_t plain,
+                                      uint32_t expected_crc, uint8_t *window, zip_cancel_fn cancel,
+                                      void *cancel_ctx);

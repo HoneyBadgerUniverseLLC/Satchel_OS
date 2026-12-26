@@ -632,6 +632,21 @@ int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t 
     return -1;
 }
 
+int32_t native_zip_size(int32_t handle) {
+    if (handle < 0 || (uint32_t)handle >= MAPP_FILE_HANDLES || !_file_slots[handle].open ||
+        _file_slots[handle].file.size > 0x7fffffffu) return -1;
+    return (int32_t)_file_slots[handle].file.size;
+}
+bool native_zip_seek(int32_t handle, uint32_t offset) {
+    return handle >= 0 && (uint32_t)handle < MAPP_FILE_HANDLES && _file_slots[handle].open &&
+           fat_seek(&_file_slots[handle].file,offset)==FAT_OK;
+}
+bool native_zip_append(const char *path, uint32_t offset, const uint8_t *data, uint32_t len) {
+    fat_file_t f;
+    return path && path[0]=='/' && len<=4096 && fat_open(path,&f)==FAT_OK &&
+           f.size==offset && fat_append(path,data,len)==FAT_OK;
+}
+
 void app_commander(const char *arg) {
     (void)arg;
     (void)satchel_commander_main(&_api, 0, NULL);

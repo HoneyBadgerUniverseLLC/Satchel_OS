@@ -78,3 +78,11 @@ Unsupported: encryption, ZIP64, split disks, archive comments, data
 descriptors, symlinks. No overwrite; partial output may remain on failure.
 BITE builds remain read only to preserve the existing ABI. Host tests:
 `CC=/usr/bin/clang sh standalone-apps/test-native-file-apps.sh`.
+
+Streaming native ZIP options P/T/E add large single-file compression,
+recursive directory archive creation, and complete extraction: 1 MiB per
+member, 4 MiB aggregate uncompressed, 64 members, eight levels on
+creation. Creation preserves paths relative to the chosen directory.
+Both streaming paths are CRC-readback verified and never overwrite;
+partial new output may remain on failure. The existing small operations
+retain their limits and the portable BITE interface remains read-only.
