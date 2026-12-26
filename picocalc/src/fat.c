@@ -1335,6 +1335,18 @@ fat_result_t fat_is_dir(const char *path) {
     return (e.attr & FAT_ATTR_DIR) ? FAT_OK : FAT_ERR_NOTFILE;
 }
 
+fat_result_t fat_dir_identity(const char *path, uint32_t *cluster) {
+    if (!_mounted) return FAT_ERR_NOTMOUNTED;
+    if (!path || !cluster) return FAT_ERR_NOTFOUND;
+    if (!strcmp(path, "/")) { *cluster = _root_cluster; return FAT_OK; }
+    dirent_t e;
+    fat_result_t r = resolve_path(path, &e);
+    if (r != FAT_OK) return r;
+    if (!(e.attr & FAT_ATTR_DIR)) return FAT_ERR_NOTFILE;
+    *cluster = ((uint32_t)e.first_cluster_hi << 16) | e.first_cluster_lo;
+    return FAT_OK;
+}
+
 fat_result_t fat_mkdir(const char *path) {
     if (!_mounted) return FAT_ERR_NOTMOUNTED;
     if (!path || !*path) return FAT_ERR_NOTFOUND;

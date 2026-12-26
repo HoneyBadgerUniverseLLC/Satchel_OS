@@ -335,9 +335,10 @@ zip_small_result_t zip_small_pack(const char *name, const uint8_t *data, uint32_
     *written = cd + cdsize + 22;
     return ZIP_SMALL_OK;
 }
-zip_small_result_t zip_small_extract(const uint8_t *z, uint32_t n, uint32_t entry, uint8_t *out,
-                                     uint32_t cap, uint32_t *written, zip_cancel_fn cancel,
-                                     void *ctx) {
+zip_small_result_t zip_small_extract_named(const uint8_t *z, uint32_t n, uint32_t entry,
+                                           uint8_t *out, uint32_t cap, uint32_t *written,
+                                           char name[128], bool *directory, zip_cancel_fn cancel,
+                                           void *ctx) {
     if (!written || !z || !out || !entry) return ZIP_SMALL_INVALID;
     *written = 0;
     if (n > ZIP_SMALL_ARCHIVE_MAX) return ZIP_SMALL_LIMIT;
@@ -366,8 +367,11 @@ zip_small_result_t zip_small_extract(const uint8_t *z, uint32_t n, uint32_t entr
     uint32_t flags = u16(c + 8), method = u16(c + 10), crc = u32(c + 16), packed = u32(c + 20),
              plain = u32(c + 24), nl = u16(c + 28), loc = u32(c + 42);
     uint32_t attrs = u32(c + 38), mode = (attrs >> 16) & 0170000u;
-    if ((flags & ~0x0806u) || (method != 0 && method != 8) || (attrs & 0x10u) ||
-        ((c[5] == 3) && mode && mode != 0100000u) || !safe_name(c + 46, nl, false))
+    bool dir = nl && c[46 + nl - 1] == '/';
+    if ((flags & ~0x0806u) || (method != 0 && method != 8) || (!dir && (attrs & 0x10u)) ||
+        ((c[5] == 3) && mode && mode != (dir ? 0040000u : 0100000u)) ||
+        (dir && (!directory || !name || plain || nl < 2)) ||
+        !safe_name(c + 46, nl - (dir ? 1u : 0u), false))
         return ZIP_SMALL_UNSUPPORTED;
     if (plain > cap || plain > ZIP_SMALL_FILE_MAX) return ZIP_SMALL_LIMIT;
     if (loc > cd || cd - loc < 30) return ZIP_SMALL_INVALID;
@@ -389,9 +393,88 @@ zip_small_result_t zip_small_extract(const uint8_t *z, uint32_t n, uint32_t entr
     if (r != ZIP_SMALL_OK) return r;
     if (got != plain || crc32(out, got) != crc) return ZIP_SMALL_CRC;
     if (stop(cancel, ctx)) return ZIP_SMALL_CANCELLED;
+    if (name) {
+        memcpy(name, c + 46, nl - (dir ? 1u : 0u));
+        name[nl - (dir ? 1u : 0u)] = 0;
+    }
+    if (directory) *directory = dir;
     *written = got;
     return ZIP_SMALL_OK;
 }
+zip_small_result_t zip_small_extract(const uint8_t *z, uint32_t n, uint32_t entry, uint8_t *out,
+                                     uint32_t cap, uint32_t *written, zip_cancel_fn cancel,
+                                     void *ctx) {
+    return zip_small_extract_named(z, n, entry, out, cap, written, NULL, NULL, cancel, ctx);
+}
+
+zip_small_result_t zip_small_count(const uint8_t *z, uint32_t n, uint32_t *count) {
+    if (!z || !count || n < 22 || n > ZIP_SMALL_ARCHIVE_MAX) return ZIP_SMALL_INVALID;
+    const uint8_t *e = z + n - 22;
+    if (u32(e) != 0x06054b50u || u16(e + 4) || u16(e + 6) || u16(e + 20) ||
+        u16(e + 8) != u16(e + 10))
+        return ZIP_SMALL_UNSUPPORTED;
+    uint32_t cd = u32(e + 16), size = u32(e + 12), total = u16(e + 10);
+    if (total > 512 || cd > n - 22 || size != n - 22 - cd || total * 46u > size)
+        return ZIP_SMALL_INVALID;
+    *count = total;
+    return ZIP_SMALL_OK;
+}
+
+static unsigned fold(unsigned c) {
+    return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+static bool equal_name(const uint8_t *a, const uint8_t *b, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++)
+        if (fold(a[i]) != fold(b[i])) return false;
+    return true;
+}
+zip_small_result_t zip_small_append(uint8_t *a, uint32_t cap, uint32_t *used, const uint8_t *s,
+                                    uint32_t n) {
+    uint32_t count;
+    if (!a || !used || *used > cap || n > cap || zip_small_count(s, n, &count) != ZIP_SMALL_OK ||
+        count != 1)
+        return ZIP_SMALL_INVALID;
+    uint32_t sl = u32(s + n - 6), sd = u32(s + n - 10);
+    if (sd < 46 || u32(s + sl) != 0x02014b50u || u32(s + sl + 42) ||
+        (uint32_t)u16(s + sl + 28) + 46 != sd)
+        return ZIP_SMALL_INVALID;
+    if (!*used) {
+        memcpy(a, s, n);
+        *used = n;
+        return ZIP_SMALL_OK;
+    }
+    uint32_t oldcount;
+    if (zip_small_count(a, *used, &oldcount) != ZIP_SMALL_OK || oldcount >= 512)
+        return ZIP_SMALL_LIMIT;
+    if (n - 22 > cap - *used) return ZIP_SMALL_LIMIT;
+    uint32_t al = u32(a + *used - 6), ad = u32(a + *used - 10);
+    uint32_t at = al, nl = u16(s + sl + 28);
+    for (uint32_t i = 0; i < oldcount; i++) {
+        if (at > *used - 22 || *used - 22 - at < 46 || u32(a + at) != 0x02014b50u)
+            return ZIP_SMALL_INVALID;
+        uint32_t sz = u16(a + at + 28);
+        if (sz > *used - 22 - at - 46 || u16(a + at + 30) || u16(a + at + 32))
+            return ZIP_SMALL_INVALID;
+        if (sz == nl && equal_name(a + at + 46, s + sl + 46, nl)) return ZIP_SMALL_INVALID;
+        at += 46 + sz;
+    }
+    if (at != *used - 22) return ZIP_SMALL_INVALID;
+    memmove(a + al + sl, a + al, ad);
+    memcpy(a + al, s, sl);
+    uint8_t *c = a + al + sl + ad;
+    memcpy(c, s + sl, sd);
+    w32(c + 42, al);
+    uint8_t *e = c + sd;
+    memset(e, 0, 22);
+    w32(e, 0x06054b50u);
+    w16(e + 8, oldcount + 1);
+    w16(e + 10, oldcount + 1);
+    w32(e + 12, ad + sd);
+    w32(e + 16, al + sl);
+    *used += n - 22;
+    return ZIP_SMALL_OK;
+}
+
 const char *zip_small_message(zip_small_result_t r) {
     switch (r) {
     case ZIP_SMALL_OK:

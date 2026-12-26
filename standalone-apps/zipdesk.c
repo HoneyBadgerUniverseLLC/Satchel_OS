@@ -275,6 +275,151 @@ static void write_action(const mapp_api_t *a, int k) {
     free(out);
     free(in);
 }
+/* Batch creation: bounded aggregate archive, repeated absolute input paths.
+ * A dot finishes input. No output created unless all entries pack successfully. */
+static void batch_pack(const mapp_api_t *a) {
+    char dst[128], src[128];
+    if (!prompt(a, "New /archive.zip: ", dst, sizeof dst) || dst[0] != '/') return;
+    const uint32_t single_cap = ZIP_SMALL_FILE_MAX + 352u;
+    uint8_t *archive = malloc(ZIP_SMALL_ARCHIVE_MAX), *single = malloc(single_cap);
+    uint8_t *data = malloc(ZIP_SMALL_FILE_MAX);
+    if (!archive || !single || !data) {
+        a->display_print("Not enough RAM.\n");
+        goto done;
+    }
+    uint32_t used = 0, count = 0;
+    for (;;) {
+        if (!prompt(a, "Source file (. = done): ", src, sizeof src)) goto done;
+        if (src[0] == '.' && !src[1]) break;
+        if (src[0] != '/') {
+            a->display_print("Use an absolute path.\n");
+            goto done;
+        }
+        uint32_t n, packed;
+        if (!read_small(a, src, data, ZIP_SMALL_FILE_MAX, &n)) {
+            a->display_print("Read failed, cancelled or too large.\n");
+            goto done;
+        }
+        const char *base = src;
+        for (const char *q = src; *q; q++)
+            if (*q == '/') base = q + 1;
+        zip_small_result_t r =
+            zip_small_pack(base, data, n, single, single_cap, true, &packed, cancel_zip, (void *)a);
+        if (r == ZIP_SMALL_OK)
+            r = zip_small_append(archive, ZIP_SMALL_ARCHIVE_MAX, &used, single, packed);
+        if (r != ZIP_SMALL_OK) {
+            a->display_print(zip_small_message(r));
+            a->display_print("\n");
+            goto done;
+        }
+        count++;
+    }
+    if (!count) goto done;
+    number(a, count);
+    a->display_print(" files. Y create ZIP.\n");
+    int k = a->keyboard_read();
+    if (k == 'y' || k == 'Y') {
+        int32_t r = native_create_verified(dst, archive, used);
+        a->display_print(!r        ? "Batch ZIP created; readback verified.\n"
+                         : r == -3 ? "Destination exists; unchanged.\n"
+                                   : "Create failed; inspect output.\n");
+    }
+done:
+    free(data);
+    free(single);
+    free(archive);
+}
+static bool output_path(char path[128], const char *root, const char *name) {
+    unsigned n = 0, m = 0;
+    while (root[n])
+        n++;
+    while (name[m])
+        m++;
+    if (!n || !m || n + 1 + m >= 128 || root[n - 1] == '/') return false;
+    unsigned start = 1;
+    for (unsigned i = 1; i <= n; i++) {
+        if (i == n || root[i] == '/') {
+            if (i == start || root[i - 1] == '.' || root[i - 1] == ' ') return false;
+            start = i + 1;
+        } else if (root[i] < 32 || root[i] == '\\' || root[i] == ':')
+            return false;
+    }
+    for (unsigned i = 0; i < n; i++)
+        path[i] = root[i];
+    path[n++] = '/';
+    for (unsigned i = 0; i <= m; i++)
+        path[n + i] = name[i];
+    return true;
+}
+static void batch_extract(const mapp_api_t *a) {
+    char src[128], root[128], name[128], path[128];
+    if (!prompt(a, "ZIP input: ", src, sizeof src) ||
+        !prompt(a, "New /output directory: ", root, sizeof root) || root[0] != '/' || !root[1])
+        return;
+    if (!a->file_mkdir) return;
+    uint8_t *archive = malloc(ZIP_SMALL_ARCHIVE_MAX), *data = malloc(ZIP_SMALL_FILE_MAX);
+    if (!archive || !data) {
+        a->display_print("Not enough RAM.\n");
+        goto done;
+    }
+    uint32_t n, count, written;
+    if (!read_small(a, src, archive, ZIP_SMALL_ARCHIVE_MAX, &n)) {
+        a->display_print("Read failed, cancelled or too large.\n");
+        goto done;
+    }
+    zip_small_result_t r = zip_small_count(archive, n, &count);
+    if (r != ZIP_SMALL_OK || !count) {
+        a->display_print("Invalid or empty ZIP.\n");
+        goto done;
+    }
+    // Verify every member and every output path before creating the destination.
+    for (uint32_t i = 1; i <= count; i++) {
+        bool dir;
+        r = zip_small_extract_named(archive, n, i, data, ZIP_SMALL_FILE_MAX, &written, name, &dir,
+                                    cancel_zip, (void *)a);
+        if (r != ZIP_SMALL_OK || !output_path(path, root, name)) {
+            a->display_print(r != ZIP_SMALL_OK ? zip_small_message(r) : "Output path too long.");
+            a->display_print("\n");
+            goto done;
+        }
+    }
+    number(a, count);
+    a->display_print(" verified entries. Y extract to new dir.\n");
+    int k = a->keyboard_read();
+    if (k != 'y' && k != 'Y') goto done;
+    if (a->file_mkdir(root)) {
+        a->display_print("Cannot create new directory.\n");
+        goto done;
+    }
+    uint32_t completed = 0;
+    for (uint32_t i = 1; i <= count; i++) {
+        bool dir;
+        r = zip_small_extract_named(archive, n, i, data, ZIP_SMALL_FILE_MAX, &written, name, &dir,
+                                    cancel_zip, (void *)a);
+        if (r != ZIP_SMALL_OK || !output_path(path, root, name)) break;
+        bool ok = true;
+        unsigned start = 0;
+        while (root[start])
+            start++;
+        for (unsigned j = start + 1; path[j]; j++) {
+            if (path[j] != '/') continue;
+            path[j] = 0;
+            if (native_ensure_directory(path)) ok = false;
+            path[j] = '/';
+            if (!ok) break;
+        }
+        if (!ok ||
+            (dir ? native_ensure_directory(path) : native_create_verified(path, data, written)))
+            break;
+        completed++;
+    }
+    number(a, completed);
+    a->display_print(completed == count ? " entries extracted and verified.\n"
+                                        : " entries extracted; stopped. Inspect new directory.\n");
+done:
+    free(data);
+    free(archive);
+}
 #define mapp_main satchel_zipdesk_main
 #endif
 int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
@@ -290,7 +435,7 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         a->display_clear();
 #ifdef SATCHEL_NATIVE_FILE_APPS
         a->display_print("ZIP DESK\nL list  X extract entry  Q exit\nC compress  S create stored "
-                         "ZIP\n8 KiB files / 12 KiB archive writes\n");
+                         "ZIP\nB batch compress  A extract all\n8 KiB files / 12 KiB archives\n");
 #else
         a->display_print(
             "ZIP DESK / list archive\nS stored  D deflate  E encrypted\nL list  Q exit\n");
@@ -298,6 +443,14 @@ int32_t mapp_main(const mapp_api_t *a, int32_t argc, char **argv) {
         int k = a->keyboard_read();
         if (quit(k)) return 0;
 #ifdef SATCHEL_NATIVE_FILE_APPS
+        if (k == 'b' || k == 'B' || k == 'a' || k == 'A') {
+            if (k == 'b' || k == 'B') batch_pack(a);
+            else
+                batch_extract(a);
+            a->display_print("Any key: menu\n");
+            if (quit(a->keyboard_read())) return 0;
+            continue;
+        }
         if (k == 'x' || k == 'X' || k == 'c' || k == 'C' || k == 's' || k == 'S') {
             write_action(a, k);
             a->display_print("Any key: menu\n");

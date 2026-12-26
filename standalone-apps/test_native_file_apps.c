@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <errno.h>
 static const char *keys;
 static char **inputs;
 static unsigned ki, li, argc_inputs, opens, closes;
@@ -49,6 +51,13 @@ static int32_t list(const char *dir, mapp_dir_entry_fn cb, void *ctx) {
     if (!strcmp(dir, "/")) {
         cb("DOCS", NULL, 0, 1, ctx);
         cb("LONGNA~1", "Long name.txt", 55, 0, ctx);
+        cb("EXTRA.TXT", NULL, 4, 0, ctx);
+        cb("FOLDER", NULL, 0, 1, ctx);
+        for (unsigned i = 0; i < 15; i++) {
+            char name[13];
+            snprintf(name, sizeof name, "ITEM%02u.TXT", i);
+            cb(name, NULL, 2, 0, ctx);
+        }
         return 0;
     }
     if (!strcmp(dir, "/DOCS")) return 0;
@@ -73,10 +82,23 @@ static int32_t close_file(int32_t h) {
     closes++;
     return r;
 }
-const char *native_file_transfer(const char *src, const char *dst, bool move) {
-    assert(!strcmp(src, "/LONGNA~1") && !strcmp(dst, "/DOCS/Long name.txt"));
+const char *native_file_transfer(const char *src, const char *dst, bool move, bool directory,
+                                 bool *ok) {
+    assert((!strcmp(src, "/LONGNA~1") && !strcmp(dst, "/DOCS/Long name.txt") && !directory) ||
+           (!strcmp(src, "/EXTRA.TXT") && !strcmp(dst, "/DOCS/EXTRA.TXT") && !directory) ||
+           (!strcmp(src, "/FOLDER") && !strcmp(dst, "/DOCS/FOLDER") && directory) ||
+           (!strcmp(src, "/ITEM14.TXT") && !strcmp(dst, "/DOCS/ITEM14.TXT") && !directory));
+    *ok = true;
     printf("\n[transfer %s]\n", move ? "move" : "copy");
     return "verified test";
+}
+static int32_t mkdir_mock(const char *path) {
+    return mkdir(path, 0700);
+}
+int32_t native_ensure_directory(const char *path) {
+    if (!mkdir_mock(path)) return 0;
+    struct stat st;
+    return errno == EEXIST && !stat(path, &st) && S_ISDIR(st.st_mode) ? 0 : -1;
 }
 int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t len) {
     FILE *out = fopen(path, "wbx");
@@ -103,6 +125,7 @@ int main(int argc, char **argv) {
                           .keyboard_try_read = poll,
                           .keyboard_read_line = line,
                           .file_list = list,
+                          .file_mkdir = mkdir_mock,
                           .file_open = open_file,
                           .file_read = read_file,
                           .file_close = close_file,

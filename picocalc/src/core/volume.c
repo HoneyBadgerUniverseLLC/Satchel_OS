@@ -463,6 +463,81 @@ volume_result_t volume_copy_tree(volume_id_t src_volume, const char *src_path,
     return result;
 }
 
+/* Compare actual FAT directory identities, not just path spellings. */
+static volume_result_t _tree_destination_safe(const char *src, const char *dst) {
+    if (!src || !dst || src[0] != '/' || dst[0] != '/' || !src[1] || !dst[1] ||
+        strlen(src) >= VOLUME_TREE_PATH_MAX || strlen(dst) >= VOLUME_TREE_PATH_MAX)
+        return VOLUME_ERR_INVALID;
+    /* Reject ambiguous components rather than resolving dot navigation. */
+    for (unsigned side = 0; side < 2; side++) {
+        const char *p = side ? dst : src;
+        for (p++; *p;) {
+            size_t n = strcspn(p, "/");
+            if (!n || (n == 1 && p[0] == '.') || (n == 2 && !strncmp(p, "..", 2)) ||
+                p[n-1] == '.' || p[n-1] == ' ') return VOLUME_ERR_INVALID;
+            p += n;
+            if (*p && !*++p) return VOLUME_ERR_INVALID;
+        }
+    }
+    uint32_t source;
+    fat_result_t r = fat_dir_identity(src, &source);
+    if (r != FAT_OK) return _from_fat(r);
+    char parent[VOLUME_TREE_PATH_MAX];
+    strcpy(parent, dst);
+    for (;;) {
+        char *slash = strrchr(parent, '/');
+        if (slash == parent) parent[1] = 0;
+        else *slash = 0;
+        uint32_t cluster;
+        r = fat_dir_identity(parent, &cluster);
+        if (r != FAT_OK) return _from_fat(r);
+        if (cluster == source) return VOLUME_ERR_INVALID;
+        if (!parent[1]) break;
+    }
+    return VOLUME_OK;
+}
+
+#define VERIFIED_TREE_DEPTH 8u
+static volume_result_t _verified_tree(const char *src, const char *dst,
+                                      const volume_copy_opts_t *opts, _tree_entry_t *entry,
+                                      unsigned depth) {
+    if (depth >= VERIFIED_TREE_DEPTH) return VOLUME_ERR_LIMIT;
+    for (size_t i = 0;; i++) {
+        if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
+        volume_result_t r = _sd_entry_at(src, i, entry);
+        if (r != VOLUME_OK || !entry->found) return r;
+        size_t name_len = strlen(entry->name);
+        if (!name_len || entry->name[name_len - 1] == '.' ||
+            entry->name[name_len - 1] == ' ' || strpbrk(entry->name, "/\\:"))
+            return VOLUME_ERR_INVALID;
+        char a[VOLUME_TREE_PATH_MAX], b[VOLUME_TREE_PATH_MAX];
+        if (!_sd_join(a, sizeof a, src, entry->name) ||
+            !_sd_join(b, sizeof b, dst, entry->name)) return VOLUME_ERR_TOO_LARGE;
+        if (entry->is_dir) {
+            r = _from_fat(fat_mkdir(b));
+            if (r == VOLUME_OK) r = _verified_tree(a, b, opts, entry, depth + 1);
+        } else r = volume_copy_verified_sd(a, b, false, opts);
+        if (r != VOLUME_OK) return r;
+    }
+}
+
+volume_result_t volume_transfer_tree_sd(const char *src, const char *dst, bool move,
+                                         const volume_copy_opts_t *opts) {
+    volume_result_t r = _tree_destination_safe(src, dst);
+    if (r != VOLUME_OK) return r;
+    if (_cancelled(opts)) return VOLUME_ERR_CANCELLED;
+    _tree_entry_t *entry = malloc(sizeof *entry);
+    if (!entry) return VOLUME_ERR_NO_SPACE;
+    r = _from_fat(fat_mkdir(dst));
+    if (r == VOLUME_OK) r = _verified_tree(src, dst, opts, entry, 0);
+    if (r == VOLUME_OK && _cancelled(opts)) r = VOLUME_ERR_CANCELLED;
+    /* Do not delete anything on failure. Once removal starts, finish without
+       polling cancel; the complete verified destination is already present. */
+    if (r == VOLUME_OK && move) r = _remove_tree_sd(src, entry);
+    free(entry);
+    return r;
+}
+
 static volume_result_t _check_tree_sd(const char *dir_path, const volume_copy_opts_t *opts,
                                       _tree_entry_t *entry, uint8_t *chunk,
                                       volume_check_stats_t *stats, unsigned depth) {

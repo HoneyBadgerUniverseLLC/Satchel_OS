@@ -129,3 +129,36 @@ text/BSS regression tolerance and Pico 2 fails old text tolerance; Pico 2 W
 passes. Do not weaken or silently refresh the baseline. This is development
 only, not release qualified. No firmware flashed, no physical SD, LCD, keys,
 real-time performance, heap/stack high-water, or power-loss tests performed.
+
+## File management milestone 3 — marked transfers and batch ZIP
+
+- Commander: Space marks up to 32 entries per pane, including directories;
+  U clears. C/M transfers marks or the active cursor item, stops at first
+  failure, and reports completed items. Recursive copies use verified
+  readback, with an eight-directory-level bound. FAT cluster identity
+  checks reject destinations inside the source even via case or 8.3 aliases.
+  Once all files are verified, a move removes the source tree; deletion
+  failure may leave a partial source but the full verified copy remains.
+- ZIP Desk B adds multiple regular source files by basename, refusing
+  duplicate case-insensitive names. A prevalidates all payloads/CRCs and
+  paths, then extracts into an exclusively created root, preserving safe
+  nested paths and empty directories. X continues to accept a single file.
+  No existing output is overwritten. Failure after output begins may leave
+  a partial new directory. The 8 KiB per-file / 12 KiB aggregate archive
+  limits remain; batch creation uses under 29 KiB of buffer heap and
+  extraction 20 KiB. Creation does not yet recurse into source directories.
+- This remains 6.0 development; physical SD card, keyboard, RAM high-water,
+  cancellation and power-loss qualification still required.
+
+### Milestone 3 qualification — 2026-12-26
+
+Mac Studio host checks: 13,889 / zero failures; all prior 19 file-app
+cases, 82 ZIP codec cases and 20 native UI cases passed under ASan/UBSan.
+Coverage includes scrolling marks, recursive move/copy, alias self-copy
+refusal, cancellation, write failure, multi-entry Python ZIP interchange,
+empty directories, traversal and bad CRC rejection, duplicate basename,
+existing destination and aggregate archive limit. All three UF2s built;
+command registry coverage passed. Size gate retains the historical Pico
+text/BSS and Pico 2 text regression warnings. Physical budgets pass:
+Pico 458508 flash / 192284 static RAM; Pico 2 467988 / 255444; Pico 2 W
+895768 / 343336 (bytes). No baseline updates or hardware flashing.

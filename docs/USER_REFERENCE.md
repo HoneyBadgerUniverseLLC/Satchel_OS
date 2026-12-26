@@ -247,18 +247,29 @@ does not change the shell's separate command history.
 
 Launch `commander` or `zipdesk` from RASH or Home. Commander uses Tab to
 switch panes, arrows/J/K to select, Enter to enter a directory, Backspace to
-go up, C to copy and M to move regular files to the other pane. Confirm
-the source and destination; Q or Esc cancels a transfer when polled.
-Existing files are never overwritten.
+go up, Space to mark/unmark up to 32 items per pane, and U to clear marks.
+C copies and M moves the marked items (or the cursor item if none marked)
+to the other pane, including directory trees up to eight levels. Confirm
+before transfer; Q or Esc cancels while copying. Each file is compared
+before success; directory moves remove the source only after the entire
+tree has been copied and verified. Never overwrites. A batch stops on the
+first failure; inspect partial destinations. If source deletion fails,
+the verified destination remains. Marks clear after a transfer, navigation
+or manual refresh.
 
-ZIP Desk L lists archive entries; X extracts one numbered file to a
-new absolute path; C compresses one file into a new ZIP (stored fallback),
-and S creates a stored archive. The 6.0 development codec is limited to
-8 KiB uncompressed files and 12 KiB archives for write/extract; the list
-operation supports 4 MiB archives. CRC, local-directory agreement and
-readback are checked before success. No batch extraction, encrypted,
-ZIP64, multipart or archive comments; extraction also refuses data
-descriptors, directories and symlinks. No physical qualification yet.
+ZIP Desk L lists archive entries; X extracts one numbered file to a new
+absolute path; C compresses one file into a new ZIP (stored fallback), and
+S creates a stored archive. B compresses multiple input files: enter the
+new archive path, then absolute source paths, and a single dot to finish.
+Duplicate basenames are refused. A extracts all entries into a new
+directory, including safe relative paths and empty directories. All member
+payloads are verified before output directory creation. The 6.0 development
+codec is limited to 8 KiB uncompressed per file and a 12 KiB total archive;
+listing supports 4 MiB/512 entries. B creation uses basenames rather than
+walking directory trees. No encrypted, ZIP64, multipart, archive comments,
+data descriptors or symlink extraction. Output never overwrites existing
+files; an I/O failure can leave incomplete new output. No physical
+qualification yet.
 
 ### File browser
 

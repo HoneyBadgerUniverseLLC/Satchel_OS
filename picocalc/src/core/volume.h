@@ -85,6 +85,11 @@ volume_result_t volume_copy_file(volume_id_t src_volume, const char *src_path,
  * The destination must not exist. Directory moves are not supported. */
 volume_result_t volume_copy_verified_sd(const char *src, const char *dst,
                                         bool move, const volume_copy_opts_t *opts);
+/* Bounded verified directory transfer. No source removal until every file
+ * has been copied and compared. A failed deletion may leave a partial source;
+ * the full verified destination is retained. */
+volume_result_t volume_transfer_tree_sd(const char *src, const char *dst, bool move,
+                                         const volume_copy_opts_t *opts);
 /* Exclusive new SD file, readback compared with input. A failed verification
  * may leave a new output to inspect. Never replaces an existing path. */
 volume_result_t volume_create_verified_sd(const char *path, const uint8_t *bytes,

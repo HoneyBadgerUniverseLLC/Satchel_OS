@@ -21,3 +21,14 @@ zip_small_result_t zip_small_extract(const uint8_t *zip, uint32_t n, uint32_t en
                                      uint32_t cap, uint32_t *written, zip_cancel_fn cancel,
                                      void *ctx);
 const char *zip_small_message(zip_small_result_t r);
+
+/* Append a freshly packed single-file archive to an existing generated archive.
+ * Pass *used=0 for the first file. Scratch and archive must not overlap. */
+zip_small_result_t zip_small_append(uint8_t *archive, uint32_t cap, uint32_t *used,
+                                    const uint8_t *single, uint32_t n);
+zip_small_result_t zip_small_count(const uint8_t *zip, uint32_t n, uint32_t *count);
+/* Batch extraction returns the checked relative path and directory flag. */
+zip_small_result_t zip_small_extract_named(const uint8_t *zip, uint32_t n, uint32_t entry,
+                                           uint8_t *out, uint32_t cap, uint32_t *written,
+                                           char name[128], bool *directory, zip_cancel_fn cancel,
+                                           void *ctx);

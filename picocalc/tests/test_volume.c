@@ -275,6 +275,48 @@ static void test_copy_tree(void) {
     CHECK_EQ(got, sizeof payload);
 }
 
+static void tree_alias(const char *short_name, const char *long_name, uint32_t size,
+                       bool dir, void *ctx) {
+    (void)size;
+    if (dir && long_name && !strcmp(long_name, "Long Source"))
+        snprintf(ctx, 32, "/%s/Sub/Copy", short_name);
+}
+static void test_verified_tree(void) {
+    reset_volumes();
+    CHECK_EQ(fat_mkdir("/Long Source"), FAT_OK);
+    CHECK_EQ(fat_mkdir("/Long Source/Sub"), FAT_OK);
+    CHECK_EQ(fat_mkdir("/Long Source/Empty"), FAT_OK);
+    CHECK_EQ(fat_create("/Long Source/Sub/Note.txt", payload, sizeof payload), FAT_OK);
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/long source/Sub/Copy", false, NULL),
+             VOLUME_ERR_INVALID);
+    char alias[32] = {0};
+    CHECK_EQ(fat_ls_ex("/", tree_alias, alias), FAT_OK);
+    CHECK(alias[0]);
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source", alias, false, NULL), VOLUME_ERR_INVALID);
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/Copy", false, NULL), VOLUME_OK);
+    CHECK_EQ(fat_is_dir("/Copy/Empty"), FAT_OK);
+    uint8_t buf[64]; size_t got=0;
+    read_sd_file("/Copy/Sub/Note.txt",buf,sizeof buf,&got);
+    CHECK_EQ(got,sizeof payload);
+    CHECK(memcmp(buf,payload,sizeof payload)==0);
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source", "/Copy", true, NULL), VOLUME_ERR_EXISTS);
+    CHECK_EQ(fat_is_dir("/Long Source"), FAT_OK);
+    int allowed=1;
+    volume_copy_opts_t opts={.cancelled=cancel_now,.cancelled_ctx=&allowed};
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source","/Cancel",true,&opts),VOLUME_ERR_CANCELLED);
+    CHECK_EQ(fat_is_dir("/Long Source"), FAT_OK);
+    test_sd_fail_writes(true);
+    CHECK(volume_transfer_tree_sd("/Long Source", "/Failed", true, NULL) != VOLUME_OK);
+    test_sd_fail_writes(false);
+    CHECK_EQ(fat_is_dir("/Long Source"), FAT_OK);
+    CHECK_EQ(volume_transfer_tree_sd("/Long Source","/Moved",true,NULL),VOLUME_OK);
+    CHECK_EQ(fat_is_dir("/Long Source"),FAT_ERR_NOTFOUND);
+    CHECK_EQ(fat_is_dir("/Moved/Empty"),FAT_OK);
+    read_sd_file("/Moved/Sub/Note.txt",buf,sizeof buf,&got);
+    CHECK_EQ(got,sizeof payload);
+    CHECK(memcmp(buf,payload,sizeof payload)==0);
+}
+
 static void test_integrity_check(void) {
     reset_volumes();
     (void)ramdisk_remove("RCHECK");
@@ -622,6 +664,7 @@ void test_volume(void) {
     test_copy_no_space();
     test_copy_empty();
     test_copy_tree();
+    test_verified_tree();
     test_integrity_check();
     test_trash_restore();
     test_document_snapshots();

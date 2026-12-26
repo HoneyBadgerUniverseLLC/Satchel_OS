@@ -606,13 +606,20 @@ static bool native_cancel(void *ctx) {
     return k == 27 || k == 3 || k == 'q' || k == 'Q';
 }
 
-const char *native_file_transfer(const char *src, const char *dst, bool move) {
+const char *native_file_transfer(const char *src, const char *dst, bool move, bool directory, bool *ok) {
     volume_copy_opts_t opts = {.cancelled = native_cancel};
-    volume_result_t result = volume_copy_verified_sd(src, dst, move, &opts);
+    volume_result_t result = directory ? volume_transfer_tree_sd(src, dst, move, &opts) :
+                                         volume_copy_verified_sd(src, dst, move, &opts);
+    *ok = result == VOLUME_OK;
     if (result == VOLUME_OK) return move ? "Moved; readback verified." : "Copied; readback verified.";
     if (result == VOLUME_ERR_EXISTS) return "Destination exists; unchanged.";
     if (result == VOLUME_ERR_CANCELLED) return "Cancelled; inspect destination.";
     return "Operation failed; inspect both paths.";
+}
+
+int32_t native_ensure_directory(const char *path) {
+    if (fat_is_dir(path) == FAT_OK) return 0;
+    return fat_mkdir(path) == FAT_OK ? 0 : -1;
 }
 
 int32_t native_create_verified(const char *path, const uint8_t *bytes, uint32_t len) {
