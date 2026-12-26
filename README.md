@@ -2,6 +2,8 @@
 
 # Satchel/OS 4.0.0
 
+[Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
+
 Released December 17, 2026. Independent of ClockworkPi and Raspberry Pi.
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
