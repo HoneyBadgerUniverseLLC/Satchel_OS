@@ -31,6 +31,10 @@
 #define SD_READ_TIMEOUT 100000
 #define SD_WRITE_TIMEOUT 100000
 #define SD_INIT_TIMEOUT_US 2000000u
+/* A card that keeps acknowledging ACMD41 with IDLE is still initializing.
+ * Give it a bounded extra settling window without restarting CMD0. */
+#define SD_APP_READY_TIMEOUT_US 4000000u
+#define SD_APP_READY_MAX_POLLS 2048u
 #define SD_CMD55_RETRY_LIMIT 3u
 #define SD_INIT_REINIT_LIMIT 2u
 #define SD_CMD55_RETRY_DELAY_MS 20u
@@ -221,6 +225,7 @@ static sd_result_t _wait_app_ready(sd_state_t *s, bool is_v2, uint32_t start_us,
                                    bool *need_reinit) {
     bool legacy = false;
     unsigned cmd55_failures = 0;
+    unsigned ready_polls = 0;
     *need_reinit = false;
 
     for (;;) {
@@ -292,8 +297,19 @@ static sd_result_t _wait_app_ready(sd_state_t *s, bool is_v2, uint32_t start_us,
             return SD_TIMEOUT;
         }
         if (res.r1 == 0) return SD_OK;
-        if (res.r1 != R1_IDLE) return SD_ERROR;
-        if (_elapsed_us(s, start_us) >= SD_INIT_TIMEOUT_US) return SD_TIMEOUT;
+        if (res.r1 == 0xFF) {
+            s->stage = legacy ? "CMD1 no reply" : "ACMD41 no reply";
+            return SD_TIMEOUT;
+        }
+        if (res.r1 != R1_IDLE) {
+            s->stage = legacy ? "CMD1 rejected" : "ACMD41 rejected";
+            return SD_ERROR;
+        }
+        if (++ready_polls >= SD_APP_READY_MAX_POLLS ||
+            _elapsed_us(s, start_us) >= (legacy ? SD_INIT_TIMEOUT_US : SD_APP_READY_TIMEOUT_US)) {
+            s->stage = legacy ? "CMD1 idle timeout" : "ACMD41 idle timeout";
+            return SD_TIMEOUT;
+        }
         _sleep_ms(s, 2);
     }
 }

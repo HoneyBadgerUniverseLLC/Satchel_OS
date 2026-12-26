@@ -47,19 +47,21 @@ static void _bitbang_init(void) {
     gpio_set_function(SD_PIN_MISO, GPIO_FUNC_SIO);
     gpio_set_function(SD_PIN_CS, GPIO_FUNC_SIO);
 
+    /* Preload the output latches while inputs: do not pulse active-low CS
+       or clock the card during a warm-reset/SPI-to-GPIO handover. */
+    gpio_put(SD_PIN_SCK, 0);
+    gpio_put(SD_PIN_MOSI, 1);
+    gpio_put(SD_PIN_CS, 1);
+    gpio_set_dir(SD_PIN_CS, GPIO_OUT);
     gpio_set_dir(SD_PIN_SCK, GPIO_OUT);
     gpio_set_dir(SD_PIN_MOSI, GPIO_OUT);
     gpio_set_dir(SD_PIN_MISO, GPIO_IN);
-    gpio_set_dir(SD_PIN_CS, GPIO_OUT);
 
     gpio_set_drive_strength(SD_PIN_SCK, GPIO_DRIVE_STRENGTH_8MA);
     gpio_set_drive_strength(SD_PIN_MOSI, GPIO_DRIVE_STRENGTH_8MA);
     gpio_pull_up(SD_PIN_MISO);
     gpio_set_input_hysteresis_enabled(SD_PIN_MISO, true);
 
-    gpio_put(SD_PIN_SCK, 0);
-    gpio_put(SD_PIN_MOSI, 1);
-    gpio_put(SD_PIN_CS, 1);
 }
 
 static uint8_t _spi_xchg(uint8_t out) {
@@ -69,8 +71,8 @@ static uint8_t _spi_xchg(uint8_t out) {
             gpio_put(SD_PIN_MOSI, (out & 0x80u) ? 1 : 0);
             busy_wait_us_32(2);
             gpio_put(SD_PIN_SCK, 1);
-            in = (uint8_t)((in << 1) | (gpio_get(SD_PIN_MISO) ? 1 : 0));
             busy_wait_us_32(2);
+            in = (uint8_t)((in << 1) | (gpio_get(SD_PIN_MISO) ? 1 : 0));
             gpio_put(SD_PIN_SCK, 0);
             out <<= 1;
         }

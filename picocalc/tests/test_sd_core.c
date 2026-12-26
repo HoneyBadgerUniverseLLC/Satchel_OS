@@ -22,6 +22,8 @@ typedef struct {
     bool sdhc;
     int acmd41_idle;
     int acmd41_left;
+    bool acmd41_no_reply;
+    bool acmd41_reject;
     bool cmd55_no_reply_always;
     int cmd55_miss_budget;
     bool cmd55_reject_always;
@@ -155,7 +157,11 @@ static void fake_handle_cmd(fake_card_t *c) {
         break;
     case 41:
         c->acmd41_calls++;
-        if (c->acmd41_left > 0) {
+        if (c->acmd41_no_reply) {
+            fake_respond(c, NULL, 0);
+        } else if (c->acmd41_reject) {
+            fake_respond1(c, 0x05);
+        } else if (c->acmd41_left > 0) {
             c->acmd41_left--;
             c->last_cmd_r1 = 0x01;
             fake_respond1(c, 0x01);
@@ -601,6 +607,49 @@ static void test_delayed_readiness(void) {
     CHECK(card.watchdog_calls > watchdog_before);
 }
 
+static void test_acmd41_slow_and_bounded(void) {
+    fake_card_t card;
+    sd_state_t state;
+    fake_reset(&card);
+    card.acmd41_idle = 850;
+    sd_core_reset(&state);
+    sd_io_t io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_OK);
+    CHECK(card.now_us > 2000000u);
+    CHECK(card.now_us < 4200000u);
+    CHECK_EQ(card.cmd0_calls, 1);
+    CHECK_EQ(card.acmd41_calls, 851);
+    CHECK_EQ(card.write_blocks, 0);
+
+    fake_reset(&card);
+    card.acmd41_idle = 100000;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_TIMEOUT);
+    CHECK_STR_EQ(sd_core_stage(&state), "ACMD41 idle timeout");
+    CHECK(card.now_us >= 4000000u);
+    CHECK(card.now_us < 4200000u);
+    CHECK(card.watchdog_calls > 100);
+    CHECK_EQ(card.cmd0_calls, 1);
+    CHECK_EQ(card.write_blocks, 0);
+
+    fake_reset(&card);
+    card.acmd41_no_reply = true;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_TIMEOUT);
+    CHECK_STR_EQ(sd_core_stage(&state), "ACMD41 no reply");
+    CHECK_EQ(card.write_blocks, 0);
+
+    fake_reset(&card);
+    card.acmd41_reject = true;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_ERROR);
+    CHECK_STR_EQ(sd_core_stage(&state), "ACMD41 rejected");
+    CHECK_EQ(card.write_blocks, 0);
+}
+
 static void test_removal_mid_init(void) {
     fake_card_t card;
     fake_reset(&card);
@@ -668,6 +717,7 @@ void test_sd_core(void) {
     test_cmd55_transient_recovery();
     test_cmd55_rejected_boot();
     test_delayed_readiness();
+    test_acmd41_slow_and_bounded();
     test_removal_mid_init();
     test_removal_after_init();
     test_read_timeout_bounded_watchdog();
