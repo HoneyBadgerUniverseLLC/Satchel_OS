@@ -236,3 +236,36 @@ historical size gate unchanged (Pico text/BSS, Pico 2 text regression;
 Pico 2 W passes). Original Pico link-time heap 48,780 bytes; runtime
 heap, LCD layout, keyboard and real SD performance remain unqualified.
 No flash or release.
+
+
+## File management milestone 6 — scalable recursive ZIP streams
+
+- Remove the artificial 1 MiB/member, 4 MiB aggregate and 64-entry caps.
+  Classic ZIP still has a 65,534-member limit and the native signed-size
+  interface bounds a file or archive to 2 GiB minus 1 byte. Extraction
+  is constrained by actual SD free space, not a fixed aggregate quota.
+- Iterative directory traversal supports nesting within the 127-character
+  safe ZIP-relative-path bound. ZIP creation measures each source, then
+  streams its local header/payload in bounded 4 KiB chunks. Replays the
+  local records to write the central directory without a RAM manifest.
+  Recursive destinations must be outside the source tree. The browser
+  retains twelve records and a selection bitmap (at most 8 KiB).
+- An internal generation-checked FAT append cursor avoids walking the
+  whole output chain for every 4 KiB write. Existing offset verification
+  and final CRC/size readback remain; no BITE ABI change.
+- Host ASan/UBSan regression coverage: files greater than 2 MiB, aggregate
+  archive greater than 4 MiB, 95 entries, 12 nested levels, selective
+  extraction at entry 75, and refusal to archive into the source tree.
+  FAT append tests check empty-file append, partial sectors, wrong offset,
+  generation invalidation, and byte-for-byte readback.
+- Real SD throughput and sustained memory qualification are still pending
+  on hardware; the preceding PicoCalc candidate booted but SD ACMD41
+  timed out. No 5.x changes, release, or new hardware flash.
+
+Milestone 6 host qualification: 13,940 core checks, zero failures;
+82 ZIP codec, 20 native file-app UI, 18 streaming and 9 integrated
+Commander scenarios, and all legacy file-app checks passed. All three
+UF2 builds succeeded; command registry coverage passed. Linked
+text/BSS bytes: Pico 471308/192572, Pico 2 480516/255732, Pico 2 W
+911784/343652 (QA-enabled build). The prior historical size-regression
+gate has not been rebaselined. Physical SD/heap qualification remains open.

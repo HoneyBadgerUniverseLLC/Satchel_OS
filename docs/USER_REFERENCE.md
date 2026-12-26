@@ -294,13 +294,18 @@ qualification yet.
 For larger archives, ZIP Desk P compresses a single source file, T archives
 the contents of a directory recursively (including empty subdirectories),
 and E extracts a complete streaming ZIP into a new directory. These
-native-only operations support 1 MiB per member, 4 MiB total uncompressed,
-64 entries, eight directory levels during creation, and a 4 MiB + 64 KiB
-archive bound. Compression uses 4 KiB blocks with stored fallback;
+native-only operations no longer have the old 1 MiB/member, 4 MiB total,
+64-entry or eight-level limits. The native signed file-size API limits one
+member and the archive itself to 2 GiB minus 1 byte; classic ZIP supports
+up to 65,534 entries (no ZIP64 sentinel). There is no aggregate unpacked
+byte quota; actual free SD space and safe relative paths (127 characters,
+including the directory slash) apply. Create recursive archives outside
+the source tree. Compression uses 4 KiB blocks with stored fallback;
 extraction supports stored/fixed/dynamic DEFLATE with full 32 KiB history.
 The complete directory and all payload CRCs are checked before extraction;
 output is exclusive and CRC-readback verified. Creation measures each
-source before writing; it does not remove sources. Cancellation or I/O
+source before writing its local header and replays that header to build
+the central directory without retaining a manifest in RAM; it does not remove sources. Cancellation or I/O
 failure after creation starts can leave partial new output. ZIP64,
 encryption, split archives, archive comments, data descriptors and
 symlinks remain unsupported. Physical throughput and runtime free heap

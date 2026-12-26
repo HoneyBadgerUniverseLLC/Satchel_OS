@@ -1665,7 +1665,8 @@ fat_result_t fat_rename(const char *old_path, const char *new_path) {
  * Append to existing file (or create if not found)
  * ------------------------------------------------------------------ */
 
-fat_result_t fat_append(const char *path, const uint8_t *data, uint32_t len) {
+static fat_result_t append_impl(const char *path, const uint8_t *data, uint32_t len,
+                                uint32_t offset, fat_append_cursor_t *cursor) {
     if (!_mounted) return FAT_ERR_NOTMOUNTED;
     if (!path || !*path) return FAT_ERR_NOTFOUND;
     if (len == 0) return FAT_OK;
@@ -1673,36 +1674,47 @@ fat_result_t fat_append(const char *path, const uint8_t *data, uint32_t len) {
     /* If file doesn't exist, create it */
     dirent_t e;
     fat_result_t r = resolve_path(path, &e);
-    if (r == FAT_ERR_NOTFOUND) return fat_create(path, data, len);
+    if (r == FAT_ERR_NOTFOUND && !cursor) return fat_create(path, data, len);
     if (r != FAT_OK) return r;
     if (e.attr & FAT_ATTR_DIR) return FAT_ERR_NOTFILE;
 
     uint32_t old_size = e.file_size;
+    if ((cursor && old_size != offset) || len > UINT32_MAX - old_size) return FAT_ERR_IO;
     uint32_t new_size = old_size + len;
     uint32_t cluster_bytes = (uint32_t)_spc * 512;
     uint32_t start_cluster = ((uint32_t)e.first_cluster_hi << 16) | e.first_cluster_lo;
 
     /* Find last cluster in chain */
     uint32_t last_cluster;
+    bool cached = cursor && cursor->valid && cursor->generation == generation &&
+                  cursor->first == start_cluster && cursor->size == old_size &&
+                  cursor->tail >= 2 && cursor->tail < _cluster_count + 2 &&
+                  is_eoc(fat_entry(cursor->tail));
+    if (cursor) cursor->valid = false;
     if (start_cluster < 2) {
-        /* File was zero-length: allocate first cluster */
-        last_cluster = alloc_cluster();
-        if (last_cluster == 0) return FAT_ERR_NOSPC;
-        start_cluster = last_cluster;
+        if (old_size) return FAT_ERR_IO;
+        /* Allocate lazily in the write loop, avoiding an unused first cluster. */
+        last_cluster = 0;
+    } else if (!old_size && cursor) {
+        return FAT_ERR_IO;
+    } else if (cached) {
+        last_cluster = cursor->tail;
     } else {
-        /* Walk chain to last cluster. Cache fat_entry() result and bound the
-           iteration to the actual cluster count plus a small margin so a
-           corrupted (cyclic) FAT is caught quickly instead of hanging. */
         uint32_t cur = start_cluster;
         uint32_t guard = 0;
         const uint32_t guard_max = _cluster_count + 2;
         for (;;) {
+            if (cur < 2 || cur >= _cluster_count + 2) return FAT_ERR_IO;
             uint32_t next = fat_entry(cur);
-            if (is_eoc(next) || next < 2) break;
+            if (is_eoc(next)) break;
+            if (next < 2) return FAT_ERR_IO;
             cur = next;
             if (++guard > guard_max) return FAT_ERR_IO;
         }
         last_cluster = cur;
+        /* Do not append through an unexpectedly long/short chain. */
+        if (cursor && guard + 1 != (old_size ? (old_size - 1) / cluster_bytes + 1 : 1))
+            return FAT_ERR_IO;
     }
 
     /* Position within last cluster where old data ended */
@@ -1740,7 +1752,9 @@ fat_result_t fat_append(const char *path, const uint8_t *data, uint32_t len) {
     while (written < len) {
         uint32_t nc = alloc_cluster();
         if (nc == 0) return FAT_ERR_NOSPC;
-        if (write_fat_entry(last_cluster, nc) != FAT_OK) return FAT_ERR_IO;
+        if (last_cluster) {
+            if (write_fat_entry(last_cluster, nc) != FAT_OK) return FAT_ERR_IO;
+        } else start_cluster = nc;
         last_cluster = nc;
 
         uint32_t lba = cluster_lba(nc);
@@ -1753,7 +1767,22 @@ fat_result_t fat_append(const char *path, const uint8_t *data, uint32_t len) {
         }
     }
 
-    return publish_chain(path, e, start_cluster, new_size);
+    r = publish_chain(path, e, start_cluster, new_size);
+    if (r == FAT_OK && cursor) {
+        cursor->generation = generation; cursor->first = start_cluster;
+        cursor->tail = last_cluster; cursor->size = new_size; cursor->valid = true;
+    }
+    return r;
+}
+
+fat_result_t fat_append(const char *path, const uint8_t *data, uint32_t len) {
+    return append_impl(path, data, len, 0, NULL);
+}
+
+fat_result_t fat_append_at(const char *path, uint32_t offset, const uint8_t *data,
+                           uint32_t len, fat_append_cursor_t *cursor) {
+    if (!cursor || !len) return FAT_ERR_IO;
+    return append_impl(path, data, len, offset, cursor);
 }
 
 /* Copy on write. Keep the old chain live until the directory sector commits.

@@ -127,9 +127,37 @@ run('zipdesk','exq',corrupt,p/'stream-crc',expect='Invalid, unsupported, cancell
 assert not (p/'stream-crc').exists()
 run('zipdesk','enxq',bigzip,p/'stream-cancel')
 assert not (p/'stream-cancel').exists()
-huge=p/'huge.bin';huge.write_bytes(b'a'*(1024*1024+1))
-run('zipdesk','pxq',huge,p/'huge.zip',expect='Empty, invalid, cancelled or over limits.')
-assert not (p/'huge.zip').exists()
+huge=p/'huge.bin';huge.write_bytes(b'a'*(2*1024*1024+1))
+hugezip=p/'huge.zip'
+run('zipdesk','pyxq',huge,hugezip,expect='Streaming ZIP created; CRC readback verified.')
+with zipfile.ZipFile(hugezip) as z:
+    assert z.testzip() is None and z.read('huge.bin')==huge.read_bytes()
+hugeout=p/'hugeout'
+run('zipdesk','eyxq',hugezip,hugeout,expect='Streaming ZIP extracted; CRC readback verified.')
+assert (hugeout/'huge.bin').read_bytes()==huge.read_bytes()
+# Exceed the old 4 MiB archive, 64 entries, and eight directory levels.
+wide=p/'wide';wide.mkdir()
+for i in range(80):(wide/f'F{i:03}.TXT').write_bytes(b'data'+bytes([i]))
+deep=wide
+for i in range(12):deep=deep/'D';deep.mkdir()
+(deep/'LEAF.TXT').write_bytes(b'leaf')
+(wide/'BIG1.BIN').write_bytes(rng.randbytes(2*1024*1024+123))
+(wide/'BIG2.BIN').write_bytes(rng.randbytes(2*1024*1024+131072))
+widezip=p/'wide.zip'
+run('zipdesk','tyxq',wide,widezip,expect='Streaming ZIP created; CRC readback verified.')
+assert widezip.stat().st_size>4*1024*1024+65536
+with zipfile.ZipFile(widezip) as z:
+    assert z.testzip() is None and len(z.infolist())==95
+    assert z.read('BIG1.BIN')==(wide/'BIG1.BIN').read_bytes()
+    assert z.read('BIG2.BIN')==(wide/'BIG2.BIN').read_bytes()
+    assert z.read('/'.join(['D']*12+['LEAF.TXT']))==b'leaf'
+wideout=p/'wideout'
+run('zipdesk','eyxq',widezip,wideout,expect='Streaming ZIP extracted; CRC readback verified.')
+for f in wide.rglob('*'):
+    target=wideout/f.relative_to(wide)
+    assert target.is_dir() if f.is_dir() else target.read_bytes()==f.read_bytes()
+run('zipdesk','txq',wide,wide/'SELF.ZIP',expect='ZIP destination must be outside source tree.')
+assert not (wide/'SELF.ZIP').exists()
 mixed=p/'mixed.bin';mixeddata=b'A'*4096+rng.randbytes(4096)+b'XYZ'*2300+rng.randbytes(333)
 mixed.write_bytes(mixeddata);mixedzip=p/'mixed.zip'
 run('zipdesk','pyxq',mixed,mixedzip,expect='Streaming ZIP created; CRC readback verified.')
@@ -145,7 +173,7 @@ with zipfile.ZipFile(linkzip,'w') as z:
     z.writestr(info,'../escape')
 run('zipdesk','exq',linkzip,p/'linkout',expect='Invalid, unsupported, cancelled or over limits.')
 assert not (p/'linkout').exists()
-print('PASS 14 streaming ZIP UI cases')
+print('PASS 18 streaming ZIP UI cases, including former size/depth/count caps')
 # Exercise the genuine integrated Commander/streaming workflows against a
 # deterministic virtual SD directory, rather than stubbing the ZIP calls.
 import os
@@ -183,5 +211,10 @@ assert (ddir/'SUBTREE'/'nested'/'third.txt').read_bytes()==b'third'*4000
 assert not (ddir/'SUBTREE'/'first.txt').exists()
 commander(panes+'f\rxyxqq','*.zip','SELECT',expect='Cannot create new directory.')
 assert (ddir/'SELECT'/'first.txt').read_bytes()==b'first'*2000
-print('PASS 8 integrated Commander scenarios')
+with zipfile.ZipFile(sdir/'WIDE.ZIP','w',compression=zipfile.ZIP_DEFLATED) as z:
+    for i in range(90):z.writestr(f'ITEM{i:03}.TXT',str(i))
+commander(panes+'f\r'+'j'*75+'xyxqq','WIDE.ZIP','WIDEOUT',expect='Streaming ZIP extracted; CRC readback verified.')
+assert (ddir/'WIDEOUT'/'ITEM075.TXT').read_text()=='75'
+assert len(list((ddir/'WIDEOUT').iterdir()))==1
+print('PASS 9 integrated Commander scenarios, including selection beyond entry 64')
 PY

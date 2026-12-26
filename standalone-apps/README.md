@@ -80,9 +80,13 @@ BITE builds remain read only to preserve the existing ABI. Host tests:
 `CC=/usr/bin/clang sh standalone-apps/test-native-file-apps.sh`.
 
 Streaming native ZIP options P/T/E add large single-file compression,
-recursive directory archive creation, and complete extraction: 1 MiB per
-member, 4 MiB aggregate uncompressed, 64 members, eight levels on
-creation. Creation preserves paths relative to the chosen directory.
+recursive directory archive creation, and complete extraction. The old
+1 MiB/member, 4 MiB aggregate and 64-member caps have been removed.
+Limits are 2 GiB minus 1 byte per file/archive, 65,534 classic ZIP members,
+available SD space and 127-character safe relative names. Recursive
+creation preserves paths relative to the chosen directory; choose an
+archive outside the source tree. The archive's local headers serve as the
+manifest; the browser pages through 12 entries with a bounded bitmap.
 Both streaming paths are CRC-readback verified and never overwrite;
 partial new output may remain on failure. The existing small operations
 retain their limits and the portable BITE interface remains read-only.

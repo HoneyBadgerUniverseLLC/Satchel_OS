@@ -106,6 +106,14 @@ fat_result_t fat_unlink(const char *path);
 fat_result_t fat_create(const char *path, const uint8_t *data, uint32_t len);
 fat_result_t fat_rename(const char *old_path, const char *new_path);
 fat_result_t fat_append(const char *path, const uint8_t *data, uint32_t len);
+/* Existing-file append cursor for monotonically increasing streaming writes.
+ * Zero-initialize before use; any other mutation/remount invalidates it. */
+typedef struct {
+    uint32_t generation, first, tail, size;
+    bool valid;
+} fat_append_cursor_t;
+fat_result_t fat_append_at(const char *path, uint32_t offset, const uint8_t *data,
+                           uint32_t len, fat_append_cursor_t *cursor);
 
 /* Copy-on-write replacement. Assumes single-writer access and intact sector
    writes. Interrupted saves may leave unreachable clusters. */

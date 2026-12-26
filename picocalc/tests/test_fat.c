@@ -638,6 +638,27 @@ void test_fat(void) {
     CHECK(memcmp(contents, received, sizeof contents) == 0);
     CHECK_EQ(fat_read(&file, received, 1), FAT_ERR_EOF);
 
+    /* Sequential ZIP writes from a newly created empty file: verify exact
+     * data across sectors, wrong offset refusal, and generation invalidation. */
+    {
+        uint8_t zero=0, data[1537], readback[1537];
+        for (unsigned i=0;i<sizeof data;i++) data[i]=(uint8_t)(i*17u+3u);
+        fat_append_cursor_t cursor={0};
+        CHECK_EQ(fat_create("/ZIPTEST.BIN",&zero,0),FAT_OK);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",0,data,513,&cursor),FAT_OK);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",512,data,1,&cursor),FAT_ERR_IO);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",513,data+513,511,&cursor),FAT_OK);
+        CHECK_EQ(fat_create("/OTHER.BIN",&zero,1),FAT_OK);
+        CHECK_EQ(fat_append_at("/ZIPTEST.BIN",1024,data+1024,513,&cursor),FAT_OK);
+        fat_file_t stream;
+        CHECK_EQ(fat_open("/ZIPTEST.BIN",&stream),FAT_OK);
+        CHECK_EQ(stream.size,sizeof data);
+        CHECK_EQ(fat_read(&stream,readback,sizeof readback),sizeof readback);
+        CHECK_EQ(memcmp(data,readback,sizeof data),0);
+        CHECK_EQ(fat_append_at("/NONE.BIN",0,data,1,&cursor),FAT_ERR_NOTFOUND);
+        CHECK_EQ(fat_unlink("/ZIPTEST.BIN"),FAT_OK);
+        CHECK_EQ(fat_unlink("/OTHER.BIN"),FAT_OK);
+    }
     CHECK_EQ(fat_append("/HELLO.TXT", extra, sizeof extra), FAT_OK);
     CHECK_EQ(fat_open("/HELLO.TXT", &file), FAT_OK);
     CHECK_EQ(file.size, sizeof received);

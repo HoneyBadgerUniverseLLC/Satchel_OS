@@ -668,9 +668,14 @@ bool native_zip_seek(int32_t handle, uint32_t offset) {
            fat_seek(&_file_slots[handle].file,offset)==FAT_OK;
 }
 bool native_zip_append(const char *path, uint32_t offset, const uint8_t *data, uint32_t len) {
-    fat_file_t f;
-    return path && path[0]=='/' && len<=4096 && fat_open(path,&f)==FAT_OK &&
-           f.size==offset && fat_append(path,data,len)==FAT_OK;
+    static fat_append_cursor_t cursor;
+    static char previous[256];
+    if (!path || path[0]!='/' || !len || len>4096 || strlen(path)>=sizeof previous) return false;
+    if (!offset || strcmp(previous,path)) {
+        memset(&cursor,0,sizeof cursor);
+        strcpy(previous,path);
+    }
+    return fat_append_at(path,offset,data,len,&cursor)==FAT_OK;
 }
 
 void app_commander(const char *arg) {
