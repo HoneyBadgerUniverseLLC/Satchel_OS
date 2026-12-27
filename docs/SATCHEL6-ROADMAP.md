@@ -379,3 +379,14 @@ Flashed/readback verified on the physical PicoCalc; four standard smoke
 checks including sdcheck passed. Remaining network/transfer qualification,
 records safe mutation, connected GPIO, LCD and physical keyboard checks
 are open. No release, tag, 5.x or 7.x change.
+
+### Network and serial hardware checkpoint
+
+The exact normal candidate passed a 5,120-byte HB Link USB serial upload,
+on-card SHA-256 readback and independent byte-for-byte retrieval using
+/QA6N005/LINK.BIN. Final heap 90,064 bytes (same minimum), stack
+7,924/16,384 bytes, zero system/MAPP handles. Wi-Fi connected and Web
+rejected prohibited URL forms. No /CA.CRT provisioned; authenticated
+HTTPS text/feed fetch still requires hardware qualification. Records
+and logger help passed; write/GPIO and manual LCD/key tests remain open.
+See the hardware qualification log for the artifact and digest.
