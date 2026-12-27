@@ -275,7 +275,9 @@ def reply(s, timeout=45):
     out=bytearray()
     while time.monotonic()<end:
         out.extend(s.read(s.in_waiting or 1))
-        if out.rstrip().endswith(b'>') and b'\n' in out:
+        tail = out.rstrip()
+        # A split DNS result ends in '->' before the address arrives.
+        if tail.endswith(b'>') and not tail.endswith(b'->') and b'\n' in out:
             return bytes(out)
     raise TimeoutError('No shell prompt: '+out.decode(errors='replace'))
 

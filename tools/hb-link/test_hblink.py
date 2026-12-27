@@ -291,6 +291,18 @@ def checks():
 
 def transfer_checks():
     import hashlib
+
+    class SplitReply:
+        def __init__(self):
+            self.chunks = [b"dns example.com\nexample.com ->", b" 192.0.2.1\n/ > "]
+        @property
+        def in_waiting(self):
+            return len(self.chunks[0]) if self.chunks else 0
+        def read(self, n):
+            return self.chunks.pop(0) if self.chunks else b""
+
+    assert b"192.0.2.1" in hb.reply(SplitReply(), timeout=1)
+
     class TransferSerial(FakeSerial):
         @property
         def in_waiting(self):

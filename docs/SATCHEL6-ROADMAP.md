@@ -390,3 +390,18 @@ rejected prohibited URL forms. No /CA.CRT provisioned; authenticated
 HTTPS text/feed fetch still requires hardware qualification. Records
 and logger help passed; write/GPIO and manual LCD/key tests remain open.
 See the hardware qualification log for the artifact and digest.
+
+### December 26 final hardware qualification checkpoint
+
+Installed verified ISRG Root X1 at /CA.CRT and verified exact bytes.
+Personal Records invalid-input, all three kinds, list, exclusive CSV
+export, readback and synthetic-root cleanup PASS. Logger reserved-pin
+refusal PASS, no positive-input test per owner direction. Initial network
+reachability failed despite associated Wi-Fi; corrected asynchronous DNS
+callback lifetime and added opt-in diagnostic stages, built and flashed
+the revised candidate. Fresh connection resolved DNS and authentic
+HTTPS text returned the precise fixture with successful certificate
+verification. Fixed the HB Link split DNS-arrow prompt misinterpretation.
+All targets remain within unchanged limits. Live feed/status rerun,
+manual LCD/key and full 32 MiB physical serial throughput remain
+open; see qualification evidence. No release or changes to main/5.x.

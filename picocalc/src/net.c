@@ -385,14 +385,22 @@ void net_ip_to_str(uint32_t ip, char *buf, size_t sz) {
  * ============================================================ */
 typedef struct {
     ip_addr_t addr;
-    bool      done;
-    bool      ok;
+    bool busy;
+    bool done;
+    bool ok;
 } _dns_ctx_t;
+
+/* lwIP can invoke its completion callback after our shorter command timeout.
+ * A stack context would then be invalid. Keep a bounded pool; a timed-out slot
+ * remains reserved until its callback arrives and may then be reused. All
+ * requests and callbacks execute on the networking owner. */
+#define NET_DNS_SLOTS 4
+static _dns_ctx_t _dns_requests[NET_DNS_SLOTS];
 
 static void _dns_cb(const char *name, const ip_addr_t *ipaddr, void *arg) {
     (void)name;
     _dns_ctx_t *dc = (_dns_ctx_t *)arg;
-    if (ipaddr) {
+    if (ipaddr && IP_IS_V4(ipaddr)) {
         dc->addr = *ipaddr;
         dc->ok = true;
     }
@@ -401,26 +409,51 @@ static void _dns_cb(const char *name, const ip_addr_t *ipaddr, void *arg) {
 
 static int _net_dns_resolve_impl(const char *hostname, uint32_t *ip_out,
                                  int timeout_ms) {
-    if (!hostname || !ip_out) return -1;
-
-    _dns_ctx_t dc = { .done = false, .ok = false };
+    if (!hostname || !ip_out || timeout_ms <= 0) return -1;
+    net_poll();
+    _dns_ctx_t *dc = NULL;
+    for (unsigned i = 0; i < NET_DNS_SLOTS; ++i) {
+        if (!_dns_requests[i].busy || _dns_requests[i].done) {
+            dc = &_dns_requests[i];
+            break;
+        }
+    }
+    if (!dc) {
+        NET_TRACE("DNS diagnostic: previous queries pending\n");
+        return -1;
+    }
+    memset(dc, 0, sizeof *dc);
+    dc->busy = true;
     ip_addr_t cached;
-    err_t err = dns_gethostbyname(hostname, &cached, _dns_cb, &dc);
+    err_t err = dns_gethostbyname(hostname, &cached, _dns_cb, dc);
     if (err == ERR_OK) {
+        dc->busy = false;
+        if (!IP_IS_V4(&cached)) return -1;
         *ip_out = ip4_addr_get_u32(ip_2_ip4(&cached));
         return 0;
     }
-    if (err != ERR_INPROGRESS) return -1;
+    if (err != ERR_INPROGRESS) {
+        dc->busy = false;
+        NET_TRACE("DNS diagnostic: lwIP rejected query rc=%d\n", (int)err);
+        return -1;
+    }
 
     absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
-    while (!dc.done) {
-        if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) return -2;
+    while (!dc->done) {
+        if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) {
+            NET_TRACE("DNS diagnostic: request timed out\n");
+            return -2;
+        }
         watchdog_update();
         net_poll();
         sleep_ms(10);
     }
-    if (!dc.ok) return -1;
-    *ip_out = ip4_addr_get_u32(ip_2_ip4(&dc.addr));
+    dc->busy = false;
+    if (!dc->ok) {
+        NET_TRACE("DNS diagnostic: no IPv4 reply\n");
+        return -1;
+    }
+    *ip_out = ip4_addr_get_u32(ip_2_ip4(&dc->addr));
     return 0;
 }
 
@@ -920,9 +953,17 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
     if (!sink && (!buf || cap < 2)) return -1;
 
     uint32_t ip;
-    if (net_dns_resolve(host, &ip, 5000) < 0) return -1;
+    if (net_dns_resolve(host, &ip, 5000) < 0) {
+        NET_TRACE("HTTPS diagnostic: DNS failed\n");
+        return -1;
+    }
+    NET_TRACE("HTTPS diagnostic: DNS resolved\n");
     net_tcp_t *conn = net_tcp_connect(ip, port, timeout_ms);
-    if (!conn) return -1;
+    if (!conn) {
+        NET_TRACE("HTTPS diagnostic: TCP connection failed\n");
+        return -1;
+    }
+    NET_TRACE("HTTPS diagnostic: TCP connected\n");
 
     static mbedtls_ssl_context ssl;
     static mbedtls_ssl_config conf;
@@ -930,6 +971,8 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
     static mbedtls_entropy_context entropy;
     static mbedtls_ctr_drbg_context drbg;
     int result = -1;
+    int tls_rc = 0;
+    const char *stage = "TLS setup";
     bool ssl_ready = false;
     absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
 
@@ -957,8 +1000,10 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
         goto cleanup;
     mbedtls_ssl_set_bio(&ssl, conn, _https_send, _https_recv, NULL);
 
+    stage = "TLS handshake";
     while (true) {
         int rc = mbedtls_ssl_handshake(&ssl);
+        tls_rc = rc;
         if (rc == 0) break;
         if (rc != MBEDTLS_ERR_SSL_WANT_READ &&
             rc != MBEDTLS_ERR_SSL_WANT_WRITE) goto cleanup;
@@ -966,7 +1011,10 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
         watchdog_update();
         net_poll();
     }
+    stage = "certificate verification";
     if (mbedtls_ssl_get_verify_result(&ssl) != 0) goto cleanup;
+    NET_TRACE("HTTPS diagnostic: certificate verified\n");
+    stage = "HTTP request";
 
     char req[512];
     int req_len = snprintf(req, sizeof req,
@@ -988,6 +1036,7 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
         } else goto cleanup;
     }
 
+    stage = "HTTP response";
     uint8_t chunk[512];
     size_t total = 0;
     bool body_started = false;
@@ -997,6 +1046,7 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
         if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) goto cleanup;
         watchdog_update();
         int n = mbedtls_ssl_read(&ssl, chunk, sizeof chunk);
+        tls_rc = n;
         if (n > 0) {
             size_t offset = 0;
             if (!body_started) {
@@ -1009,9 +1059,12 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
                         if (matched == sizeof _HTTPS_TERM - 1) {
                             header[header_len] = '\0';
                             if ((strncmp(header, "HTTP/1.0 200 ", 13) != 0 &&
-                                 strncmp(header, "HTTP/1.1 200 ", 13) != 0))
+                                 strncmp(header, "HTTP/1.1 200 ", 13) != 0)) {
+                                stage = "HTTP status (not 200)";
                                 goto cleanup;
+                            }
                             body_started = true;
+                            stage = "HTTP body";
                             break;
                         }
                     } else {
@@ -1050,6 +1103,7 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
     ssl_ready = true;
 
 cleanup:
+    if (result < 0) NET_TRACE("HTTPS diagnostic: stage=%s rc=%d\n", stage, tls_rc);
     if (ssl_ready) (void)mbedtls_ssl_close_notify(&ssl);
     mbedtls_ssl_free(&ssl);
     mbedtls_ssl_config_free(&conf);
