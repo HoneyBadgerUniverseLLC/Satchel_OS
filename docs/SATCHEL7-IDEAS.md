@@ -204,3 +204,14 @@ read-only SD file walk: 253 files and 13,357,646 bytes readable in
 97.80 seconds. Post-scan SD/keyboard/heap/handle checks were clean.
 Repeated physical cold boots and owner-observed input/display remain
 separate gates.
+
+### Alpha update — cold boots and physical controls
+
+The current CI-verified Pico 2 W candidate has completed the full SD
+readability test and two confirmed physical cold boots. Both mounted
+FAT automatically at 2.523 seconds, with zero keyboard errors, successful
+Wi-Fi reconnection and clean diagnostics. James confirmed LCD and
+physical keyboard tests on the second cold boot. These close the
+outstanding checks for this candidate, not qualification of future
+roadmap additions or a final release. The intermittent peripheral
+fault's root cause is still unconfirmed.
