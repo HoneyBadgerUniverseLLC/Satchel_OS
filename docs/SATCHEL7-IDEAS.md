@@ -309,3 +309,9 @@ gate. See [hardware qualification](qualification/7.0-ALPHA-HARDWARE.md).
 The next Remote Console CI build uses the measured passing 7.0 Pico 2 W
 size reference; the normal percentage tolerances and hard memory limits
 remain enforced.
+
+Remote Console candidate `33dd7cc` passed all five GitHub CI jobs,
+including the revised size reference. The exact verified firmware is
+now installed on PicoCalc; basic health and plaintext/disconnected
+launch refusals passed. Authenticated LAN exchange and rejection
+qualification remain separate gates.
