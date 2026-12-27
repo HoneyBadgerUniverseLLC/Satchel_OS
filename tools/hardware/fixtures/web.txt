@@ -1,0 +1,3 @@
+Satchel/OS HTTPS qualification
+SATCHEL_WEB_TEXT_OK
+No private information.

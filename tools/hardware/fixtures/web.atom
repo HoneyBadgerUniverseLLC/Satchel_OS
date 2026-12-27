@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Satchel qualification</title><id>urn:satchel:qa</id><updated>2026-12-26T00:00:00Z</updated><author><name>Satchel/OS</name></author><entry><title>SATCHEL_ATOM_ONE</title><id>urn:satchel:qa:1</id><updated>2026-12-26T00:00:00Z</updated></entry><entry><title>SATCHEL_ATOM_SECOND</title><id>urn:satchel:qa:2</id><updated>2026-12-26T00:00:00Z</updated></entry></feed>
