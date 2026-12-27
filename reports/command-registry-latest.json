@@ -248,6 +248,10 @@
     "source": "shell completion"
   },
   {
+    "name": "graphlab",
+    "source": "shell completion"
+  },
+  {
     "name": "grep",
     "source": "shell completion"
   },

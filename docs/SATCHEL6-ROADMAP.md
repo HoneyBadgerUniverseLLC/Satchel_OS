@@ -297,3 +297,25 @@ It has not yet been flashed; manual LCD, key, scrolling, recovery and
 normal-image boot smoke remain pending. The earlier two QA-enabled
 file-app hardware passes do not qualify this new editor image. No changes
 to 5.x, no release, and no 7.x development.
+
+## GraphLab, LCD diagnostics and size milestone — 2026-12-26
+
+HB GraphLab provides an independent bounded decimal expression evaluator
+with X, pi, e, arithmetic, parentheses and radians-based sin/cos/tan,
+sqrt/log/exp/abs. It rejects unknown names, nonfinite results and excessive
+nesting. The 160x160 plot supports bounded pan and zoom, y-range auto
+scaling, omitted invalid samples, reset and exit. Legacy integer plot/graph
+remains unchanged. Wireframe 3D deferred until measured need/budget.
+Diagnostics now offers manual white/black/RGB and grid patterns, one
+explicit choice at a time with no timed transitions or rapid flashing.
+Both features have physical USB-control-flow smoke evidence, not manual
+visual validation. Existing BITE interfaces intact.
+
+All three firmware builds pass; final text/BSS bytes are Pico
+461212/192564, Pico 2 472828/255724, Pico 2 W 900648/343616.
+The unchanged gate passes against independently rebuilt 5.0.0 release
+baselines. See size evidence and hardware qualification notes. 14,020
+host checks and all file-app regressions pass. Linux analyzer previously
+flagged seven path copies; now use bounded copies with explicit sizes.
+CI rerun required. Satchel Web, larger HB Link transfers, Data Logger
+and offline expense/mileage/fuel records remain open 6.0 milestones.

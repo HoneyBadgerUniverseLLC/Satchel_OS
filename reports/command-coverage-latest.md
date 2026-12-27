@@ -1,7 +1,7 @@
 # Command Coverage Report
 
-Runtime commands: 228
-Documented commands detected: 230
+Runtime commands: 229
+Documented commands detected: 231
 Missing in docs: 0
 Documented but not in runtime: 2
 

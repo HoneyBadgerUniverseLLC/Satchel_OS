@@ -48,6 +48,8 @@ Advanced shell features:
 | `uname` | Show platform details |
 | `uptime` | Show time since boot |
 | `sysinfo` | Show heap, stack high-water, open-handle, SD and battery diagnostics |
+| `diagnostics display` | Choose a solid white, black, red, green, blue or static grid for manual LCD inspection; a key returns to the menu |
+| `graphlab` EXPR | Scientific 2D plot (decimal arithmetic, x, pi, e, sin/cos/tan/sqrt/log/exp/abs); A/D pan, +/- zoom, R reset, Q exit |
 | `battery` | Report battery state when available |
 | `backlight N` | Set keyboard backlight from 0 to 255 |
 | `clear` | Clear the display and console |

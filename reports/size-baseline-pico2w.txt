@@ -1,2 +1,2 @@
    text	   data	    bss	    dec	    hex	filename
-1063460	      0	 332440	1395900	 154cbc	/Users/daddy/Developer/Pico-OS-3.2/picocalc/build-pico2w/PicoOS.elf
+ 878872	      0	 343188	1222060	 12a5ac	v5.0.0/pico2_w/PicoOS.elf

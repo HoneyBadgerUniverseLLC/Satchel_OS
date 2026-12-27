@@ -495,7 +495,7 @@ static volume_result_t _tree_destination_safe(const char *src, const char *dst) 
     fat_result_t r = fat_dir_identity(src, &source);
     if (r != FAT_OK) return _from_fat(r);
     char parent[VOLUME_TREE_PATH_MAX];
-    strcpy(parent, dst);
+    memcpy(parent, dst, strlen(dst) + 1);
     for (;;) {
         char *slash = strrchr(parent, '/');
         if (slash == parent) parent[1] = 0;

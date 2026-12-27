@@ -201,18 +201,49 @@ static void diag_show(bool save) {
     print_line("diagnostics: all report names in use");
 }
 
+/* Explicitly chosen static patterns; no timed transitions or flashing.
+   A key returns to the menu instead of advancing to another full color. */
+static void display_patterns(void) {
+    const char *rows[] = {"White", "Black", "Red", "Green", "Blue", "Grid", "Back"};
+    const uint32_t colors[] = {LCD_WHITE, LCD_BLACK, LCD_RGB(255, 0, 0),
+                              LCD_RGB(0, 255, 0), LCD_RGB(0, 0, 255)};
+    for (;;) {
+        int pick = ui_menu_accel("Display diagnostics", "Select pattern; key returns",
+                                 rows, "WKRGBDX", 7, 0);
+        if (pick < 0 || pick >= 6) break;
+        bool cursor = lcd_cursor_enabled(), block = lcd_cursor_is_block();
+        lcd_cursor_enable(false, false);
+        if (pick < 5) lcd_fill(colors[pick]);
+        else {
+            lcd_fill(LCD_BLACK);
+            for (unsigned x = 0; x < LCD_WIDTH; x += 16)
+                lcd_draw_vline(x, 0, LCD_HEIGHT, LCD_WHITE);
+            for (unsigned y = 0; y < LCD_HEIGHT; y += 16)
+                lcd_draw_hline(0, y, LCD_WIDTH, LCD_WHITE);
+        }
+        kbd_suppress_held();
+        (void)sys_getchar();
+        kbd_suppress_held();
+        ui_clear();
+        lcd_cursor_enable(cursor, block);
+    }
+    ui_clear();
+}
+
 void app_diagnostics(const char *arg) {
     const char *opt = skip_ws(arg);
     if (*opt) {
         if (ci_eq(opt,"show")) diag_show(false);
         else if (ci_eq(opt,"export")) diag_show(true);
-        else print_line("usage: diagnostics [show|export]");
+        else if (ci_eq(opt,"display")) display_patterns();
+        else print_line("usage: diagnostics [show|export|display]");
         return;
     }
-    const char *rows[] = {"S  Live summary", "D  Detailed system metrics", "E  Export safe report", "Back"};
+    const char *rows[] = {"S  Live summary", "D  Detailed system metrics", "E  Export safe report", "P  Display patterns", "Back"};
     for (;;) {
-        int pick = ui_menu_accel("Diagnostics","Local only",rows,"SDEX",4,0);
-        if (pick < 0 || pick == 3) break;
+        int pick = ui_menu_accel("Diagnostics","Local only",rows,"SDEPX",5,0);
+        if (pick < 0 || pick == 4) break;
+        if (pick == 3) { display_patterns(); continue; }
         sys_clear();
         if (pick == 1) sys_show_info();
         else diag_show(pick == 2);

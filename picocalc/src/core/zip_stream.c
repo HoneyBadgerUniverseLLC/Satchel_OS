@@ -172,9 +172,10 @@ static void entry(const char *shortname, const char *longname, uint32_t size, ui
     s->dir = dir != 0;
     s->size = dir ? 0 : size;
     size_t len = strlen(n);
-    if (!zip_safe_name((const uint8_t *)n, (uint32_t)len, true)) s->bad = true;
+    if (len >= sizeof s->name || !zip_safe_name((const uint8_t *)n, (uint32_t)len, true))
+        s->bad = true;
     else
-        strcpy(s->name, n);
+        memcpy(s->name, n, len + 1);
 }
 typedef bool (*visit_fn)(void *ctx, const char *name, uint32_t size, bool dir);
 /* Iterative DFS: path length limits nesting, not call-stack size. */
@@ -183,15 +184,16 @@ static bool scan(const mapp_api_t *a, const char *root, const char *relative, vi
     char src[256], child[128];
     unsigned indexes[DEPTH] = {0}, lengths[DEPTH] = {0}, depth = 0;
     size_t len = strlen(relative);
-    if (len >= sizeof child) return false;
-    strcpy(child, relative);
+    size_t root_len = strlen(root);
+    if (len >= sizeof child || root_len >= sizeof src) return false;
+    memcpy(child, relative, len + 1);
     lengths[0] = (unsigned)len;
     for (;;) {
         if (cancelled((void *)a)) return false;
         if (*child) {
             if (!join(src, root, child)) return false;
         } else
-            strcpy(src, root);
+            memcpy(src, root, root_len + 1);
         list_t item = {.target = indexes[depth]++};
         if (a->file_list(src, entry, &item)) return false;
         if (!item.found) {
@@ -288,10 +290,14 @@ static bool visit_pack(void *ctx, const char *name, uint32_t size, bool dir) {
     ++p->count;
     if (!p->sink) return true;
     member_t e = {.plain = size, .directory = dir, .offset = p->sink->pos + p->sink->count};
-    strcpy(e.name, name);
+    if (n >= sizeof e.name) return false;
+    memcpy(e.name, name, n + 1);
     char src[256];
-    if (p->single) strcpy(src, p->root);
-    else if (!join(src, p->root, name))
+    if (p->single) {
+        size_t root_len = strlen(p->root);
+        if (root_len >= sizeof src) return false;
+        memcpy(src, p->root, root_len + 1);
+    } else if (!join(src, p->root, name))
         return false;
     return payload(p->a, src, &e, p->work, p->work + ZIP_STREAM_CHUNK, NULL, true) &&
            header(p->sink, &e, false) &&
@@ -421,7 +427,7 @@ void native_zip_stream_pack(const mapp_api_t *a, bool tree) {
         a->display_print("Empty, invalid, cancelled or over limits.\n");
         return;
     }
-    strcpy(e.name, base + 1);
+    memcpy(e.name, base + 1, strlen(base + 1) + 1);
     e.size = (uint32_t)n;
     pack(a, root, dst, &e, 1, false, true);
 }

@@ -16,6 +16,7 @@ ifeq ($(SANITIZE),1)
 CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer
 LDFLAGS += -fsanitize=address,undefined
 endif
+LDFLAGS += -lm
 
 SRC_DIR := ../src
 SOURCES := \

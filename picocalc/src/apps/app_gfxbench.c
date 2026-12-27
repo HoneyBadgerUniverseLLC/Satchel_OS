@@ -22,6 +22,7 @@
 
 #include "apps/app_internal.h"
 #include "core/expr.h"
+#include "core/graph_math.h"
 #include "core/gfx.h"
 #include "gfx_lcd.h"
 #include "hardware/watchdog.h"
@@ -269,4 +270,90 @@ void app_plot(const char *arg) {
 
     free(pixels);
     lcd_cls(LCD_BLACK);
+}
+
+/* GraphLab: scientific 2D plot with explicit bounded pan and zoom.
+   The legacy integer plot command is kept intact. */
+void app_graphlab(const char *arg) {
+    const char *expression = skip_ws(arg);
+    if (!*expression) {
+        ui_line(UI_TEXT, "graphlab EXPR  e.g. graphlab sin(x)");
+        ui_line(UI_TEXT, "x, pi, e, sin cos tan sqrt log exp abs");
+        ui_line(UI_TEXT, "+ - * / and parentheses; radians");
+        return;
+    }
+    if (strlen(expression) > 96) {
+        ui_error("graphlab", "expression too long (96 characters)");
+        return;
+    }
+    uint8_t *pixels = malloc(PLOT_SIZE * PLOT_SIZE);
+    gfx_surface_t surface;
+    if (!pixels || !gfx_surface_init(&surface, pixels, PLOT_SIZE, PLOT_SIZE)) {
+        free(pixels);
+        ui_error("graphlab", "not enough memory");
+        return;
+    }
+    double center = 0, half = 10;
+    for (;;) {
+        double low = center - half, high = center + half;
+        double ys[PLOT_SIZE], ymin = 0, ymax = 0;
+        bool valid[PLOT_SIZE];
+        unsigned count = 0;
+        for (int i = 0; i < PLOT_SIZE; ++i) {
+            double x = low + (high - low) * i / (PLOT_SIZE - 1);
+            valid[i] = graph_eval(expression, x, &ys[i]) && fabs(ys[i]) <= 1e12;
+            if (valid[i]) {
+                if (!count || ys[i] < ymin) ymin = ys[i];
+                if (!count || ys[i] > ymax) ymax = ys[i];
+                ++count;
+            }
+            watchdog_update();
+        }
+        ui_clear();
+        ui_line(UI_ACCENT, "HB GraphLab");
+        char label[64];
+        snprintf(label, sizeof label, "x %.3g .. %.3g", low, high);
+        ui_line(UI_TEXT, label);
+        gfx_palette_reset();
+        gfx_clear(&surface, 0);
+        if (count) {
+            if (ymin == ymax) {
+                double margin = fabs(ymin) * 0.05 + 1;
+                ymin = fmax(-1e12, ymin - margin);
+                ymax = fmin(1e12, ymax + margin);
+            }
+            int axis_x = graph_pixel(0, low, high, PLOT_SIZE);
+            int axis_y = graph_pixel(0, ymin, ymax, PLOT_SIZE);
+            if (axis_x >= 0) gfx_vline(&surface, axis_x, 0, PLOT_SIZE, 8);
+            if (axis_y >= 0)
+                gfx_hline(&surface, 0, PLOT_SIZE - 1 - axis_y, PLOT_SIZE, 8);
+            int prev = -1;
+            for (int i = 0; i < PLOT_SIZE; ++i) {
+                int y = valid[i] ? graph_pixel(ys[i], ymin, ymax, PLOT_SIZE) : -1;
+                if (y >= 0) {
+                    y = PLOT_SIZE - 1 - y;
+                    /* Avoid drawing vertical bridges across obvious jumps. */
+                    if (prev >= 0 && abs(y - prev) <= PLOT_SIZE / 2)
+                        gfx_line(&surface, i - 1, prev, i, y, 14);
+                    else gfx_pixel(&surface, i, y, 14);
+                }
+                prev = y;
+            }
+            snprintf(label, sizeof label, "y %.3g .. %.3g", ymin, ymax);
+            ui_line(UI_MUTED, label);
+        } else ui_line(UI_WARNING, "No finite samples in this range");
+        gfx_present_lcd_full(&surface, PLOT_ORIGIN, PLOT_ORIGIN);
+        lcd_draw_str(0, 272, "A/D pan  +/- zoom  R reset  Q exit",
+                     ui_color(UI_TEXT), ui_color(UI_BG));
+        kbd_suppress_held();
+        int k = sys_getchar();
+        if (k == 27 || k == 3 || k == 'q' || k == 'Q') break;
+        if (k == 'a' || k == 'A' || k == 0xb6) center = fmax(-1e6, center - half / 2);
+        else if (k == 'd' || k == 'D' || k == 0xb7) center = fmin(1e6, center + half / 2);
+        else if (k == '+' || k == '=') half = fmax(0.001, half / 2);
+        else if (k == '-') half = fmin(1e6, half * 2);
+        else if (k == 'r' || k == 'R') { center = 0; half = 10; }
+    }
+    free(pixels);
+    ui_clear();
 }

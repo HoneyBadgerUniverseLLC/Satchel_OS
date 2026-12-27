@@ -161,6 +161,9 @@ if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         set_property(SOURCE src/core/volume.c
             APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
     endif()
+    # Game front ends are predominantly key/timer-driven; reduce code size
+    # while leaving the graphics primitives, LCD and audio drivers unchanged.
+    set_property(SOURCE src/apps/app_games.c APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-Os>")
     # Leave room for the RP2350 media decoders as well.
     # Optimize cold shell tools for size, without changing the SDK or hot paths.
     if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
