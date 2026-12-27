@@ -501,6 +501,7 @@ is a text reader, not a general browser or full XML parser.
 | Command | Purpose |
 | --- | --- |
 | `web text HTTPS_URL` / `web feed HTTPS_URL` | Bounded verified HTTPS text or feed-title reader |
+| `rconsole` | Locally approved, LAN-only authenticated TLS diagnostic session; syntax: rconsole https://HOST[:PORT]; requires /RCON.CRT and masked token; no remote shell |
 | `navigator HTTPS_URL` | Satchel Navigator: verified HTTPS text, same limits as Satchel Web |
 | `navigator gopher://HOST[:PORT]/[0\|1]SELECTOR` | Explicit unencrypted Gopher text (0) or menu (1); bounded 8191-byte response, 15 s receive deadline, selectable text/menu links. |
 

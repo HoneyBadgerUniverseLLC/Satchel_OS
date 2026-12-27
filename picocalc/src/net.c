@@ -9,6 +9,7 @@
 
 #include "net.h"
 #include "core1.h"
+#include "core/remote_console.h"
 
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
@@ -31,6 +32,7 @@
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/platform_time.h"
+#include "mbedtls/platform_util.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
 #include "syscall.h"
@@ -407,8 +409,12 @@ static void _dns_cb(const char *name, const ip_addr_t *ipaddr, void *arg) {
     dc->done = true;
 }
 
+static bool _rcon_cancelled(const net_rcon_request_t *request) {
+    return request && request->cancel && request->cancel(request->ctx);
+}
+
 static int _net_dns_resolve_impl(const char *hostname, uint32_t *ip_out,
-                                 int timeout_ms) {
+                                 int timeout_ms, const net_rcon_request_t *request) {
     if (!hostname || !ip_out || timeout_ms <= 0) return -1;
     net_poll();
     _dns_ctx_t *dc = NULL;
@@ -440,8 +446,8 @@ static int _net_dns_resolve_impl(const char *hostname, uint32_t *ip_out,
 
     absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
     while (!dc->done) {
-        if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) {
-            NET_TRACE("DNS diagnostic: request timed out\n");
+        if (_rcon_cancelled(request) || absolute_time_diff_us(get_absolute_time(), deadline) < 0) {
+            NET_TRACE("DNS diagnostic: request stopped\n");
             return -2;
         }
         watchdog_update();
@@ -757,7 +763,7 @@ static void _tcp_err_cb(void *arg, err_t err) {
 }
 
 static net_tcp_t *_net_tcp_connect_impl(uint32_t ip, uint16_t port,
-                                        int timeout_ms) {
+                                        int timeout_ms, const net_rcon_request_t *request) {
     /* Find a free slot */
     net_tcp_t *c = NULL;
     for (int i = 0; i < NET_TCP_POOL; i++) {
@@ -791,7 +797,7 @@ static net_tcp_t *_net_tcp_connect_impl(uint32_t ip, uint16_t port,
 
     absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
     while (!c->connected && !c->error) {
-        if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) {
+        if (_rcon_cancelled(request) || absolute_time_diff_us(get_absolute_time(), deadline) < 0) {
             tcp_abort(pcb);
             c->pcb = NULL;
             return NULL;
@@ -944,21 +950,39 @@ static int _https_recv(void *ctx, unsigned char *buf, size_t len) {
    in full. */
 #define _HTTPS_TERM "\r\n\r\n"
 
+static int _rcon_time_left(absolute_time_t deadline) {
+    int64_t us = absolute_time_diff_us(get_absolute_time(), deadline);
+    return us > 0 ? (int)((us + 999) / 1000) : 0;
+}
+
 static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path,
                                const char *ca_pem, size_t ca_len, char *buf,
                                size_t cap, net_sink_fn sink, void *sink_ctx,
-                               int timeout_ms, bool gemini) {
+                               int timeout_ms, bool gemini, const net_rcon_request_t *rcon) {
     if (!host || !*host || !path || !ca_pem || ca_len == 0 || timeout_ms <= 0)
         return -1;
     if (!sink && (!buf || cap < 2)) return -1;
 
+    absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
     uint32_t ip;
-    if (net_dns_resolve(host, &ip, 5000) < 0) {
+    int dns_ms = rcon && timeout_ms < 5000 ? timeout_ms : 5000;
+    if (_rcon_cancelled(rcon) ||
+        (rcon ? _net_dns_resolve_impl(host, &ip, dns_ms, rcon) :
+                net_dns_resolve(host, &ip, dns_ms)) < 0) {
         NET_TRACE("HTTPS diagnostic: DNS failed\n");
         return -1;
     }
     NET_TRACE("HTTPS diagnostic: DNS resolved\n");
-    net_tcp_t *conn = net_tcp_connect(ip, port, timeout_ms);
+    if (rcon) {
+        /* The diagnostic session is LAN-only; DNS cannot redirect it to a
+           public address or the loopback/link-local interfaces. */
+        uint32_t addr = lwip_ntohl(ip);
+        if ((addr >> 24) != 10u && (addr >> 20) != 0xac1u && (addr >> 16) != 0xc0a8u)
+            return -1;
+        if (_rcon_cancelled(rcon) || _rcon_time_left(deadline) == 0) return -1;
+    }
+    net_tcp_t *conn = rcon ? _net_tcp_connect_impl(ip, port, _rcon_time_left(deadline), rcon) :
+                             net_tcp_connect(ip, port, timeout_ms);
     if (!conn) {
         NET_TRACE("HTTPS diagnostic: TCP connection failed\n");
         return -1;
@@ -974,7 +998,8 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
     int tls_rc = 0;
     const char *stage = "TLS setup";
     bool ssl_ready = false;
-    absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
+    char req[RCON_REQUEST_MAX] = {0};
+    if (!rcon) deadline = make_timeout_time_ms(timeout_ms);
 
     mbedtls_ssl_init(&ssl);
     mbedtls_ssl_config_init(&conf);
@@ -1002,6 +1027,7 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
 
     stage = "TLS handshake";
     while (true) {
+        if (_rcon_cancelled(rcon)) goto cleanup;
         int rc = mbedtls_ssl_handshake(&ssl);
         tls_rc = rc;
         if (rc == 0) break;
@@ -1016,9 +1042,10 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
     NET_TRACE("HTTPS diagnostic: certificate verified\n");
     stage = gemini ? "Gemini request" : "HTTP request";
 
-    char req[512];
     int req_len;
-    if (gemini) {
+    if (rcon) {
+        req_len = rcon_request(req, sizeof req, host, port, rcon->token, rcon->report);
+    } else if (gemini) {
         if (strncmp(path, "gemini://", 9) || strchr(path, '\r') || strchr(path, '\n'))
             goto cleanup;
         req_len = snprintf(req, sizeof req, "%s\r\n", path);
@@ -1031,6 +1058,7 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
 
     size_t sent = 0;
     while (sent < (size_t)req_len) {
+        if (_rcon_cancelled(rcon) || (rcon && _rcon_time_left(deadline) == 0)) goto cleanup;
         int n = mbedtls_ssl_write(&ssl, (const unsigned char *)req + sent,
                                   (size_t)req_len - sent);
         if (n > 0) sent += (size_t)n;
@@ -1048,9 +1076,11 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
     size_t total = 0;
     bool body_started = gemini; /* Gemini caller validates the raw header. */
     size_t matched = 0, header_len = 0;
+    int expected_body = -1;
     static char header[2048];
     while (true) {
-        if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) goto cleanup;
+        if (_rcon_cancelled(rcon) || absolute_time_diff_us(get_absolute_time(), deadline) < 0)
+            goto cleanup;
         watchdog_update();
         int n = mbedtls_ssl_read(&ssl, chunk, sizeof chunk);
         tls_rc = n;
@@ -1065,8 +1095,11 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
                         matched++;
                         if (matched == sizeof _HTTPS_TERM - 1) {
                             header[header_len] = '\0';
-                            if ((strncmp(header, "HTTP/1.0 200 ", 13) != 0 &&
-                                 strncmp(header, "HTTP/1.1 200 ", 13) != 0)) {
+                            if (rcon) {
+                                expected_body = rcon_response_length(header);
+                                if (expected_body < 0) goto cleanup;
+                            } else if (strncmp(header, "HTTP/1.0 200 ", 13) != 0 &&
+                                       strncmp(header, "HTTP/1.1 200 ", 13) != 0) {
                                 stage = "HTTP status (not 200)";
                                 goto cleanup;
                             }
@@ -1082,6 +1115,7 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
             }
             size_t remain = (size_t)n - offset;
             if (remain == 0) continue;
+            if (rcon && total + remain > (size_t)expected_body) goto cleanup;
 
             if (sink) {
                 if (sink(sink_ctx, chunk + offset, remain) != 0) goto cleanup;
@@ -1096,7 +1130,7 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
         if (n == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) break;
         if (n == 0 || n == MBEDTLS_ERR_SSL_CONN_EOF) {
             /* Gemini has no Content-Length; require authenticated end of body. */
-            if (gemini) goto cleanup;
+            if (gemini || rcon) goto cleanup;
             break;
         }
         if (n == MBEDTLS_ERR_SSL_WANT_READ || n == MBEDTLS_ERR_SSL_WANT_WRITE) {
@@ -1108,12 +1142,14 @@ static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path
         }
         goto cleanup;
     }
-    if (!body_started) goto cleanup;
+    if (!body_started || (rcon && ((int)total != expected_body || _rcon_cancelled(rcon))))
+        goto cleanup;
     if (buf) buf[total] = '\0';
     result = (int)total;
     ssl_ready = true;
 
 cleanup:
+    if (rcon) mbedtls_platform_zeroize(req, sizeof req);
     if (result < 0) NET_TRACE("%s diagnostic: stage=%s rc=%d\n", gemini ? "Gemini" : "HTTPS", stage, tls_rc);
     if (ssl_ready) (void)mbedtls_ssl_close_notify(&ssl);
     mbedtls_ssl_free(&ssl);
@@ -1129,7 +1165,7 @@ static int _net_https_get_impl(const char *host, uint16_t port, const char *path
                                const char *ca_pem, size_t ca_len, char *buf,
                                size_t cap, int timeout_ms) {
     return _net_tls_fetch_impl(host, port, path, ca_pem, ca_len, buf, cap,
-                               NULL, NULL, timeout_ms, false);
+                               NULL, NULL, timeout_ms, false, NULL);
 }
 
 static int _net_https_get_stream_impl(const char *host, uint16_t port, const char *path,
@@ -1137,7 +1173,7 @@ static int _net_https_get_stream_impl(const char *host, uint16_t port, const cha
                                       net_sink_fn sink, void *sink_ctx,
                                       int timeout_ms) {
     return _net_tls_fetch_impl(host, port, path, ca_pem, ca_len, NULL, 0,
-                               sink, sink_ctx, timeout_ms, false);
+                               sink, sink_ctx, timeout_ms, false, NULL);
 }
 
 /*
@@ -1218,7 +1254,7 @@ static void _net_rpc_dispatch(void *context) {
         break;
     case NET_RPC_DNS_RESOLVE:
         rpc->result_int = _net_dns_resolve_impl(rpc->s1, (uint32_t *)rpc->p1,
-                                                rpc->i1);
+                                                rpc->i1, NULL);
         break;
     case NET_RPC_PING:
         rpc->result_int = _net_ping_impl(rpc->u32, rpc->i1, rpc->i2);
@@ -1236,7 +1272,7 @@ static void _net_rpc_dispatch(void *context) {
         _net_ntp_date_impl((int *)rpc->p1, (int *)rpc->p2, (int *)rpc->p3);
         break;
     case NET_RPC_TCP_CONNECT:
-        rpc->result_conn = _net_tcp_connect_impl(rpc->u32, rpc->u16, rpc->i1);
+        rpc->result_conn = _net_tcp_connect_impl(rpc->u32, rpc->u16, rpc->i1, NULL);
         break;
     case NET_RPC_TCP_SEND:
         rpc->result_int = _net_tcp_send_impl((net_tcp_t *)rpc->p1,
@@ -1272,7 +1308,7 @@ static void _net_rpc_dispatch(void *context) {
     case NET_RPC_GEMINI_GET:
         rpc->result_int = _net_tls_fetch_impl(rpc->s1, rpc->u16, rpc->s2,
                                              rpc->s3, rpc->size2, (char *)rpc->p1,
-                                             rpc->size1, NULL, NULL, rpc->i1, true);
+                                             rpc->size1, NULL, NULL, rpc->i1, true, NULL);
         break;
     }
 }
@@ -1336,7 +1372,7 @@ int net_get_ifinfo(net_ifinfo_t *info) {
 
 int net_dns_resolve(const char *hostname, uint32_t *ip_out, int timeout_ms) {
     if (core1_is_worker())
-        return _net_dns_resolve_impl(hostname, ip_out, timeout_ms);
+        return _net_dns_resolve_impl(hostname, ip_out, timeout_ms, NULL);
     _net_rpc_t rpc = {
         .op = NET_RPC_DNS_RESOLVE, .s1 = hostname, .p1 = ip_out,
         .i1 = timeout_ms
@@ -1393,7 +1429,7 @@ void net_ntp_date(int *year, int *month, int *day) {
 }
 
 net_tcp_t *net_tcp_connect(uint32_t ip, uint16_t port, int timeout_ms) {
-    if (core1_is_worker()) return _net_tcp_connect_impl(ip, port, timeout_ms);
+    if (core1_is_worker()) return _net_tcp_connect_impl(ip, port, timeout_ms, NULL);
     _net_rpc_t rpc = {
         .op = NET_RPC_TCP_CONNECT, .u32 = ip, .u16 = port, .i1 = timeout_ms
     };
@@ -1489,13 +1525,22 @@ int net_gemini_get(const char *host, uint16_t port, const char *uri,
                    int timeout_ms) {
     if (core1_is_worker())
         return _net_tls_fetch_impl(host, port, uri, ca_pem, ca_len, buf, cap,
-                                   NULL, NULL, timeout_ms, true);
+                                   NULL, NULL, timeout_ms, true, NULL);
     _net_rpc_t rpc = {
         .op = NET_RPC_GEMINI_GET, .s1 = host, .s2 = uri, .s3 = ca_pem,
         .p1 = buf, .u16 = port, .size1 = cap, .size2 = ca_len, .i1 = timeout_ms
     };
     core1_call(_net_rpc_dispatch, &rpc);
     return rpc.result_int;
+}
+
+int net_rcon_exchange(const char *host, uint16_t port, const char *ca_pem, size_t ca_len,
+                      const net_rcon_request_t *request, char *buf, size_t cap, int timeout_ms) {
+    if (!request || !rcon_token_valid(request->token) || !request->report ||
+        core1_is_running() || !net_is_connected() || !sys_rtc_is_set() ||
+        timeout_ms <= 0 || timeout_ms > (int)RCON_EXCHANGE_MS) return -1;
+    return _net_tls_fetch_impl(host, port, RCON_PATH, ca_pem, ca_len, buf, cap,
+                               NULL, NULL, timeout_ms, false, request);
 }
 
 #endif /* PICO_CYW43_SUPPORTED */

@@ -7,6 +7,7 @@
 #pragma once
 
 #ifdef PICO_CYW43_SUPPORTED
+#include <stdbool.h>
 
 void net_app_wifi(const char *arg);
 void net_app_ping(const char *arg);
@@ -16,6 +17,7 @@ void net_app_dns(const char *arg);
 void net_app_fetch(const char *arg);
 void net_app_web(const char *arg);
 void net_app_navigator(const char *arg);
+bool net_app_rconsole(const char *arg);
 void media_radio_play(const char *arg);
 void net_app_hblink(const char *arg);
 void net_app_hbcat(const char *arg);

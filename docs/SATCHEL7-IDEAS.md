@@ -283,3 +283,20 @@ clang-tidy rerun after explicit comparison/evaluation-order corrections.
 Exact three-target firmware size/CI and physical Power Manager acceptance
 remain gates. The earlier installed scheduler candidate separately passed
 the full SD readability scan and idle Task Manager reminder/hash test.
+
+### Milestone 5 — authenticated Remote Console implementation
+
+The first diagnostic-only Remote Console is implemented for Pico 2 W
+with a separate /RCON.CRT trust anchor, private-LAN TLS identity
+verification, a masked local pairing token, bounded authenticated POST
+exchanges, strict sequence/response framing, local cancellation and
+allowlisted numeric reports. Host uses locally authenticated operator
+terminal, random short-lived tokens and one bounded session; no listening
+socket on device, general shell, file operation or autoconnect.
+
+Portable tests: 14,547 host sanitizer checks, six dedicated host
+session/TLS tests, full quality suite, formatting/registry and targeted
+clang-tidy passed. The existing local LLVM wrapper used only the prior
+Forth warning suppression; CI settings remain unchanged. Exact firmware
+builds and real-device authentication/rejection tests remain gates.
+See [Remote Console usage and qualification](SATCHEL7-REMOTE-CONSOLE.md).

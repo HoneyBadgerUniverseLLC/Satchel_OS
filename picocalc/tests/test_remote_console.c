@@ -40,4 +40,40 @@ void test_remote_console(void) {
     CHECK(!rcon_parse(NULL, 0u, 1u, &op));
     CHECK(!rcon_parse(valid[0], strlen(valid[0]), 1u, NULL));
     CHECK(rcon_parse("HBRC/1 64 STOP\n", strlen("HBRC/1 64 STOP\n"), 64u, &op));
+    rcon_endpoint_t ep;
+    CHECK(rcon_endpoint("https://192.168.1.5:8443", &ep));
+    CHECK_STR_EQ(ep.host, "192.168.1.5");
+    CHECK_EQ(ep.port, 8443);
+    CHECK(rcon_endpoint("https://depot.example", &ep));
+    CHECK_EQ(ep.port, 443);
+    const char *bad_urls[] = {
+        "http://host",        "https://host/?key=x", "https://user@host",    "https://host:0",
+        "https://host:65536", "https://host:1x",     "https://host\r\nX: b", "https://",
+        "https://host/path"};
+    for (unsigned i = 0; i < sizeof bad_urls / sizeof bad_urls[0]; ++i)
+        CHECK(!rcon_endpoint(bad_urls[i], &ep));
+    const char *token = "0123456789abcdef0123456789abcdef";
+    CHECK(rcon_token_valid(token));
+    CHECK(!rcon_token_valid("0123"));
+    CHECK(!rcon_token_valid("0123456789abcdef0123456789abcdeX"));
+    CHECK(!rcon_token_valid("0123456789abcdef0123456789abcdef0"));
+    char request[RCON_REQUEST_MAX];
+    CHECK(rcon_request(request, sizeof request, "host", 8443, token, "HBRC/1 0 HELLO\n") > 0);
+    CHECK(strstr(request, "POST /hbrc/v1/exchange HTTP/1.0\r\n") == request);
+    CHECK(strstr(request, "Authorization: Bearer 0123456789abcdef0123456789abcdef\r\n") != NULL);
+    CHECK(strstr(request, "Content-Length: 15\r\n") != NULL);
+    CHECK(rcon_request(request, sizeof request, "host\r\n", 443, token, "HELLO\n") < 0);
+    CHECK(rcon_request(request, sizeof request, "host", 443, token, "HELLO\nMORE\n") < 0);
+    CHECK(rcon_request(request, 8, "host", 443, token, "HELLO\n") < 0);
+    CHECK_EQ(
+        rcon_response_length("HTTP/1.0 200 OK\r\nContent-Length: 14\r\nConnection: close\r\n\r\n"),
+        14);
+    CHECK(rcon_response_length(
+              "HTTP/1.0 302 Found\r\nContent-Length: 14\r\nConnection: close\r\n\r\n") < 0);
+    CHECK(rcon_response_length(
+              "HTTP/1.0 200 OK\r\nContent-Length: 25\r\nConnection: close\r\n\r\n") < 0);
+    CHECK(rcon_response_length("HTTP/1.0 200 OK\r\nContent-Length: 14\r\nContent-Length: "
+                               "14\r\nConnection: close\r\n\r\n") < 0);
+    CHECK(rcon_response_length("HTTP/1.0 200 OK\r\nContent-Length: 14\r\nTransfer-Encoding: "
+                               "chunked\r\nConnection: close\r\n\r\n") < 0);
 }

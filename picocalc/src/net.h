@@ -86,6 +86,18 @@ int  net_https_get_stream(const char *host, uint16_t port, const char *path,
                           const char *ca_pem, size_t ca_len,
                           net_sink_fn sink, void *ctx, int timeout_ms);
 
+/* Remote Console: one authenticated, bounded POST with strict response
+   framing and TLS close-notify. The local cancel callback is used on core 0;
+   deliberately unavailable while the Core 1 network worker is active. */
+typedef struct {
+    const char *token;
+    const char *report;
+    bool (*cancel)(void *ctx);
+    void *ctx;
+} net_rcon_request_t;
+int net_rcon_exchange(const char *host, uint16_t port, const char *ca_pem, size_t ca_len,
+                      const net_rcon_request_t *request, char *buf, size_t cap, int timeout_ms);
+
 /* ---- Poll (call periodically to service lwIP) ---- */
 void net_poll(void);
 

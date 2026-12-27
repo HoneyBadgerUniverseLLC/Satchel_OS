@@ -612,6 +612,10 @@
     "source": "shell completion"
   },
   {
+    "name": "rconsole",
+    "source": "shell completion"
+  },
+  {
     "name": "read",
     "source": "shell completion"
   },

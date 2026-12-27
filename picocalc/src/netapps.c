@@ -8,6 +8,12 @@
 #ifdef PICO_CYW43_SUPPORTED
 
 #include "net.h"
+#include "core1.h"
+#include "apps.h"
+#include "metrics.h"
+#include "core/jobs.h"
+#include "core/remote_console.h"
+#include "hardware/clocks.h"
 #include "syscall.h"
 #include "lcd.h"
 #include "ui/ui.h"
@@ -709,6 +715,164 @@ static int _http_get(const _http_url_t *url, char *response, size_t cap,
                           timeout_ms);
     if (n < 0) sys_print("HTTPS: TLS connection or certificate validation failed\n");
     return n;
+}
+
+/* Opt-in foreground diagnostic exchange. No command history receives the
+ * pairing token; only the exact allowlisted numeric reports leave the device. */
+typedef struct {
+    uint32_t start;
+    bool stopped;
+} rcon_local_t;
+
+static int rcon_key(void) {
+    int ch = getchar_timeout_us(0);
+    return ch >= 0 ? ch : kbd_getc();
+}
+
+static bool rcon_cancel(void *ctx) {
+    rcon_local_t *local = ctx;
+    if (local->stopped || (uint32_t)(sys_time_ms() - local->start) >= RCON_SESSION_MS)
+        return true;
+    int ch = rcon_key();
+    if (ch == 27 || ch == 3) local->stopped = true;
+    return local->stopped;
+}
+
+static int rcon_wait_key(uint32_t start, uint32_t limit) {
+    while ((uint32_t)(sys_time_ms() - start) < limit) {
+        watchdog_update();
+        int ch = rcon_key();
+        if (ch >= 0) return ch;
+        sleep_ms(10);
+    }
+    return -1;
+}
+
+static bool rcon_read_token(char token[RCON_TOKEN_LEN + 1u]) {
+    uint32_t start = sys_time_ms();
+    size_t len = 0;
+    bool invalid = false;
+    sys_print("Pairing token (32 lowercase hex, masked; Enter, Esc cancels): ");
+    for (;;) {
+        int ch = rcon_wait_key(start, 90000u);
+        if (ch < 0 || ch == 27 || ch == 3) return false;
+        if (ch == '\r' || ch == '\n') {
+            sys_putchar('\n');
+            token[len] = 0;
+            return !invalid && rcon_token_valid(token);
+        }
+        if (ch == 8 || ch == 127) {
+            if (len) {
+                token[--len] = 0;
+                sys_print("\b \b");
+            }
+        } else if (ch < 128 && rcon_hex((char)ch) && len < RCON_TOKEN_LEN) {
+            token[len++] = (char)ch;
+            sys_putchar('*');
+        } else invalid = true;
+    }
+}
+
+static bool rcon_report(char *report, size_t cap, unsigned seq, rcon_operation_t op) {
+    int n = -1;
+    if (op == RCON_INFO) {
+        runtime_metrics_t m;
+        metrics_snapshot(&m);
+        n = snprintf(report, cap, "HBRC/1 %u INFO %s %lu %lu %lu %lu\n", seq,
+                     PICOOS_VERSION, (unsigned long)(sys_time_ms() / 1000u),
+                     (unsigned long)m.heap_free_bytes, (unsigned long)m.sys_open_handles,
+                     (unsigned long)m.mapp_open_handles);
+    } else if (op == RCON_POWER) {
+        int pct = kbd_battery_percent();
+        n = snprintf(report, cap, "HBRC/1 %u POWER %d %u %lu %s\n", seq, pct,
+                     kbd_is_charging() ? 1u : 0u,
+                     (unsigned long)(clock_get_hz(clk_sys) / 1000000u),
+                     power_profile_name(app_power_profile()));
+    } else if (op == RCON_JOBS) {
+        unsigned counts[TASK_CANCELLED + 1u] = {0};
+        task_queue_t *q = task_system_queue();
+        for (unsigned i = 0; i < TASK_CAPACITY; ++i) {
+            unsigned state = (unsigned)q->slots[i].state;
+            if (state <= TASK_CANCELLED) ++counts[state];
+        }
+        n = snprintf(report, cap, "HBRC/1 %u JOBS %u %u %u %u %u %u\n", seq,
+                     counts[TASK_WAITING], counts[TASK_RUNNING], counts[TASK_PAUSED],
+                     counts[TASK_DONE], counts[TASK_FAILED], counts[TASK_CANCELLED]);
+    }
+    return n > 0 && (size_t)n < cap;
+}
+
+bool net_app_rconsole(const char *arg) {
+    rcon_endpoint_t ep;
+    if (!rcon_endpoint(arg, &ep)) {
+        sys_print("Usage: rconsole https://HOST[:PORT] (LAN only; /RCON.CRT)\n");
+        return false;
+    }
+    if (sys_output_captured() || core1_is_running() || net_time_busy() ||
+        !net_is_connected() || !sys_rtc_is_set()) {
+        sys_print("Remote Console: needs local console, WiFi, RTC and idle network worker.\n");
+        return false;
+    }
+    fat_file_t ca;
+    if (fat_open("/RCON.CRT", &ca) != FAT_OK || !ca.size || ca.size > HTTPS_CA_MAX) {
+        sys_print("Remote Console: install the explicit trusted CA at /RCON.CRT.\n");
+        return false;
+    }
+    int32_t len = fat_read(&ca, _https_ca_pem, HTTPS_CA_MAX);
+    if (len <= 0 || (uint32_t)len != ca.size) {
+        sys_print("Remote Console: CA read failed.\n");
+        return false;
+    }
+    _https_ca_pem[len] = 0;
+    char confirm[256];
+    snprintf(confirm, sizeof confirm, "Remote Console: https://%s:%u\n"
+             "Read-only diagnostics, 3 minutes max. Press Y (no Enter) to approve: ",
+             ep.host, (unsigned)ep.port);
+    sys_print(confirm);
+    int key = rcon_wait_key(sys_time_ms(), 30000u);
+    sys_putchar('\n');
+    if (key != 'y' && key != 'Y') {
+        sys_print("Remote Console: cancelled.\n");
+        return false;
+    }
+    char token[RCON_TOKEN_LEN + 1u] = {0};
+    char report[RCON_REPORT_MAX + 1u] = "HBRC/1 0 HELLO\n";
+    char reply[RCON_FRAME_MAX + 1u] = {0};
+    bool success = false;
+    if (!rcon_read_token(token)) goto cleanup;
+    sys_print("Remote Console: connecting with verified TLS; Esc stops.\n");
+    rcon_local_t local = {.start = sys_time_ms()};
+    net_rcon_request_t request = {.token = token, .report = report,
+                                 .cancel = rcon_cancel, .ctx = &local};
+    for (unsigned seq = 1; seq <= RCON_SESSION_MAX_REQUESTS; ++seq) {
+        if (rcon_cancel(&local)) break;
+        uint32_t elapsed = sys_time_ms() - local.start;
+        if (elapsed >= RCON_SESSION_MS) break;
+        uint32_t left = RCON_SESSION_MS - elapsed;
+        int timeout = (int)(left < RCON_EXCHANGE_MS ? left : RCON_EXCHANGE_MS);
+        int got = net_rcon_exchange(ep.host, ep.port, _https_ca_pem, (size_t)len,
+                                    &request, reply, sizeof reply, timeout);
+        rcon_operation_t op;
+        if (got < 0 || rcon_cancel(&local) || !rcon_parse(reply, (size_t)got, seq, &op))
+            break;
+        if (op == RCON_STOP) {
+            success = true;
+            break;
+        }
+        if (!rcon_report(report, sizeof report, seq, op)) break;
+    }
+cleanup:
+    mbedtls_platform_zeroize(token, sizeof token);
+    mbedtls_platform_zeroize(report, sizeof report);
+    mbedtls_platform_zeroize(reply, sizeof reply);
+    /* Discard any already-buffered local input from the masked prompt,
+       rather than let it spill into the shell command history. */
+    for (unsigned i = 0; i < 128u; ++i)
+        if (getchar_timeout_us(0) < 0) break;
+    kbd_suppress_held();
+    sys_print(success ? "Remote Console: session completed.\n" :
+                        "Remote Console: stopped or refused; no automatic retry.\n");
+    return success;
 }
 
 /* One bounded RAM-only response, shared with the explicit web reader. */

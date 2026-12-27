@@ -211,6 +211,7 @@ hblink-test:
 	@python3 tools/hb-link/test_hblink.py
 	@python3 tools/hb-link/test_catalog.py
 	@python3 tools/hb-link/test_sync.py
+	@python3 tools/hb-link/test_remote_console.py
 
 # Build a repository index for the community hub. Needs network access and,
 # for a useful rate limit, GITHUB_TOKEN.

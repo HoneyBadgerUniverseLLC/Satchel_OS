@@ -2512,7 +2512,7 @@ bool sys_output_captured(void) {
 #ifdef PICO_CYW43_SUPPORTED
 #define NET_COMMAND_LIST(X) \
     X("wifi", "net") X("ping", "net") X("ifconfig", "net") X("ntp", "net") X("dns", "net") \
-    X("fetch", "net") X("web", "net") X("navigator", "net") X("wget", "net") X("radio", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
+    X("fetch", "net") X("web", "net") X("navigator", "net") X("rconsole", "net") X("wget", "net") X("radio", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
     X("telnet", "net") X("mpkg", "net") X("depot", "net") \
     X("hbdir", "net") X("hbcat", "net") X("commander2", "net") X("hblink", "net") X("hbget", "net") X("hbput", "net") \
     X("hblife", "net") X("hblifework", "net")
@@ -3650,6 +3650,7 @@ static void dispatch_single_no_glob(char *line) {
     else if (!strcmp(line, "fetch"))      net_app_fetch(arg);
     else if (!strcmp(line, "web"))        net_app_web(arg);
     else if (!strcmp(line, "navigator"))  net_app_navigator(arg);
+    else if (!strcmp(line, "rconsole")) { if (!net_app_rconsole(arg)) _last_exit = 1; }
     else if (!strcmp(line, "wget"))       net_app_wget(arg);
     else if (!strcmp(line, "radio"))      media_radio_play(arg);
     else if (!strcmp(line, "weather"))    net_app_weather(arg);
