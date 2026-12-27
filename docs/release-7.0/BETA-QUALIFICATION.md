@@ -47,7 +47,7 @@ source revisions, test scope, cleanup and remaining limitations.
   preemptive. Power Manager changes session display policy, not CPU
   voltage/clock or radio/SD power.
 - Owner confirmed physical dim/wake and keyboard separately from USB-driven
-  and controller-reported checks; final firmware cold boot remains separate.
+  and controller-reported checks; final firmware cold boot passed.
 - Final major line: no new feature roadmap beyond 7.0. Beta focuses on
   defects, compatibility and reliability. Preserve 6.x as maintenance.
 - Do not tag, merge or publish until the owner authorizes Beta.
@@ -61,5 +61,12 @@ Heap: 83,496 bytes free (43,624 minimum), zero fragmentation; stack high-water
 7,972 / 16,384 bytes. Keyboard controller reported zero failed polls and
 recoveries. Original CA retained, normal display profile restored, Wi-Fi
 disconnected. Owner-confirmed physical dim/wake and keyboard passed on the
-earlier Power Manager candidate. Final exact-candidate cold boot is pending;
-no Beta publication yet.
+earlier Power Manager candidate. On 2026-12-27 the owner disconnected USB and
+performed a physical cold boot; exact candidate build 17:41:34 UTC reported
+53 seconds uptime (previous observation 2,275 seconds), initialized SD with
+valid boot signature and mounted FAT geometry, keyboard zero failed polls
+and recoveries, normal display policy at 128/255 with reset counters, free
+heap 83,496 bytes (zero fragmentation), stack high-water 5,644 / 16,384 bytes,
+and zero open handles. Original CA present, temporary CA absent, no RAM tasks
+or reminders, Wi-Fi disconnected. Final cold boot PASS. The PicoCalc
+qualification gate is complete; Beta publication remains unrequested.
