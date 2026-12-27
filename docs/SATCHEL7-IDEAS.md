@@ -186,3 +186,13 @@ text retrieval, status handling, malformed/oversized response refusal and
 TLS truncation rejection. The temporary test trust anchor was verified
 and removed, and HTTPS/Gopher regressions passed. See the hardware
 qualification log; this is not a release gate for the remaining roadmap.
+
+### Alpha update — selectable Navigator links
+
+The Pico 2 W passed the complete USB-driven Gopher, HTTPS and Gemini
+selectable-link matrix on the CI-verified `39ee23e` build. This includes
+deliberate confirmation/cancellation, relative paths and queries,
+explicit redirects, twelve-link bounds, malformed responses and stale
+link refusal. The temporarily faulted keyboard controller recovered;
+physical-key/LCD observation, repeated cold boots and full SD integrity
+remain separate gates. See the hardware qualification log. No release.
