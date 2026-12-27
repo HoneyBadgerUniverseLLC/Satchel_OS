@@ -159,3 +159,14 @@ for exact evidence and remaining gates. No 7.0 release or merge; 6.x remains
 maintenance-only. The Depot retro-entry services are still LAN prototypes.
 Gemini, further Navigator navigation, online curated package delivery and
 the later roadmap milestones remain development/qualification work.
+
+### Alpha update — Depot online delivery
+
+The real approved 7.0 manifest is available for certificate-verified
+machine delivery. Alpha 2 passed cache readback, HTTPS install, update,
+wrong SHA/unsupported ABI refusal preserving original bytes, invalid
+catalogue refusal, plain HTTP refusal, approved empty manifest refresh,
+removal and cleanup on the physical Pico 2 W. See the hardware
+qualification log and [Depot instructions](SATCHEL-DEPOT.md). The
+upgrade artifact label correction is under separate CI qualification.
+No approved packages have been submitted/published.
