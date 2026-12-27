@@ -10,9 +10,15 @@ Released December 27, 2026. Satchel/OS 7.0 is the final planned major release; f
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer for writing, programming, organizing files and getting things done. It boots into RASH (Ratel Shell); type `startx` for the keyboard-operated Burrows Micro desktop.
 
-**[Download Satchel/OS 7.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0)** · [User guide](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/USER_GUIDE.md) · [Installation](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/INSTALL.md) · [Command reference](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/COMMANDS.md) · [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
+**[Download Satchel/OS 7.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0)** · [User guide](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/USER_GUIDE.md) · [Installation](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/INSTALL.md) · [Command reference](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/COMMANDS.md) · [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
 [7.0 release notes](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-RELEASE-NOTES.md) · [Qualification](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) · [Build source](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-BUILD-SOURCE.md) · [Previous 6.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0)
+
+## Start here
+
+[**Satchel/OS 7 Handbook**](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/HANDBOOK.md) is the current user and technical documentation, including the correct firmware download links, practical 7.0 workflows, command reference and recovery guide. Original release records remain pinned to v7.0.0.
+
+[Offline documentation ZIP](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip) · [SHA-256 checksum](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip.sha256).
 
 ## What's included
 
@@ -32,16 +38,18 @@ The retro services are currently LAN-only; no public endpoint is advertised. See
 
 ## Getting started
 
-1. Back up your files and choose the UF2 for your board: `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`.
+1. Follow the [Quick Start](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/INSTRUCTIONS.md). Back up your files and choose the UF2 for your board: `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`.
 2. Verify the published SHA256SUMS, hold BOOTSEL while connecting USB and copy the matching image.
-3. Use a FAT16 or FAT32 SD card for persistent data. The optional [7.0 SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-SD.zip) can be copied without overwriting personal files.
-4. Try `help`, `dashboard`, `edit -f /NOTES.TXT` or `startx`.
+3. Use a FAT16 or FAT32 SD card for persistent data. The optional [7.0 SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-SD.zip) can be copied without overwriting personal files. Prefer the current handbook rather than the historical manuals bundled in that ZIP.
+4. Try `help`, `dashboard`, `edit -f /NOTES.TXT` or `startx`. First-time Pico 2 W owners may require [Wi-Fi provisioning](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/WIFI.md).
 
 Pico 2 W passed physical qualification, cold boot, file integrity and network testing. Pico and Pico 2 passed build and size checks only. All five firmware/quality CI jobs passed, plus the local regression suite and additional parser stress tests. See the [qualification record](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) for the scope and limitations.
 
 ## Source and maintenance
 
-The [v7.0.0 tag](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/v7.0.0) is the matching released source; firmware downloads and corresponding source/toolchain archives are on the [release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0). The [7.0 branch](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/develop/satchel-7.0) is the maintenance line for this release. Earlier versions are retained. This landing page does not imply that earlier source on main was replaced with 7.0.
+The [v7.0.0 tag](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/v7.0.0) is the matching released source; firmware downloads and corresponding source/toolchain archives are on the [release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0). The [7.0 branch](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/develop/satchel-7.0) is the maintenance line for this release. Earlier versions are retained. This landing page describes the released 7.0 product; the historical firmware source on main is not 7.0. Use the tag for the exact released source or the 7.0 maintenance branch for current fixes and manuals.
+
+For development and contributor guidance see the [technical reference](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/TECHNICAL_REFERENCE.md) and [contributor guide](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/CONTRIBUTING.md).
 
 Original Satchel/OS code is [GPL-3.0-only](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/LICENSE). Earlier MIT grants and third-party terms remain in effect; see the [license notices](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/licenses/README.md). Listed under its former name Pico/OS in [Awesome PicoCalc](https://github.com/jblanked/awesome-pico-calc#community-projects).
 
