@@ -73,6 +73,11 @@ int  net_https_get(const char *host, uint16_t port, const char *path,
                    const char *ca_pem, size_t ca_len, char *buf, size_t cap,
                    int timeout_ms);
 
+/* Certificate-verified Gemini exchange; raw header and body, bounded by cap. */
+int net_gemini_get(const char *host, uint16_t port, const char *uri,
+                   const char *ca_pem, size_t ca_len, char *buf, size_t cap,
+                   int timeout_ms);
+
 /* Streaming HTTPS GET: the response body is delivered to `sink` in chunks as
    it arrives, so large downloads never sit in RAM. Return non-zero from the
    sink to abort the transfer. Returns the body length or -1. */

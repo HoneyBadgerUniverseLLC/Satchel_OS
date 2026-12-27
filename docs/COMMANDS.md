@@ -505,4 +505,23 @@ is a text reader, not a general browser or full XML parser.
 Gopher accepts printable selectors (including percent-encoded spaces);
 control characters, credentials, unsupported/binary item types, queries
 and URL fragments are refused. Menu items are displayed as text, not
-executed or automatically requested. Gemini is planned, not implemented.
+executed or automatically requested.
+
+| Command | Purpose |
+| --- | --- |
+| `navigator gemini://HOST[:PORT]/PATH` | Certificate-verified Gemini text and Gemtext, port 1965 by default, manual links and queries |
+
+Gemini uses TLS with hostname and certificate validity verification, and
+requires a set clock. It reads `/GEMINI.CRT` first if present, otherwise
+`/CA.CRT`; use a trusted PEM CA or explicitly trusted capsule certificate
+that verifies the destination hostname. Obtain it through a trusted
+channel; self-signed certificates are not silently accepted. An invalid
+Gemini-specific trust file fails closed, not back to HTTPS trust. No
+automatic TOFU, redirects, client identities, sensitive input or uploads.
+Text is shown as plain, ASCII-safe text with link markup intact. Only
+text/gemini and text/plain are displayed; binary content is refused.
+The local URI limit is 383 bytes, response limit 8191 bytes including
+the status line, META limit 1024 bytes, and TLS exchange deadline 20 s
+after DNS/connect. A TLS close notification is required to accept a
+complete response. Queries may be entered manually as URI-encoded text;
+unescaped controls, credentials and fragments are rejected.

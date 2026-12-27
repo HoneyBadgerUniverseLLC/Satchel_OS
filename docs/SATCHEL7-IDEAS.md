@@ -170,3 +170,14 @@ removal and cleanup on the physical Pico 2 W. See the hardware
 qualification log and [Depot instructions](SATCHEL-DEPOT.md). The
 upgrade artifact label correction is under separate CI qualification.
 No approved packages have been submitted/published.
+
+### Alpha update — Navigator Gemini
+
+Navigator now supports bounded, explicitly invoked Gemini text reads over
+certificate-verified TLS. The optional /GEMINI.CRT trust anchor replaces
+/CA.CRT only for Gemini; no automatic trust-on-first-use, redirects,
+credentials, or binary downloads. A complete authenticated TLS close is
+required and both status metadata and the 8 KiB response are bounded.
+Manual links and encoded non-sensitive queries are supported; clickable
+navigation and physical qualification remain pending. HTTPS and Gopher
+retain their existing behavior.

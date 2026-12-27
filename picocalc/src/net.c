@@ -944,10 +944,10 @@ static int _https_recv(void *ctx, unsigned char *buf, size_t len) {
    in full. */
 #define _HTTPS_TERM "\r\n\r\n"
 
-static int _net_https_fetch_impl(const char *host, uint16_t port, const char *path,
-                                 const char *ca_pem, size_t ca_len, char *buf,
-                                 size_t cap, net_sink_fn sink, void *sink_ctx,
-                                 int timeout_ms) {
+static int _net_tls_fetch_impl(const char *host, uint16_t port, const char *path,
+                               const char *ca_pem, size_t ca_len, char *buf,
+                               size_t cap, net_sink_fn sink, void *sink_ctx,
+                               int timeout_ms, bool gemini) {
     if (!host || !*host || !path || !ca_pem || ca_len == 0 || timeout_ms <= 0)
         return -1;
     if (!sink && (!buf || cap < 2)) return -1;
@@ -1014,12 +1014,19 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
     stage = "certificate verification";
     if (mbedtls_ssl_get_verify_result(&ssl) != 0) goto cleanup;
     NET_TRACE("HTTPS diagnostic: certificate verified\n");
-    stage = "HTTP request";
+    stage = gemini ? "Gemini request" : "HTTP request";
 
     char req[512];
-    int req_len = snprintf(req, sizeof req,
-        "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n"
-        "User-Agent: SatchelOS/1.0\r\n\r\n", path, host);
+    int req_len;
+    if (gemini) {
+        if (strncmp(path, "gemini://", 9) || strchr(path, '\r') || strchr(path, '\n'))
+            goto cleanup;
+        req_len = snprintf(req, sizeof req, "%s\r\n", path);
+    } else {
+        req_len = snprintf(req, sizeof req,
+            "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n"
+            "User-Agent: SatchelOS/1.0\r\n\r\n", path, host);
+    }
     if (req_len <= 0 || (size_t)req_len >= sizeof req) goto cleanup;
 
     size_t sent = 0;
@@ -1036,10 +1043,10 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
         } else goto cleanup;
     }
 
-    stage = "HTTP response";
+    stage = gemini ? "Gemini response" : "HTTP response";
     uint8_t chunk[512];
     size_t total = 0;
-    bool body_started = false;
+    bool body_started = gemini; /* Gemini caller validates the raw header. */
     size_t matched = 0, header_len = 0;
     static char header[2048];
     while (true) {
@@ -1087,7 +1094,11 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
             continue;
         }
         if (n == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) break;
-        if (n == 0 || n == MBEDTLS_ERR_SSL_CONN_EOF) break;
+        if (n == 0 || n == MBEDTLS_ERR_SSL_CONN_EOF) {
+            /* Gemini has no Content-Length; require authenticated end of body. */
+            if (gemini) goto cleanup;
+            break;
+        }
         if (n == MBEDTLS_ERR_SSL_WANT_READ || n == MBEDTLS_ERR_SSL_WANT_WRITE) {
             if (absolute_time_diff_us(get_absolute_time(), deadline) < 0)
                 goto cleanup;
@@ -1103,7 +1114,7 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
     ssl_ready = true;
 
 cleanup:
-    if (result < 0) NET_TRACE("HTTPS diagnostic: stage=%s rc=%d\n", stage, tls_rc);
+    if (result < 0) NET_TRACE("%s diagnostic: stage=%s rc=%d\n", gemini ? "Gemini" : "HTTPS", stage, tls_rc);
     if (ssl_ready) (void)mbedtls_ssl_close_notify(&ssl);
     mbedtls_ssl_free(&ssl);
     mbedtls_ssl_config_free(&conf);
@@ -1117,16 +1128,16 @@ cleanup:
 static int _net_https_get_impl(const char *host, uint16_t port, const char *path,
                                const char *ca_pem, size_t ca_len, char *buf,
                                size_t cap, int timeout_ms) {
-    return _net_https_fetch_impl(host, port, path, ca_pem, ca_len, buf, cap,
-                                 NULL, NULL, timeout_ms);
+    return _net_tls_fetch_impl(host, port, path, ca_pem, ca_len, buf, cap,
+                               NULL, NULL, timeout_ms, false);
 }
 
 static int _net_https_get_stream_impl(const char *host, uint16_t port, const char *path,
                                       const char *ca_pem, size_t ca_len,
                                       net_sink_fn sink, void *sink_ctx,
                                       int timeout_ms) {
-    return _net_https_fetch_impl(host, port, path, ca_pem, ca_len, NULL, 0,
-                                 sink, sink_ctx, timeout_ms);
+    return _net_tls_fetch_impl(host, port, path, ca_pem, ca_len, NULL, 0,
+                               sink, sink_ctx, timeout_ms, false);
 }
 
 /*
@@ -1155,7 +1166,8 @@ typedef enum {
     NET_RPC_TCP_CLOSE,
     NET_RPC_HTTP_GET,
     NET_RPC_HTTPS_GET,
-    NET_RPC_HTTPS_STREAM
+    NET_RPC_HTTPS_STREAM,
+    NET_RPC_GEMINI_GET
 } _net_rpc_op_t;
 
 typedef struct {
@@ -1256,6 +1268,11 @@ static void _net_rpc_dispatch(void *context) {
         rpc->result_int = _net_https_get_stream_impl(rpc->s1, rpc->u16, rpc->s2,
                                                       rpc->s3, rpc->size2,
                                                       rpc->sink, rpc->p1, rpc->i1);
+        break;
+    case NET_RPC_GEMINI_GET:
+        rpc->result_int = _net_tls_fetch_impl(rpc->s1, rpc->u16, rpc->s2,
+                                             rpc->s3, rpc->size2, (char *)rpc->p1,
+                                             rpc->size1, NULL, NULL, rpc->i1, true);
         break;
     }
 }
@@ -1461,6 +1478,21 @@ int net_https_get_stream(const char *host, uint16_t port, const char *path,
         .op = NET_RPC_HTTPS_STREAM, .s1 = host, .s2 = path, .s3 = ca_pem,
         .p1 = sink_ctx, .sink = sink, .u16 = port, .size2 = ca_len,
         .i1 = timeout_ms
+    };
+    core1_call(_net_rpc_dispatch, &rpc);
+    return rpc.result_int;
+}
+
+/* One verified, bounded Gemini response including the status header. */
+int net_gemini_get(const char *host, uint16_t port, const char *uri,
+                   const char *ca_pem, size_t ca_len, char *buf, size_t cap,
+                   int timeout_ms) {
+    if (core1_is_worker())
+        return _net_tls_fetch_impl(host, port, uri, ca_pem, ca_len, buf, cap,
+                                   NULL, NULL, timeout_ms, true);
+    _net_rpc_t rpc = {
+        .op = NET_RPC_GEMINI_GET, .s1 = host, .s2 = uri, .s3 = ca_pem,
+        .p1 = buf, .u16 = port, .size1 = cap, .size2 = ca_len, .i1 = timeout_ms
     };
     core1_call(_net_rpc_dispatch, &rpc);
     return rpc.result_int;

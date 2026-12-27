@@ -859,9 +859,86 @@ void net_app_web(const char *arg) {
     memset(web_response, 0, (size_t)n);
 }
 
-/* Satchel Navigator builds on the existing verified HTTPS reader. Gopher
- * is explicitly unencrypted; only text and menu requests are supported. */
+/* Gemini reuses the existing CA buffer and TLS transport. A separate
+ * explicitly installed trust anchor permits private/self-signed capsules
+ * without changing HTTPS trust or accepting a certificate automatically. */
+static void navigator_gemini(const char *arg) {
+    navigator_gemini_t url;
+    if (!navigator_gemini_parse(arg, &url)) {
+        sys_print("Gemini: invalid or overlong URL; no request sent\n");
+        return;
+    }
+    if (!net_is_connected()) {sys_print("Gemini: connect WiFi first\n");return;}
+    if (!sys_rtc_is_set()) {
+        sys_print("Gemini: set the clock with date or ntp first\n");
+        return;
+    }
+    fat_file_t file;
+    fat_result_t status = fat_open("/GEMINI.CRT", &file);
+    const char *anchor = "/GEMINI.CRT";
+    if (status == FAT_ERR_NOTFOUND) {
+        anchor = HTTPS_CA_FILE;
+        status = fat_open(anchor, &file);
+    }
+    if (status != FAT_OK || !file.size || file.size > HTTPS_CA_MAX) {
+        sys_print("Gemini: install a trusted PEM CA at /GEMINI.CRT or /CA.CRT\n");
+        return;
+    }
+    int32_t len = fat_read(&file, _https_ca_pem, HTTPS_CA_MAX);
+    if (len <= 0 || (uint32_t)len != file.size) {
+        sys_print("Gemini: could not read trust anchor\n");
+        return;
+    }
+    _https_ca_pem[len] = 0;
+    sys_print("Gemini: certificate verification with ");
+    sys_print(anchor);
+    sys_putchar('\n');
+    int n = net_gemini_get(url.host, url.port, url.uri,
+                           _https_ca_pem, (size_t)len, web_response,
+                           sizeof web_response, 20000);
+    navigator_gemini_reply_t reply;
+    if (n < 0) {
+        sys_print("Gemini: verified request failed, incomplete TLS close or 8 KiB limit\n");
+    } else if (!navigator_gemini_reply(web_response, (size_t)n, &reply)) {
+        sys_print("Gemini: invalid response header\n");
+    } else {
+        char line[32];
+        snprintf(line, sizeof line, "Gemini status %02u: ", reply.status);
+        sys_print(line);
+        const char *meta = web_response + reply.meta_at;
+        web_print_text(meta, meta + reply.meta_len, true);
+        sys_putchar('\n');
+        const char *body = web_response + reply.body_at;
+        size_t body_len = (size_t)n - reply.body_at;
+        if (reply.status / 10 == 2) {
+            if (!navigator_gemini_text_type(meta, reply.meta_len))
+                sys_print("Gemini: unsupported media type; text only\n");
+            else if (memchr(body, 0, body_len))
+                sys_print("Gemini: binary response rejected\n");
+            else {
+                if (body_len >= 3 && !memcmp(body, "\xef\xbb\xbf", 3)) body += 3;
+                web_print_text(body, web_response + n, false);
+                sys_putchar('\n');
+            }
+        } else if (reply.status == 11) {
+            sys_print("Gemini: sensitive input unsupported; nothing sent\n");
+        } else if (reply.status / 10 == 1) {
+            sys_print("Gemini: input requested; enter an encoded query manually\n");
+        } else if (reply.status / 10 == 3) {
+            sys_print("Gemini: redirect not followed; enter destination manually\n");
+        } else if (reply.status / 10 == 6) {
+            sys_print("Gemini: client certificates unsupported\n");
+        }
+    }
+    memset(web_response, 0, sizeof web_response);
+}
+
+/* Satchel Navigator: verified HTTPS/Gemini and explicit unencrypted Gopher. */
 void net_app_navigator(const char *arg) {
+    if (arg && !strncmp(arg, "gemini://", 9)) {
+        navigator_gemini(arg);
+        return;
+    }
     if (arg && !strncmp(arg, "https://", 8)) {
         char request[384];
         int n = snprintf(request, sizeof request, "text %s", arg);
@@ -873,8 +950,9 @@ void net_app_navigator(const char *arg) {
     if (!navigator_gopher_parse(arg, &url)) {
         sys_print("Satchel Navigator: navigator https://HOST/PATH\n"
                   "  navigator gopher://HOST[:PORT]/[0|1]SELECTOR\n"
-                  "HTTPS verified; Gopher unencrypted, text/menu only.\n"
-                  "Gemini is planned. No automatic link following.\n");
+                  "  navigator gemini://HOST[:PORT]/PATH\n"
+                  "HTTPS/Gemini verified; Gopher unencrypted. Text only.\n"
+                  "Gemini trust: /GEMINI.CRT or /CA.CRT. No automatic links.\n");
         return;
     }
     if (!net_is_connected()) {sys_print("navigator: connect WiFi first\n");return;}
