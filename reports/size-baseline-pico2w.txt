@@ -1,2 +1,2 @@
-   text	   data	    bss	    dec	    hex	filename
- 878872	      0	 343188	1222060	 12a5ac	v5.0.0/pico2_w/PicoOS.elf
+flash(text+data)	data(already included)	ram(bss+data)	dec	hex	filename
+ 923316	0	352664	1275980	13784c	7.0-alpha/12cfa26/CI-52144966127

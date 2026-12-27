@@ -4,7 +4,7 @@
 #
 # Thresholds:
 #   MAX_TEXT_GROWTH_PCT  allowed .text+data growth (default 5%)
-#   MAX_BSS_GROWTH_PCT   allowed .bss growth (default 5%)
+#   MAX_BSS_GROWTH_PCT   allowed .bss+data growth (default 5%)
 #   ABS_SLACK            absolute byte slack (default 2048)
 #
 # Usage: size_gate.sh [pico] [pico2] [pico2w]
@@ -93,11 +93,11 @@ for target in "${TARGETS[@]}"; do
     baseline="reports/size-baseline-$target.txt"
     if [[ -f "$baseline" ]]; then
         read -r btext bdata bbss _ _ < <(awk 'NR==2 {print $1, $2, $3, $4, $5}' "$baseline")
-        if ! awk -v cur="$text" -v base="$btext" -v pct="$MAX_TEXT_GROWTH_PCT" \
+        if ! awk -v cur="$flash" -v base="$((btext + bdata))" -v pct="$MAX_TEXT_GROWTH_PCT" \
             -v slack="$ABS_SLACK" 'BEGIN { exit !(cur <= base + base * pct / 100 + slack) }'; then
             status="${status:+$status, }TEXT REGRESSION"
         fi
-        if ! awk -v cur="$bss" -v base="$bbss" -v pct="$MAX_BSS_GROWTH_PCT" \
+        if ! awk -v cur="$ram" -v base="$((bbss + bdata))" -v pct="$MAX_BSS_GROWTH_PCT" \
             -v slack="$ABS_SLACK" 'BEGIN { exit !(cur <= base + base * pct / 100 + slack) }'; then
             status="${status:+$status, }BSS REGRESSION"
         fi

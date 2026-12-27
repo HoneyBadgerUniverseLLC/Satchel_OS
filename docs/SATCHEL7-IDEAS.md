@@ -300,3 +300,12 @@ clang-tidy passed. The existing local LLVM wrapper used only the prior
 Forth warning suppression; CI settings remain unchanged. Exact firmware
 builds and real-device authentication/rejection tests remain gates.
 See [Remote Console usage and qualification](SATCHEL7-REMOTE-CONSOLE.md).
+
+Power Manager automated hardware qualification passed on the CI-green
+`12cfa26` candidate, including controller-reported Burrows and Task
+Manager dim/wake, fixed clock, scheduler, disabled dimming and restored
+settings. Physical display/keyboard observation remains a separate
+gate. See [hardware qualification](qualification/7.0-ALPHA-HARDWARE.md).
+The next Remote Console CI build uses the measured passing 7.0 Pico 2 W
+size reference; the normal percentage tolerances and hard memory limits
+remain enforced.
