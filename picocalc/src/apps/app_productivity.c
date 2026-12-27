@@ -1279,7 +1279,7 @@ static bool records_fields(const char *date, const char *kind, const char *usd,
 
 static bool records_valid(const char *buf, size_t n) {
     size_t head = sizeof records_header - 1;
-    if (n < head || memcmp(buf, records_header, head)) return false;
+    if (n < head || memcmp(buf, records_header, head) != 0) return false;
     for (size_t p = head; p < n;) {
         const char *end = memchr(buf+p, '\n', n-p);
         char row[128];
