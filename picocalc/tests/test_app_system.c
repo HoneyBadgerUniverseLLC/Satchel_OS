@@ -4,6 +4,8 @@
 #include "apps/app_internal.h"
 #include "fat.h"
 #include "core/datetime.h"
+#include "core/jobs.h"
+#include "apps.h"
 #include "lcd.h"
 #include "mock_apps.h"
 #include "mock_lcd.h"
@@ -33,6 +35,40 @@ void test_app_system(void) {
     CHECK(strstr(mock_lcd_captured_row(0), "Burrows Micro") != NULL);
     CHECK(strstr(mock_lcd_captured_row(1), "82%") != NULL);
     CHECK(strstr(mock_lcd_captured_row(4), ">[B]") != NULL);
+    /* The Burrows Activity shortcut enters the manager without launching an app.
+       Pausing and cancelling use the same queue as shell controls. */
+    reset_app();
+    task_queue_t *queue = task_system_queue();
+    *queue = (task_queue_t){0};
+    ui_notify(NULL);
+    uint32_t due = task_reminder(queue, UINT32_MAX - 999u, 1, 1, "QA due");
+    mock_apps_push_key(-1);
+    mock_apps_push_key(27);
+    app_dashboard("burrows");
+    CHECK_EQ(task_find(queue, due)->state, TASK_DONE);
+    CHECK_STR_EQ(ui_notice(), "QA due");
+    CHECK_EQ(task_clear_finished(queue), 1);
+    ui_notify(NULL);
+    uint32_t id = task_reminder(queue, 0, 60, 2, "QA reminder");
+    mock_apps_push_key('a');
+    mock_apps_push_key('p');
+    mock_apps_push_key(27);
+    mock_apps_push_key(27);
+    app_dashboard("burrows");
+    CHECK_EQ(task_find(queue, id)->state, TASK_PAUSED);
+    CHECK_EQ(mock_apps_pending_keys(), 0);
+    mock_apps_push_key('p');
+    mock_apps_push_key('c');
+    mock_apps_push_key(27);
+    app_task_manager();
+    CHECK_EQ(task_find(queue, id)->state, TASK_CANCELLED);
+    CHECK(strstr(mock_lcd_captured_row(0), "Task Scheduler") != NULL);
+    mock_apps_push_key('x');
+    mock_apps_push_key(27);
+    app_task_manager();
+    CHECK(task_find(queue, id) == NULL);
+    CHECK_EQ(mock_apps_pending_keys(), 0);
+
     /* Status is below the header; a letter shortcut dispatches its app. */
     reset_app();
     mock_apps_push_key('b');

@@ -30,14 +30,16 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `hbdir HOST:PORT/h/ROOM PEER` | Show an incoming HB Link offer and its verification details. |
 | `hbcat HOST:PORT/h/ROOM` | List an HB Link v1 or v2 catalog (Pico 2 W). |
 | `commander2 HOST:PORT/h/ROOM DIR` | Compare by name, size and SHA-256; preview and confirm verified missing-file pull/push/sync with v2 (Pico 2 W). |
-| `startx` | Open Burrows Micro. Tab reopens recent apps. Esc returns to RASH. |
+| `startx` | Open Burrows Micro. Tab reopens recent apps, A opens the task manager. Esc returns to RASH. |
 | `bg cp SOURCE NEWFILE` | Queue one new SD file up to 16 KiB. Any write or remount invalidates the pending copy. |
 | `fg copy` | Follow the copy. Esc pauses, Ctrl-C cancels. |
 | `bg copy` | Resume a paused copy. Use `kill copy` to cancel. |
 | `remind SECONDS TEXT` | Schedule a shell reminder (1–86400 seconds, 47 bytes maximum) |
-| `jobs` | List pending reminders and seconds remaining |
+| `jobs` | List legacy jobs and scheduled task states |
 | `ps` | Alias for jobs |
 | `kill ID` | Cancel a pending reminder by number |
+| `schedule` | List, add once/repeating reminders or bounded read-only hashes, pause, resume, cancel or clear finished tasks. |
+| `taskmgr` | Open the Task Scheduler activity screen. |
 | `version`                  | Print firmware version, build timestamp, project URL   |
 | `uname [-a]`               | OS name; with `-a` adds hardware/build details         |
 | `sysinfo`                  | Live core, heap minimum/fragmentation, stack high-water, open handles, SD throughput, and battery-gauge diagnostics |

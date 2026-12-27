@@ -215,3 +215,27 @@ physical keyboard tests on the second cold boot. These close the
 outstanding checks for this candidate, not qualification of future
 roadmap additions or a final release. The intermittent peripheral
 fault's root cause is still unconfirmed.
+
+
+### Milestone 4 — first Task Scheduler / Burrows activity increment
+
+Added six volatile scheduler slots for one-shot and finite recurring
+reminders and delayed read-only SHA-256 jobs (64 KiB/file, one 512-byte
+read per service turn, round-robin). Explicit controls pause, resume,
+cancel and clear terminal tasks; writes, remounts and read errors fail
+hashes closed. RASH, idle Burrows Micro and its A activity screen share
+the queue; the existing opt-in editor service hook also advances it.
+The earlier reminder, copy and NTP commands remain compatible.
+No arbitrary script dispatch, persistent schedules, unattended writes,
+background GPIO or suspended foreground app contexts in this increment.
+Those are separate scope and resource gates; hardware qualification is
+pending CI.
+
+Local qualification: 14,427 ASan/UBSan host checks, zero failures;
+complete quality suite, portable clang-tidy, formatting, installer and
+starter-pack checks passed. Apple Clang ASan stalled before main on this
+host; LLVM 23 succeeded with a local-only suppression for its new
+unused-but-set-global diagnostic in the unchanged Forth code. CI flags
+are unchanged. Local ARM toolchain lacks newlib headers/libraries;
+exact three-target builds, size gates and full static analysis await CI.
+No new firmware has been flashed or released.

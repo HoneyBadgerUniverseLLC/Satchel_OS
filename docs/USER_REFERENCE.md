@@ -1098,6 +1098,50 @@ Reminders appear on the display and serial console. Delivery waits until
 the shell is polling and the previous notice has cleared. A running app
 can delay a reminder. A reboot clears the queue.
 
+### Task Scheduler and Burrows activity (7.0)
+
+The new scheduler is separate from the existing `remind` and background copy
+commands. It has six RAM-only slots, including finished tasks. It does
+not execute shell commands or write files in the background.
+
+```text
+schedule after 30 Check the backup
+schedule every 60 5 Stretch break
+schedule hash 5 /BACKUP.ZIP
+schedule list
+schedule pause 2
+schedule resume 2
+schedule cancel 2
+schedule clear
+taskmgr
+```
+
+Delays/intervals are 1–86,400 seconds, repeat count 1–64, and reminder
+text 1–47 printable ASCII characters. Each repeat is scheduled relative
+to actual delivery, so a blocked foreground app cannot cause a catch-up
+burst. Pausing freezes the remaining delay. Hash jobs accept an
+existing absolute SD file path up to 95 printable ASCII characters and
+a file of at most 64 KiB. Multiple hash jobs advance round-robin, one
+512-byte read per service turn. Any filesystem write, remount or read
+failure aborts the affected hash; no automatic retry. An external card
+replacement without remount is not supported. Use the completed SHA-256
+as a value to compare against a known-good digest, not as proof of the
+file's authenticity by itself.
+
+`schedule list` or `jobs` shows state, progress and completed digest.
+`taskmgr` or A at the Burrows Micro desktop opens the activity screen.
+Use arrows or j/k to select, P to pause/resume, C to cancel, X to clear
+finished jobs, Esc to return. Completed/cancelled/failed slots must be
+cleared to free capacity. Scheduler IDs are separate from legacy
+reminder IDs: use `schedule cancel ID`, not `kill ID`.
+
+Tasks run cooperatively at shell and idle Burrows desktop/activity
+safe points (and the optional `services on` line-editor idle hook).
+Foreground input always belongs to the active program. Other apps may
+block progress, and the desktop's recent-app list reopens apps rather
+than suspending their execution state. No new scheduler state survives
+reboot. Legacy background copy/NTP behavior remains unchanged.
+
 ## More on 4.0
 
 At the RASH prompt type `startx`. Use B to browse files, H for the launcher, Tab for recent apps and Esc to return. The [4.0 test notes](release-4.0/RELEASE-NOTES.md) cover cooperative jobs, running editor buffers, media conversion, board compatibility, installation and rollback.

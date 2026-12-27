@@ -907,6 +907,7 @@ static void cmd_help(const char *arg) {
         out_role(UI_ACCENT, "[apps]");
         out_str("    notes journal todo planner habits bookmarks\n");
         out_str("          startx services jobs ps fg bg kill remind\n");
+        out_str("          schedule taskmgr\n");
         out_str("          calc basic tcc forth pilot home dashboard sysmon\n");
         out_str("          head tail grep sort wc cut rev tr sed md find hexdump\n");
         out_str("          games snake tetris galaga tessera piano mandelbrot paint sprite\n");
@@ -1157,10 +1158,101 @@ static void editor_services(void) {
         ui_notify(due.message);
         audio_alert(AUDIO_ALERT_REMINDER);
     }
+    app_task_service(false);
     if(!ui_fullscreen() && now-refreshed>=1000) {
         refreshed=now;
         _draw_status_bar();
     }
+}
+
+static unsigned schedule_list(bool show_empty) {
+    task_queue_t *q = task_system_queue();
+    unsigned count = 0;
+    for (unsigned i = 0; i < TASK_CAPACITY; ++i) {
+        const task_t *t = &q->slots[i];
+        if (t->state == TASK_EMPTY) continue;
+        ++count;
+        out_fmt("Task %lu %s %s ", (unsigned long)t->id,
+                t->kind == TASK_HASH ? "hash" : "reminder", task_state_name(t->state));
+        if (t->kind == TASK_HASH)
+            out_fmt("%lu/%lu bytes ", (unsigned long)t->offset, (unsigned long)t->file.size);
+        else
+            out_fmt("%lu left ", (unsigned long)t->remaining);
+        if (t->state == TASK_WAITING || t->state == TASK_PAUSED)
+            out_fmt("%lus ", (unsigned long)((task_left_ms(t, sys_time_ms()) + 999u) / 1000u));
+        out_fmt("%s\n", t->text);
+        if (t->kind == TASK_HASH && t->state == TASK_DONE) {
+            char digest[SHA256_HEX_SIZE];
+            sha256_hex(t->digest, digest);
+            out_fmt("  SHA-256 %s\n", digest);
+        } else if (t->state == TASK_FAILED) out_fmt("  Error: %s\n", fat_result_str(t->error));
+    }
+    if (!count && show_empty) out_str("No scheduled tasks.\n");
+    return count;
+}
+
+static bool schedule_number(const char **arg, uint32_t *value) {
+    const char *p = skip_ws(*arg);
+    uint32_t n = 0;
+    if (*p < '0' || *p > '9') return false;
+    do {
+        unsigned d = (unsigned)(*p++ - '0');
+        if (n > (UINT32_MAX - d) / 10u) return false;
+        n = n * 10u + d;
+    } while (*p >= '0' && *p <= '9');
+    if (*p && *p != ' ' && *p != '\t') return false;
+    *arg = skip_ws(p);
+    *value = n;
+    return true;
+}
+
+static void cmd_schedule(const char *arg) {
+    char op[16];
+    const char *p = next_token(arg ? arg : "", op, sizeof op);
+    p = skip_ws(p);
+    task_queue_t *q = task_system_queue();
+    if ((!*op || !strcmp(op, "list")) && !*p) {
+        (void)schedule_list(true);
+        return;
+    }
+    if (!strcmp(op, "clear") && !*p) {
+        out_fmt("Cleared %u finished tasks.\n", task_clear_finished(q));
+        return;
+    }
+    uint32_t n = 0;
+    if ((!strcmp(op, "pause") || !strcmp(op, "resume") || !strcmp(op, "cancel")) &&
+        schedule_number(&p, &n) && !*p) {
+        task_t *t = task_find(q, n);
+        bool ok = !strcmp(op, "pause") ? task_pause(t, sys_time_ms()) :
+                  !strcmp(op, "resume") ? task_resume(t, sys_time_ms()) : task_cancel(t);
+        if (ok) {
+            out_fmt("Task %lu %s.\n", (unsigned long)n, task_state_name(t->state));
+            return;
+        }
+        out_str("Task unavailable or state does not allow that action.\n");
+    } else if ((!strcmp(op, "after") || !strcmp(op, "every")) && schedule_number(&p, &n)) {
+        uint32_t count = 1;
+        if (!strcmp(op, "after") || schedule_number(&p, &count)) {
+            uint32_t id = task_reminder(q, sys_time_ms(), n, count, p);
+            if (id) {
+                out_fmt("Task %lu scheduled.\n", (unsigned long)id);
+                return;
+            }
+            out_str("schedule: invalid reminder or all six slots occupied; clear finished tasks.\n");
+        } else out_str("schedule: expected repeat count (1-64).\n");
+    } else if (!strcmp(op, "hash") && schedule_number(&p, &n)) {
+        uint32_t id;
+        fat_result_t r = task_hash(q, sys_time_ms(), n, p, &id);
+        if (r == FAT_OK) {
+            out_fmt("Task %lu hash scheduled (read-only).\n", (unsigned long)id);
+            return;
+        }
+        out_fmt("schedule hash: %s (absolute path, 64 KiB max; six slots)\n", fat_result_str(r));
+    } else {
+        out_str("schedule [list|after SECONDS TEXT|every SECONDS COUNT TEXT]\n");
+        out_str("schedule hash SECONDS /PATH | pause ID | resume ID | cancel ID | clear\n");
+    }
+    _last_exit = 1;
 }
 
 static void cmd_jobs(const char *name, const char *arg) {
@@ -1185,6 +1277,7 @@ static void cmd_jobs(const char *name, const char *arg) {
                     (unsigned long)((left + 999u) / 1000u), r->message);
             ++count;
         }
+        count += schedule_list(false);
         if (!count) out_str("No pending reminders.\n");
         return;
     }
@@ -2399,7 +2492,7 @@ bool sys_output_captured(void) {
     X("plan", "apps") X("clock", "time") X("cal", "time") \
     X("calendar", "time") X("basic", "apps") X("tcc", "apps") X("tinyc", "apps") X("script", "shell") \
     X("paint", "apps") X("sleep", "system") X("id", "system") X("true", "system") X("false", "system") \
-    X("fg", "system") X("bg", "system") X("services", "system") X("startx", "apps") X("remind", "system") X("jobs", "system") X("ps", "system") X("kill", "system") \
+    X("fg", "system") X("bg", "system") X("services", "system") X("schedule", "system") X("taskmgr", "system") X("startx", "apps") X("remind", "system") X("jobs", "system") X("ps", "system") X("kill", "system") \
     X("shutdown", "system") X("halt", "system") X("poweroff", "system") X("version", "system") \
     X("stopwatch", "apps") X("timer", "apps") X("pomodoro", "apps") X("screenshot", "system") \
     X("hbcapture", "system") \
@@ -3476,6 +3569,8 @@ static void dispatch_single_no_glob(char *line) {
 #endif
     }
     else if (!strcmp(line, "startx")) app_run("dashboard", "burrows");
+    else if (!strcmp(line, "schedule")) cmd_schedule(arg);
+    else if (!strcmp(line, "taskmgr")) app_task_manager();
     else if (!strcmp(line,"fg") || !strcmp(line,"bg") || !strcmp(line, "remind") || !strcmp(line, "jobs") ||
              !strcmp(line, "ps") || !strcmp(line, "kill")) cmd_jobs(line, arg);
     else if (!strcmp(line, "version"))   cmd_version();
@@ -4110,6 +4205,7 @@ int main(void) {
             audio_alert(AUDIO_ALERT_REMINDER);
             printf("\r\nReminder %lu: %s\r\n", (unsigned long)due.id, due.message);
         }
+        if (!_screensaver_active) app_task_service(true);
         audio_service_poll();
 #ifdef PICO_CYW43_SUPPORTED
         if (!core1_is_running()) net_poll();

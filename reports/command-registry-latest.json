@@ -656,6 +656,10 @@
     "source": "shell completion"
   },
   {
+    "name": "schedule",
+    "source": "shell completion"
+  },
+  {
     "name": "screenshot",
     "source": "shell completion"
   },
@@ -765,6 +769,10 @@
   },
   {
     "name": "tail",
+    "source": "shell completion"
+  },
+  {
+    "name": "taskmgr",
     "source": "shell completion"
   },
   {

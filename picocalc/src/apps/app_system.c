@@ -13,6 +13,7 @@
 #include "audio.h"
 #include "core/clockface.h"
 #include "core/datetime.h"
+#include "core/jobs.h"
 #ifdef PICO_CYW43_SUPPORTED
 #include "netapps.h"
 #include "net.h"
@@ -44,6 +45,98 @@ static void system_row(int row, const char *text, ui_role_t role) {
     memset(line + 1 + len, ' ', (size_t)(LCD_COLS - 1 - len));
     line[LCD_COLS] = '\0';
     lcd_draw_str(0, (uint16_t)(row * LCD_CHAR_H), line, ui_color(role), ui_bg());
+}
+
+/* Only the foreground loop owns input. The scheduler advances one bounded
+   task at a time and never dispatches arbitrary shell commands. */
+void app_task_service(bool announce) {
+    task_t *t = task_poll(task_system_queue(), sys_time_ms(), !ui_notice());
+    if (!t) return;
+    if (t->kind == TASK_REMINDER) {
+        ui_notify(t->text);
+        audio_alert(AUDIO_ALERT_REMINDER);
+        if (announce) printf("\r\nTask %lu: %s\r\n", (unsigned long)t->id, t->text);
+    } else if (t->state == TASK_DONE || t->state == TASK_FAILED) {
+        char message[48];
+        snprintf(message, sizeof message, "Task %lu hash %s", (unsigned long)t->id,
+                 t->state == TASK_DONE ? "complete" : "failed");
+        if (!ui_notice()) ui_notify(message);
+        if (announce) printf("\r\n%s\r\n", message);
+    }
+}
+
+static void task_manager_draw(unsigned selected) {
+    task_queue_t *q = task_system_queue();
+    char line[128];
+    ui_header("Task Scheduler", "RAM only");
+    system_row(1, "ID   Type   State       Item", UI_ACCENT);
+    for (unsigned i = 0; i < TASK_CAPACITY; ++i) {
+        const task_t *t = &q->slots[i];
+        if (t->state == TASK_EMPTY)
+            snprintf(line, sizeof line, "%c - empty", i == selected ? '>' : ' ');
+        else
+            snprintf(line, sizeof line, "%c%lu %s %-9s %.18s", i == selected ? '>' : ' ',
+                     (unsigned long)t->id, t->kind == TASK_HASH ? "SHA" : "REM",
+                     task_state_name(t->state), t->text);
+        system_row(3 + (int)i, line, i == selected ? UI_ACCENT : UI_TEXT);
+    }
+    const task_t *t = &q->slots[selected];
+    system_row(10, t->state == TASK_EMPTY ? "Use schedule in RASH to add a task" : t->text, UI_TEXT);
+    line[0] = '\0';
+    if (t->state != TASK_EMPTY) {
+        if (t->kind == TASK_HASH)
+            snprintf(line, sizeof line, "%lu/%lu bytes", (unsigned long)t->offset,
+                     (unsigned long)t->file.size);
+        else
+            snprintf(line, sizeof line, "%lu left, %lus to next", (unsigned long)t->remaining,
+                     (unsigned long)((task_left_ms(t, sys_time_ms()) + 999u) / 1000u));
+    }
+    system_row(11, line, UI_TEXT);
+    char digest[SHA256_HEX_SIZE] = {0};
+    if (t->kind == TASK_HASH && t->state == TASK_DONE) sha256_hex(t->digest, digest);
+    if (t->state == TASK_FAILED) system_row(12, fat_result_str(t->error), UI_ACCENT);
+    else system_row(12, digest[0] ? "SHA-256:" : "", UI_MUTED);
+    snprintf(line, sizeof line, "%.32s", digest);
+    system_row(13, line, UI_TEXT);
+    system_row(14, digest[0] ? digest + 32 : "", UI_TEXT);
+    const char *notice = ui_notice();
+    system_row(16, notice ? notice : "", UI_ACCENT);
+}
+
+void app_task_manager(void) {
+    bool was_fullscreen = ui_fullscreen();
+    unsigned selected = 0;
+    uint32_t last_draw = sys_time_ms();
+    ui_set_fullscreen(true);
+    ui_clear();
+    task_manager_draw(selected);
+    ui_footer("P Pause/resume C Cancel X Clear Esc");
+    for (;;) {
+        watchdog_update();
+        int ch = system_poll_key();
+        if (ch == 27 || ch == 24 || ch == 3 || ch == 'q' || ch == 'Q') break;
+        if (ch < 0) {
+            app_task_service(false);
+            if (sys_time_ms() - last_draw < 250u) {
+                sleep_ms(10);
+                continue;
+            }
+        } else {
+            task_t *t = &task_system_queue()->slots[selected];
+            if ((ch == 0xB5 || ch == 'k') && selected) --selected;
+            else if ((ch == 0xB4 || ch == 'j') && selected + 1 < TASK_CAPACITY) ++selected;
+            else if (ch == 'p' || ch == 'P') {
+                if (t->state == TASK_PAUSED) (void)task_resume(t, sys_time_ms());
+                else (void)task_pause(t, sys_time_ms());
+            } else if (ch == 'c' || ch == 'C') (void)task_cancel(t);
+            else if (ch == 'x' || ch == 'X') (void)task_clear_finished(task_system_queue());
+        }
+        task_manager_draw(selected);
+        last_draw = sys_time_ms();
+    }
+    kbd_suppress_held();
+    ui_clear();
+    ui_set_fullscreen(was_fullscreen);
 }
 
 void app_terminal(const char *arg) {
@@ -261,11 +354,24 @@ static int dashboard_choose(int sel, bool desktop) {
     system_row(1, line, UI_TEXT);
     system_row(3, "FILES & ORGANIZER   TOOLS & APPS", UI_ACCENT);
     for (int i = 0; i < DASH_COUNT; i++) dashboard_item(i, i == sel);
-    ui_footer(desktop ? "F Quick  Enter open  Esc RASH" : "Arrows  Enter open  Esc/Ctrl-X back");
+    ui_footer(desktop ? "A Jobs  F Quick  Enter open  Esc" : "Arrows  Enter open  Esc/Ctrl-X back");
+    uint32_t last_service_draw = sys_time_ms();
 
     for (;;) {
-        int ch = sys_getchar();
+        watchdog_update();
+        int ch = desktop ? system_poll_key() : sys_getchar();
+        if (ch < 0) {
+            app_task_service(false);
+            if (sys_time_ms() - last_service_draw >= 250u) {
+                last_service_draw = sys_time_ms();
+                const char *notice = ui_notice();
+                system_row(2, notice ? notice : "", UI_ACCENT);
+            }
+            sleep_ms(10);
+            continue;
+        }
         if (ch == 0x1B || ch == 0x18 || ch == 3 || ch == 'q' || ch == 'Q') return -1;
+        if (desktop && (ch == 'a' || ch == 'A')) return DASH_COUNT + 2;
         if (desktop && ch == '\t') return DASH_COUNT;
         if (desktop && (ch == 'f' || ch == 'F')) return DASH_COUNT + 1;
         if (ch == '\r' || ch == '\n') return sel;
@@ -345,6 +451,10 @@ void app_dashboard(const char *arg) {
     for (;;) {
         ui_set_fullscreen(true);
         int pick = dashboard_choose(sel,desktop);
+        if (pick == DASH_COUNT + 2) {
+            app_task_manager();
+            continue;
+        }
         if (pick == DASH_COUNT + 1) {
             ui_set_fullscreen(false);
             app_quick("");

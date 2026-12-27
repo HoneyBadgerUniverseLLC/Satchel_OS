@@ -560,6 +560,78 @@ static void test_document_snapshots(void) {
 }
 
 #include "core/jobs.h"
+static void test_scheduled_hashes(void) {
+    reset_volumes();
+    static uint8_t data[1025];
+    for (unsigned i = 0; i < sizeof data; ++i)
+        data[i] = (uint8_t)(i * 7u);
+    CHECK_EQ(fat_create("/A", data, sizeof data), FAT_OK);
+    CHECK_EQ(fat_create("/EMPTY", data, 0), FAT_OK);
+    test_sd_reset_counters();
+    task_queue_t q = {0};
+    uint32_t id1 = 0, id2 = 0, id3 = 0;
+    CHECK_EQ(task_hash(&q, 0, 0, "/A", &id1), FAT_ERR_UNSUPPORTED);
+    CHECK_EQ(task_hash(&q, 0, 1, "A", &id1), FAT_ERR_UNSUPPORTED);
+    CHECK_EQ(task_hash(&q, 0, 1, "/MISSING", &id1), FAT_ERR_NOTFOUND);
+    CHECK_EQ(task_hash(&q, 0, 1, "/A", &id1), FAT_OK);
+    CHECK_EQ(task_hash(&q, 0, 1, "/A", &id2), FAT_OK);
+    CHECK_EQ(task_hash(&q, 0, 1, "/EMPTY", &id3), FAT_OK);
+    uint32_t reminder = task_reminder(&q, 0, 1, 1, "due");
+    task_t *a = task_find(&q, id1), *b = task_find(&q, id2), *empty = task_find(&q, id3);
+    CHECK(a && b && empty);
+    CHECK(task_poll(&q, 999, true) == NULL);
+    CHECK(task_poll(&q, 1000, false) == a);
+    CHECK_EQ(a->offset, 512);
+    CHECK_EQ(b->offset, 0);
+    CHECK(task_poll(&q, 1000, false) == b);
+    CHECK_EQ(b->offset, 512);
+    CHECK(task_poll(&q, 1000, false) == empty);
+    CHECK_EQ(empty->state, TASK_DONE);
+    char hex[SHA256_HEX_SIZE];
+    sha256_hex(empty->digest, hex);
+    CHECK_STR_EQ(hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(task_poll(&q, 1000, true) == task_find(&q, reminder));
+    CHECK(task_pause(b, 1000));
+    CHECK(task_poll(&q, 1000, true) == a);
+    CHECK_EQ(a->offset, 1024);
+    CHECK_EQ(b->offset, 512);
+    CHECK(task_poll(&q, 1000, true) == a);
+    CHECK_EQ(a->state, TASK_DONE);
+    CHECK_EQ(a->offset, sizeof data);
+    sha256_ctx_t ctx;
+    uint8_t expected[SHA256_DIGEST_SIZE];
+    sha256_init(&ctx);
+    sha256_update(&ctx, data, sizeof data);
+    sha256_final(&ctx, expected);
+    CHECK(!memcmp(a->digest, expected, sizeof expected));
+    CHECK(task_resume(b, 2000));
+    CHECK(task_poll(&q, 2000, true) == b);
+    CHECK_EQ(b->offset, 1024);
+    CHECK(task_cancel(b));
+    CHECK(task_poll(&q, 2000, true) == NULL);
+    CHECK_EQ(task_clear_finished(&q), 4);
+    CHECK_EQ(test_sd_write_attempts(), 0);
+
+    /* Any mutation/remount or read fault must fail without retries or writes. */
+    for (int i = 0; i < 3; ++i) {
+        CHECK_EQ(task_hash(&q, 0, 1, "/A", &id1), FAT_OK);
+        a = task_find(&q, id1);
+        CHECK(task_poll(&q, 1000, true) == a);
+        if (i == 0) CHECK_EQ(fat_mount(), FAT_OK);
+        if (i == 1) CHECK_EQ(fat_create("/OTHER", data, 1), FAT_OK);
+        if (i == 2) test_sd_offline(true);
+        CHECK(task_poll(&q, 1001, true) == a);
+        test_sd_offline(false);
+        CHECK_EQ(a->state, TASK_FAILED);
+        CHECK_EQ(a->offset, 512);
+        CHECK(task_poll(&q, 2000, true) == NULL);
+        CHECK_EQ(task_clear_finished(&q), 1);
+    }
+    fat_file_t original;
+    CHECK_EQ(fat_open("/A", &original), FAT_OK);
+    CHECK_EQ(original.size, sizeof data);
+}
+
 static void test_copy_job(void) {
     reset_volumes();
     static uint8_t data[1025], check[1025];
@@ -674,6 +746,7 @@ static void test_verified_sd_transfer(void) {
 void test_volume(void) {
     test_verified_sd_transfer();
     test_copy_job();
+    test_scheduled_hashes();
     test_volume_query();
     test_volume_parse_path();
     test_copy_between_volumes();
