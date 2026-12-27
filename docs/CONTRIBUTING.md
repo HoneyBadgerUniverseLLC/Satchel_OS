@@ -1,5 +1,9 @@
 # Contributing to Satchel/OS
 
+## Contribution target
+
+Use `develop/satchel-7.0` as the base branch for code contributions; branch from it in your fork and target it in your pull request. Do not target a stable release branch without maintainer agreement. The stable `main` branch requires pull requests for everyone, including the maintainer; force pushes and deletion are blocked. Existing CI and review requirements apply. Releases and golden versions remain maintainer decisions. For common guidance, see the [shared contribution policy](https://github.com/HoneyBadgerUniverseLLC/.github/blob/main/CONTRIBUTING.md).
+
 Thank you for your interest! This document explains how to set up a build
 environment, the project's coding conventions, and what to include in a pull
 request.
