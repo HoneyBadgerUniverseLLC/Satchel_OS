@@ -146,3 +146,16 @@ deployment, catalog approval or release.
 James decided Telnet, Gopher and FTPS are the only human-facing Depot
 entry points. No web storefront or GitHub submission route. Certificate-
 verified HTTPS remains the on-device delivery transport behind the scenes.
+
+### Alpha qualification update — December 27
+
+The earlier milestone notes above are historical. Alpha 1 hardware passed
+Workbench and Commander II verified two-way sync, including 64-entry
+inventory and safe boundary refusal. Alpha 2 CI build and static analysis
+passed; its verified Pico 2 W firmware is installed and Navigator Gopher/
+HTTPS plus the offline Depot BITE install/update/verify/remove lifecycle
+passed on hardware. See [hardware qualification](qualification/7.0-ALPHA-HARDWARE.md)
+for exact evidence and remaining gates. No 7.0 release or merge; 6.x remains
+maintenance-only. The Depot retro-entry services are still LAN prototypes.
+Gemini, further Navigator navigation, online curated package delivery and
+the later roadmap milestones remain development/qualification work.
