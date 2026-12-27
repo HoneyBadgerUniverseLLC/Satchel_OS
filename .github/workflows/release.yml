@@ -20,6 +20,8 @@ on:
       - '!v5.0.0'
       # 6.0.0 uses manually packaged, verified exact UF2s and corresponding source.
       - '!v6.0.0'
+      # Preserve exact CI and hardware-qualified Beta binaries; manual prerelease.
+      - '!v7.0.0-beta.*'
 
 jobs:
   release:

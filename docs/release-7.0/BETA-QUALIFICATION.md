@@ -1,6 +1,6 @@
 # Satchel/OS 7.0 — Beta preparation
 
-December 27, 2026. Unreleased; development branch only.
+December 27, 2026. Qualified for the 7.0 Beta prerelease; stable 6.x remains unchanged.
 
 ## Candidate
 
@@ -10,7 +10,7 @@ December 27, 2026. Unreleased; development branch only.
 - Physical PicoCalc Pico 2 W UF2 SHA-256:
   `4709e795c73529eb950ef0730fdfba54ba544715bc8f34075ea18253ef1cebfa`.
 - All three CI archives independently checksum-verified; staged UF2s
-  and [SHA256SUMS](33dd7cc-SHA256SUMS) verified. No upload or release.
+  and [original CI filenames/checksums](33dd7cc-SHA256SUMS) verified. Release assets are renamed copies, not rebuilds.
 - Evidence-only documentation commits do not change the candidate firmware.
   Pico and Pico 2 are build/size tested, not asserted physically qualified.
 - Full portable regression: 14,547 checks, zero failures, plus the
@@ -50,7 +50,7 @@ source revisions, test scope, cleanup and remaining limitations.
   and controller-reported checks; final firmware cold boot passed.
 - Final major line: no new feature roadmap beyond 7.0. Beta focuses on
   defects, compatibility and reliability. Preserve 6.x as maintenance.
-- Do not tag, merge or publish until the owner authorizes Beta.
+- Owner authorized the 7.0 Beta prerelease after the final cold boot. No merge or stable release.
 
 ## Final checks
 
@@ -69,4 +69,4 @@ and recoveries, normal display policy at 128/255 with reset counters, free
 heap 83,496 bytes (zero fragmentation), stack high-water 5,644 / 16,384 bytes,
 and zero open handles. Original CA present, temporary CA absent, no RAM tasks
 or reminders, Wi-Fi disconnected. Final cold boot PASS. The PicoCalc
-qualification gate is complete; Beta publication remains unrequested.
+qualification gate is complete; the owner authorized Beta publication.
