@@ -132,7 +132,7 @@
     </svg>
     <div>
       <h1>Satchel/OS Installer</h1>
-      <p class="sub">Flash firmware, then build your SD card starter pack.</p>
+      <p class="sub">Prepare the released 7.0.0 firmware and optional SD starter pack.</p>
     </div>
   </header>
 
@@ -140,7 +140,7 @@
 
   <section class="card" aria-labelledby="s1">
     <h2 id="s1"><span class="num">1</span>Choose your board</h2>
-    <p class="help">The UF2 family ID must match the board, otherwise the bootloader ignores the file.</p>
+    <p class="help">Identify the exact board inside the PicoCalc. Family verification cannot distinguish Pico 2 from Pico 2 W. Pico W is not supported.</p>
     <div class="boards" role="group" aria-label="Board selection">
       <button class="board" data-board="pico" aria-pressed="false">
         <strong>Pico</strong>
@@ -154,7 +154,7 @@
       </button>
       <button class="board" data-board="pico2w" aria-pressed="false">
         <strong>Pico 2 W</strong>
-        <span>RP2350 + Wi-Fi · adds mpkg</span>
+        <span>RP2350 + Wi-Fi</span>
         <code>0xe48bff59</code>
       </button>
     </div>
@@ -165,8 +165,8 @@
     <h2 id="s2"><span class="num">2</span>Pick the firmware</h2>
     <p class="help">
       Download a UF2 from
-      <a id="releaseLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/latest" rel="noopener">GitHub Releases</a>,
-      then drop it here. The file is inspected locally and never uploaded.
+      <a id="releaseLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0" rel="noopener">GitHub Releases</a>,
+      then drop the matching _pico.uf2, _pico2.uf2 or _pico2w.uf2 file here. The file is inspected locally and never uploaded.
     </p>
     <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="dropHelp">
       <strong>Drop a .uf2 file</strong> or click to browse
@@ -182,8 +182,8 @@
     </dl>
     <p class="status" id="fileStatus" role="status">Waiting for a firmware file.</p>
     <details>
-      <summary>Verify against a published checksum</summary>
-      <p>Paste the digest from the release's <code>SHA256SUMS</code> to confirm the download is intact.</p>
+      <summary>Verify against a published checksum before flashing</summary>
+      <p>Paste the digest for your exact UF2 from the release's <a href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/SHA256SUMS"><code>SHA256SUMS</code></a>. Do not flash if it differs. This comparison is manual; the copy button does not enforce it.</p>
       <div class="row">
         <input type="text" id="expectSha" placeholder="64 hex characters" aria-label="Expected SHA-256" style="flex:1 1 320px">
         <button id="checkSha">Compare</button>
@@ -198,15 +198,15 @@
       <div class="steps">
         <h3 style="font-size:.95rem;margin:0 0 6px">Drag-and-drop (all boards)</h3>
         <ol>
-          <li>Unplug the PicoCalc.</li>
+          <li>Save work and back up the SD card. Unplug the PicoCalc.</li>
           <li>Hold <strong>BOOTSEL</strong> and reconnect USB.</li>
-          <li>Release when an <code>RPI-RP2</code> drive appears.</li>
+          <li>Release when the board’s BOOTSEL mass-storage drive appears.</li>
           <li>Copy the UF2 to that drive — the board reboots automatically.</li>
         </ol>
         <p class="help" style="margin-top:12px">
-          On Chromium browsers you can write the file directly to the mounted drive.
+          On compatible Chromium browsers you can write directly to the selected BOOTSEL drive. Double-check the board, filename, checksum and destination; the helper cannot identify the physical board or selected drive. Do not erase all flash. First-time Pico 2 W Wi-Fi may need separate <a href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/WIFI.md">provisioning</a>.
         </p>
-        <button id="writeDrive" class="primary" disabled>Select RPI-RP2 drive and copy</button>
+        <button id="writeDrive" class="primary" disabled>Select BOOTSEL drive and copy</button>
         <p class="status" id="driveStatus" role="status"></p>
       </div>
       <div>
@@ -230,21 +230,21 @@
   <section class="card" aria-labelledby="s4">
     <h2 id="s4"><span class="num">4</span>Prepare the SD card</h2>
     <p class="help">
-      The starter pack adds sample BASIC, Tiny C, and Forth programs, user themes,
-      and offline documentation. Download the optional pack from the release assets. Copy its contents to a FAT16/FAT32 card.
+      The original 7.0.0 starter pack includes themes, earlier manuals and license notices. Extract it separately and copy chosen files to a FAT16/FAT32 card without overwriting existing data. For current manuals download the separate documentation pack.
     </p>
     <div class="row">
-      <a class="btn" id="packLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/latest" rel="noopener">Release assets and starter pack</a>
-      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/docs/HARDWARE.md" rel="noopener">Hardware reference</a>
-      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/docs/USER_GUIDE.md" rel="noopener">User guide</a>
+      <a class="btn" id="packLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0" rel="noopener">Release assets and starter pack</a>
+      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip" rel="noopener">Current offline documentation</a>
+      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/HARDWARE.md" rel="noopener">Hardware reference</a>
+      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/USER_GUIDE.md" rel="noopener">User guide</a>
     </div>
     <details>
       <summary>What is on the card?</summary>
       <ul>
-        <li><code>/apps</code> — .bite modules plus BASIC, Tiny C, and Forth scripts</li>
-        <li><code>/themes</code> — <code>NAME.thm</code> palettes used by <code>theme NAME</code></li>
-        <li><code>/bin</code> — scripts installed by <code>mpkg</code></li>
-        <li><code>/apps/repo.json</code> — package index cached by <code>mpkg update</code></li>
+        <li><code>/themes</code> — AMBER.THM and OCEAN.THM palettes</li>
+        <li><code>/docs</code> — original release manuals</li>
+        <li><code>/licenses</code> — notices</li>
+        <li><code>README.TXT</code> — starter-pack instructions; no applications or firmware included</li>
       </ul>
     </details>
   </section>
@@ -258,7 +258,7 @@
     <ul>
       <li>Web Serial needs Chrome, Edge, or another Chromium browser and a secure context (https or localhost).</li>
       <li>Direct-to-drive copying uses the File System Access API; otherwise use your file manager.</li>
-      <li>If the bootloader rejects the file, the board model and UF2 family do not match.</li>
+      <li>If flashing fails, check the exact board, UF2, checksum, USB cable and BOOTSEL procedure. Always select the correct Pico 2 or Pico 2 W image, even though they share a family ID.</li>
     </ul>
   </footer>
 </div>
@@ -431,7 +431,7 @@
         `but ${BOARDS[state.board].label} needs ${expected}.`, "err");
       return;
     }
-    setStatus($("fileStatus"), `Ready to flash ${BOARDS[state.board].label}.`, "ok");
+    setStatus($("fileStatus"), `Family matches ${BOARDS[state.board].label}; verify exact filename and published SHA-256 before copying.`, "ok");
   }
 
   /* ---------- checksum comparison ---------- */
@@ -567,8 +567,8 @@
   }
 
   const repo = "HoneyBadgerUniverseLLC/Satchel_OS";
-  $("releaseLink").href = `https://github.com/${repo}/releases/latest`;
-  $("packLink").href = `https://github.com/${repo}/releases/latest`;
+  $("releaseLink").href = `https://github.com/${repo}/releases/tag/v7.0.0`;
+  $("packLink").href = `https://github.com/${repo}/releases/tag/v7.0.0`;
 })();
 </script>
 </body>
