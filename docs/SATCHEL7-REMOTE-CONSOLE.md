@@ -5,7 +5,7 @@ for Pico 2 W. It is not Telnet, a public listener, or a remote RASH shell.
 Offline boards have no Remote Console command. No autostart, listener on
 the PicoCalc, unsolicited network connection, or settings/storage changes.
 
-## Use (Alpha; physical acceptance pending)
+## Use (7.0 Alpha; hardware TLS qualification passed)
 
 On a trusted private LAN, prepare a server certificate whose identity
 matches the DNS hostname or IPv4 address entered on the PicoCalc. Install
@@ -87,3 +87,15 @@ Physical tests: approved session, wrong token/CA/name, replay,
 truncation, cancel/deadline, no leaked handles, no token in history or
 output, networking recovery, SD integrity, cold boot and LCD/keyboard
 owner observation. No release until qualified.
+
+
+## December 27 qualification result
+
+The exact CI-green Pico 2 W candidate `33dd7cc` passed a real
+authenticated TLS session, missing CA, local approval refusal, wrong
+token/CA/name, replay, truncation, cancellation and stall deadline
+tests. Temporary dedicated CA verified by readback and removed after
+testing, original CA and network preferences preserved. No token found
+in USB output or shell history; no leaked handles or heap fragmentation.
+See [hardware qualification](qualification/7.0-ALPHA-HARDWARE.md) for
+test limits and remaining whole-system acceptance.

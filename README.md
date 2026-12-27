@@ -28,9 +28,17 @@ The released 6.0 Pico 2 W firmware passed physical file/ZIP, serial transfer, re
 - **Pico 2 W networking** — Wi-Fi, network time, HB Link and a remote shell.
 - **RP2350 media** — MP3 audio and silent SMJ video playback on Pico 2 and Pico 2 W.
 
-## In development for 7.0
+## New in the 7.0 development line
 
 - HB Workbench: source-focused project browser, full-screen editing, run and single-step debugging.
+- Commander II and HB Link: verified missing-file transfers and explicit two-way synchronization; existing conflicting files are protected.
+- Satchel Navigator: bounded HTTPS, Gopher and Gemini text browsing, with keyboard-selected links. Wi-Fi features require Pico 2 W.
+- Satchel Depot: curated BITE package browser, verified install/update/remove and an approved online manifest. Human-facing entry is planned through Telnet, Gopher and FTPS; the current entry services are private LAN prototypes.
+- Task Scheduler and Burrows: cooperative RAM-only reminders and read-only file hashes, with a task manager and explicit cancellation.
+- Power Manager: session-only display policies and battery/clock diagnostics; no CPU voltage changes or deep sleep.
+- Remote Console: locally approved, certificate-verified LAN diagnostic sessions. Read-only operations, no arbitrary remote commands.
+
+See the [7.0 hardware qualification](docs/qualification/7.0-ALPHA-HARDWARE.md) and [Beta preparation](docs/release-7.0/BETA-QUALIFICATION.md) for tested scope and remaining acceptance checks. The 7.0 line is not released.
 
 ## New in 6.0
 

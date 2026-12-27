@@ -315,3 +315,11 @@ including the revised size reference. The exact verified firmware is
 now installed on PicoCalc; basic health and plaintext/disconnected
 launch refusals passed. Authenticated LAN exchange and rejection
 qualification remain separate gates.
+
+
+Remote Console physical TLS authentication and all refusal scenarios
+passed on `33dd7cc`, with temporary CA cleanup verified. The final
+portable suite passed 14,547 checks with zero failures. Shared HTTPS
+and Gopher, scheduler and Power Manager regression passed on the exact
+same build. See [Beta preparation](release-7.0/BETA-QUALIFICATION.md)
+for the remaining acceptance status; no new feature development.
