@@ -36,6 +36,7 @@
 extern uint8_t g_app_io_buf[APP_READ_MAX + 1];
 
 /* Sub-module headers */
+#include "core/power_policy.h"
 #include "apps/app_shared.h"
 #include "apps/text.h"
 #include "apps/hex.h"
@@ -51,6 +52,14 @@ bool app_run(const char *cmd, const char *arg);
 void app_planner_remind(void);
 void app_task_service(bool announce);
 void app_task_manager(void);
+
+/* Session-only display power policy; no clock/voltage or network changes. */
+typedef struct {
+    uint32_t dim_requests, dim_applied, restore_requests, restore_applied;
+} app_power_display_stats_t;
+power_profile_t app_power_profile(void);
+void app_power_set_profile(power_profile_t profile);
+app_power_display_stats_t app_power_display_stats(void);
 
 /* Shared internal helpers (copy_cstr, append_cstr, skip_ws, etc. are in
    apps/app_shared.h). The rest are implemented in apps.c. */

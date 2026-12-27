@@ -82,7 +82,7 @@ BIN := build/run_tests
 
 all: run
 
-$(BIN): $(SOURCES) $(TEST_SOURCES) $(SUPPORT_SOURCES) test_util.h $(SRC_DIR)/net_readline_impl.h $(SRC_DIR)/core/legacy_text.h $(SRC_DIR)/core/organizer.h test_sd.h mock_apps.h mock_lcd.h stubs/pico/stdlib.h stubs/hardware/watchdog.h
+$(BIN): $(SOURCES) $(TEST_SOURCES) $(SUPPORT_SOURCES) test_util.h $(SRC_DIR)/net_readline_impl.h $(SRC_DIR)/core/legacy_text.h $(SRC_DIR)/core/organizer.h $(SRC_DIR)/core/power_policy.h $(SRC_DIR)/core/remote_console.h test_sd.h mock_apps.h mock_lcd.h stubs/pico/stdlib.h stubs/hardware/watchdog.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) $(TEST_SOURCES) $(SUPPORT_SOURCES) -o $@ $(LDFLAGS)
 

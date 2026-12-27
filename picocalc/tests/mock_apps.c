@@ -34,6 +34,13 @@ static int _keys[16];
 static int _key_count;
 static int _key_pos;
 static int _empty_polls;
+uint32_t mock_app_time_ms;
+static uint32_t mock_idle_step;
+static uint8_t mock_backlight = 255;
+
+void mock_apps_idle_step(uint32_t ms) {
+    mock_idle_step = ms;
+}
 static char _lines[16][128];
 static int _line_count;
 static int _line_pos;
@@ -82,6 +89,8 @@ void mock_apps_reset(void) {
     _key_count = 0;
     _key_pos = 0;
     _empty_polls = 0;
+    mock_app_time_ms = mock_idle_step = 0;
+    mock_backlight = 255;
     _line_count = 0;
     _line_pos = 0;
     _esc = false;
@@ -102,7 +111,11 @@ int mock_apps_pending_keys(void) {
 }
 
 int kbd_getc(void) {
-    if (_key_pos < _key_count) return _keys[_key_pos++];
+    if (_key_pos < _key_count) {
+        int key = _keys[_key_pos++];
+        if (key < 0) mock_app_time_ms += mock_idle_step;
+        return key;
+    }
     /* Never let a missing scripted key hang the host tests. Interpreter runs
        poll this for every statement, so the guard must be generous enough to
        finish a bundled program while still bounding a stuck loop. */
@@ -252,8 +265,17 @@ int load_file_bytes(const char *path, uint8_t *buf, size_t cap, uint32_t *out_le
     return 0;
 }
 
+uint8_t kbd_backlight(void) {
+    return mock_backlight;
+}
 void kbd_set_backlight(uint8_t level) {
-    (void)level;
+    mock_backlight = level;
+}
+bool kbd_controller_ok(void) {
+    return true;
+}
+bool kbd_is_charging(void) {
+    return false;
 }
 
 int write_text_file(const char *path, const char *buf, const char *label) {

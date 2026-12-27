@@ -8,6 +8,7 @@
  */
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 void mock_apps_reset(void);
 void mock_apps_edit_text(bool enabled);
@@ -18,6 +19,7 @@ void mock_apps_set_today(int year, int month, int day);
 
 /* Queue keys consumed by sys_getchar()/kbd_getc(). */
 void mock_apps_push_key(int key);
+void mock_apps_idle_step(uint32_t ms);
 int mock_apps_pending_keys(void);
 
 /* Queue lines returned by app_read_line(); an empty queue returns -1 so a

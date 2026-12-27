@@ -2568,20 +2568,31 @@ static const char *command_palette(void) {
     return chosen;
 }
 
-static unsigned idle_seconds = 60;
 static bool low_battery;
 
 static void cmd_power(const char *arg) {
-    if (arg && *arg) {
-        if (!strcmp(arg, "save")) idle_seconds = 15;
-        else if (!strcmp(arg, "normal")) idle_seconds = 60;
-        else if (!strcmp(arg, "off")) idle_seconds = 0;
-        else { out_str("usage: power [save|normal|off]\n"); _last_exit = 1; return; }
+    power_profile_t profile = app_power_profile();
+    if (arg && *arg && strcmp(arg, "status")) {
+        if (!power_profile_parse(arg, &profile)) {
+            out_str("usage: power [status|save|normal|off]\n");
+            _last_exit = 1;
+            return;
+        }
+        app_power_set_profile(profile);
     }
     cmd_battery();
-    if (idle_seconds) out_fmt("Idle dim: %u s  Screensaver: %u s\n", idle_seconds, idle_seconds*3);
+    unsigned idle_seconds = power_idle_seconds(profile);
+    out_fmt("Power profile: %s (session only)\n", power_profile_name(profile));
+    if (idle_seconds) out_fmt("Idle dim: %u s  Shell screensaver: %u s\n", idle_seconds, idle_seconds*3);
     else out_str("Idle dim and screensaver off\n");
-    out_fmt("Backlight: %u/255\n", (unsigned)kbd_backlight());
+    out_fmt("Backlight: %u/255  Controller: %s\n", (unsigned)kbd_backlight(),
+            kbd_controller_ok() ? "OK" : "fault");
+    out_fmt("Fixed CPU clock: %lu MHz; no radio or SD power changes\n",
+            (unsigned long)(clock_get_hz(clk_sys) / 1000000u));
+    app_power_display_stats_t stats = app_power_display_stats();
+    out_fmt("Burrows/Task Manager LCD dim: %lu/%lu, restore: %lu/%lu applied requests\n",
+            (unsigned long)stats.dim_applied, (unsigned long)stats.dim_requests,
+            (unsigned long)stats.restore_applied, (unsigned long)stats.restore_requests);
 }
 
 static void cmd_clip(const char *arg) {
@@ -4213,7 +4224,7 @@ int main(void) {
         if (!core1_is_running() && sys_time_ms() - last_battery_ms >= 60000u) {
             int percent = kbd_battery_percent();
             if (percent >= 0) {
-                bool low = percent <= 15 && !kbd_is_charging();
+                bool low = power_battery_low(percent, kbd_is_charging());
                 if (low && !low_battery) {
                     ui_notify("Low battery - save your work");
                     audio_alert(AUDIO_ALERT_BATTERY);
@@ -4227,6 +4238,7 @@ int main(void) {
         if (ch < 0) {
             lcd_cursor_tick();
             uint32_t now = sys_time_ms();
+            unsigned idle_seconds = power_idle_seconds(app_power_profile());
             if (idle_seconds && !_screensaver_active && (now - last_activity_ms) > idle_seconds*3000u) {
                 _run_screensaver();
                 if (dimmed) kbd_set_backlight(saved_backlight);

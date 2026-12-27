@@ -20,6 +20,7 @@ void test_textutil(void);
 void test_lfn(void);
 void test_history(void);
 void test_workspace(void);
+void test_remote_console(void);
 void test_documents(void);
 void test_browser_page(void);
 void test_text_buffer(void);
@@ -87,6 +88,7 @@ int main(void) {
     RUN(test_lfn);
     RUN(test_history);
     RUN(test_workspace);
+    RUN(test_remote_console);
     RUN(test_documents);
     RUN(test_browser_page);
     RUN(test_text_buffer);

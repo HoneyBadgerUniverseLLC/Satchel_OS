@@ -1,3 +1,4 @@
+#include "core/power_policy.h"
 #include "core/workspace.h"
 #include "test_util.h"
 #include <stdlib.h>
@@ -21,6 +22,42 @@ void test_workspace(void) {
     CHECK_EQ(idle_level(20, false), 20);
     CHECK_EQ(idle_level(255, true), 16);
     CHECK_EQ(idle_level(128, false), 48);
+    power_profile_t profile = POWER_NORMAL;
+    CHECK(power_profile_parse("save", &profile));
+    CHECK_EQ(profile, POWER_SAVE);
+    CHECK_STR_EQ(power_profile_name(profile), "save");
+    CHECK_EQ(power_idle_seconds(profile), 15);
+    CHECK(!power_profile_parse("turbo", &profile));
+    CHECK_EQ(profile, POWER_SAVE);
+    CHECK(power_profile_parse("off", &profile));
+    CHECK_EQ(power_idle_seconds(profile), 0);
+    CHECK(power_profile_parse("normal", &profile));
+    CHECK_EQ(power_idle_seconds(profile), 60);
+    CHECK(power_battery_low(15, false));
+    CHECK(!power_battery_low(16, false));
+    CHECK(!power_battery_low(-1, false));
+    CHECK(!power_battery_low(15, true));
+    power_idle_t idle;
+    uint8_t target = 0;
+    power_idle_reset(&idle, 100);
+    CHECK(!power_idle_plan(&idle, POWER_SAVE, 15099, true, 170, false, &target));
+    CHECK(power_idle_plan(&idle, POWER_SAVE, 15100, true, 170, false, &target));
+    CHECK_EQ(target, 48);
+    CHECK(!power_idle_plan(&idle, POWER_SAVE, 30000, true, 48, false, &target));
+    CHECK(power_idle_wake(&idle, 30001, &target));
+    CHECK_EQ(target, 170);
+    CHECK(!power_idle_wake(&idle, 30002, &target));
+    CHECK(!power_idle_plan(&idle, POWER_OFF, 120000, true, 170, false, &target));
+    CHECK(!power_idle_plan(&idle, POWER_SAVE, 120000, true, 10, true, &target));
+    CHECK(!power_idle_wake(&idle, 120001, &target));
+    CHECK(!power_idle_plan(&idle, POWER_SAVE, 135001, false, 170, false, &target));
+    CHECK(!power_idle_wake(&idle, 135002, &target));
+    power_idle_reset(&idle, UINT32_MAX - 1000u);
+    CHECK(!power_idle_plan(&idle, POWER_SAVE, 13998, true, 170, true, &target));
+    CHECK(power_idle_plan(&idle, POWER_SAVE, 13999, true, 170, true, &target));
+    CHECK_EQ(target, 16);
+    CHECK(power_idle_wake(&idle, 14000, &target));
+    CHECK_EQ(target, 170);
     size_t n = sizeof(checkpoint_t) + 4;
     checkpoint_t *r = calloc(1, n);
     CHECK(r != NULL);

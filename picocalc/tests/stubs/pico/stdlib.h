@@ -5,12 +5,12 @@
 
 /* Host-test stubs for the few Pico SDK services used by syscall.h. */
 typedef uint64_t absolute_time_t;
+extern uint32_t mock_app_time_ms;
 static inline absolute_time_t get_absolute_time(void) {
-    return 0;
+    return mock_app_time_ms;
 }
 static inline uint32_t to_ms_since_boot(absolute_time_t t) {
-    (void)t;
-    return 0;
+    return (uint32_t)t;
 }
 static inline uint32_t time_us_32(void) {
     return 0;

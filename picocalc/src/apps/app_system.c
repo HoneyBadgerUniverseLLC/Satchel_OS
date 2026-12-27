@@ -47,6 +47,39 @@ static void system_row(int row, const char *text, ui_role_t role) {
     lcd_draw_str(0, (uint16_t)(row * LCD_CHAR_H), line, ui_color(role), ui_bg());
 }
 
+static power_profile_t power_profile = POWER_NORMAL;
+static app_power_display_stats_t display_stats;
+
+power_profile_t app_power_profile(void) { return power_profile; }
+
+void app_power_set_profile(power_profile_t profile) { power_profile = profile; }
+
+app_power_display_stats_t app_power_display_stats(void) { return display_stats; }
+
+/* Burrows and the task manager own their foreground input. Do not dim
+   other apps, spin on controller failures, or enter a screensaver here. */
+static void gui_power_idle(power_idle_t *state) {
+    uint32_t now = sys_time_ms();
+    if (state->checked || !power_idle_due(power_profile, now, state->activity_ms)) return;
+    int percent = kbd_battery_percent();
+    uint8_t target;
+    if (power_idle_plan(state, power_profile, now, kbd_controller_ok(), kbd_backlight(),
+                        power_battery_low(percent, kbd_is_charging()), &target)) {
+        ++display_stats.dim_requests;
+        kbd_set_backlight(target);
+        if (kbd_backlight() == target) ++display_stats.dim_applied;
+    }
+}
+
+static void gui_power_wake(power_idle_t *state) {
+    uint8_t target;
+    if (power_idle_wake(state, sys_time_ms(), &target)) {
+        ++display_stats.restore_requests;
+        kbd_set_backlight(target);
+        if (kbd_backlight() == target) ++display_stats.restore_applied;
+    }
+}
+
 /* Only the foreground loop owns input. The scheduler advances one bounded
    task at a time and never dispatches arbitrary shell commands. */
 void app_task_service(bool announce) {
@@ -111,11 +144,15 @@ void app_task_manager(void) {
     ui_clear();
     task_manager_draw(selected);
     ui_footer("P Pause/resume C Cancel X Clear Esc");
+    power_idle_t idle;
+    power_idle_reset(&idle, sys_time_ms());
     for (;;) {
         watchdog_update();
         int ch = system_poll_key();
+        if (ch >= 0) gui_power_wake(&idle);
         if (ch == 27 || ch == 24 || ch == 3 || ch == 'q' || ch == 'Q') break;
         if (ch < 0) {
+            gui_power_idle(&idle);
             app_task_service(false);
             if (sys_time_ms() - last_draw < 250u) {
                 sleep_ms(10);
@@ -356,11 +393,14 @@ static int dashboard_choose(int sel, bool desktop) {
     for (int i = 0; i < DASH_COUNT; i++) dashboard_item(i, i == sel);
     ui_footer(desktop ? "A Jobs  F Quick  Enter open  Esc" : "Arrows  Enter open  Esc/Ctrl-X back");
     uint32_t last_service_draw = sys_time_ms();
+    power_idle_t idle;
+    power_idle_reset(&idle, last_service_draw);
 
     for (;;) {
         watchdog_update();
         int ch = desktop ? system_poll_key() : sys_getchar();
         if (ch < 0) {
+            if (desktop) gui_power_idle(&idle);
             app_task_service(false);
             if (sys_time_ms() - last_service_draw >= 250u) {
                 last_service_draw = sys_time_ms();
@@ -370,6 +410,7 @@ static int dashboard_choose(int sel, bool desktop) {
             sleep_ms(10);
             continue;
         }
+        if (desktop) gui_power_wake(&idle);
         if (ch == 0x1B || ch == 0x18 || ch == 3 || ch == 'q' || ch == 'Q') return -1;
         if (desktop && (ch == 'a' || ch == 'A')) return DASH_COUNT + 2;
         if (desktop && ch == '\t') return DASH_COUNT;

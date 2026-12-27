@@ -47,11 +47,6 @@ static inline bool palette_match(const char *name, const char *query) {
     return false;
 }
 
-static inline uint8_t idle_level(uint8_t current, bool low) {
-    uint8_t target = low ? 16 : 48;
-    return current < target ? current : target;
-}
-
 /* One checksummed editor checkpoint. A clean record has no document bytes. */
 typedef struct {
     uint8_t digest[32];

@@ -7,6 +7,7 @@
 #include "core/jobs.h"
 #include "apps.h"
 #include "lcd.h"
+#include "kbd.h"
 #include "mock_apps.h"
 #include "mock_lcd.h"
 #include "test_sd.h"
@@ -68,6 +69,38 @@ void test_app_system(void) {
     app_task_manager();
     CHECK(task_find(queue, id) == NULL);
     CHECK_EQ(mock_apps_pending_keys(), 0);
+
+    /* Idle dimming is cooperative; waking by selecting a task and leaving
+       the manager restores the user brightness without consuming that key. */
+    reset_app();
+    app_power_set_profile(POWER_SAVE);
+    mock_apps_idle_step(15000);
+    kbd_set_backlight(170);
+    app_power_display_stats_t before = app_power_display_stats();
+    mock_apps_push_key(-1);
+    mock_apps_push_key(-1);
+    mock_apps_push_key('a');
+    mock_apps_push_key(-1);
+    mock_apps_push_key(27);
+    mock_apps_push_key(27);
+    app_dashboard("burrows");
+    app_power_display_stats_t after = app_power_display_stats();
+    CHECK_EQ(after.dim_requests - before.dim_requests, 2);
+    CHECK_EQ(after.dim_applied - before.dim_applied, 2);
+    CHECK_EQ(after.restore_requests - before.restore_requests, 2);
+    CHECK_EQ(after.restore_applied - before.restore_applied, 2);
+    CHECK_EQ(kbd_backlight(), 170);
+    CHECK_EQ(mock_apps_pending_keys(), 0);
+    reset_app();
+    app_power_set_profile(POWER_OFF);
+    mock_apps_idle_step(120000);
+    mock_apps_push_key(-1);
+    mock_apps_push_key(27);
+    app_task_manager();
+    CHECK_EQ(app_power_display_stats().dim_requests, after.dim_requests);
+    CHECK_EQ(kbd_backlight(), 255);
+    app_power_set_profile(POWER_NORMAL);
+    mock_apps_reset();
 
     /* Status is below the header; a letter shortcut dispatches its app. */
     reset_app();

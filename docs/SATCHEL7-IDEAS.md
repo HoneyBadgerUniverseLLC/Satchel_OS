@@ -244,3 +244,42 @@ remount rejection and final diagnostics. Owner-observed Task Manager
 LCD/physical keys remain pending. See the
 [hardware qualification](qualification/7.0-ALPHA-HARDWARE.md).
 No release or tag; 6.x unchanged.
+
+### Milestone 5 — Power Manager, first increment
+
+The existing session-only `power save|normal|off` choices now also
+control idle dimming in Burrows Micro and Task Manager, with
+`power` / `power status` reporting battery/controller state, the
+profile, actual fixed CPU clock and GUI LCD dim/restore request counts.
+Save dims after 15 s, normal after 60 s, off disables automatic dimming.
+The shell retains its existing screensaver at three times the delay.
+GUI idle dimming never increases the current brightness and skips
+a controller reporting a fault. A successful or partial dim attempt
+is paired with a single restoration request on the first input,
+before that input is handled. Scheduler safe points remain active.
+
+No live CPU/voltage changes, radio shutdown, deep sleep, SD power
+cycling, predicted battery runtime or settings writes. The 133 MHz
+RP2040 / 150 MHz RP2350 boot clocks preserve existing peripheral timing;
+neither battery savings nor display appearance are inferred from
+controller requests alone. This increment is gated by CI and real
+backlight/keyboard, scheduler and fixed-clock regression tests.
+
+### Milestone 5 — Remote Console, protocol foundation
+
+See [Remote Console design and gate](SATCHEL7-REMOTE-CONSOLE.md).
+Staged a host-tested strictly bounded read-only operation codec, not a
+network service. Remote Console stays unavailable until authenticated
+transport, locally approved sessions, cancellation and fault/heap tests
+are implemented and qualified.
+
+Local qualification: 14,517 host ASan/UBSan checks, zero failures,
+including GUI idle/wake/profile tests and exact Remote Console frame
+refusals. Complete quality suite, formatting, registry, installer and
+starter-pack checks passed. Local LLVM 23 wrapper suppresses only the
+previously documented unused-but-set-global warning in unchanged Forth
+code; CI flags have not changed. The new protocol codec passed a targeted
+clang-tidy rerun after explicit comparison/evaluation-order corrections.
+Exact three-target firmware size/CI and physical Power Manager acceptance
+remain gates. The earlier installed scheduler candidate separately passed
+the full SD readability scan and idle Task Manager reminder/hash test.

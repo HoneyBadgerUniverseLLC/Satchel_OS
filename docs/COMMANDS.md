@@ -471,7 +471,7 @@ Legacy starter demos are no longer shipped; write your own Forth programs.
 | `palette` | Search commands and insert a selection at the prompt |
 | `clip` | Show length, set, show or clear shared text |
 | `resume` | Restore the last editor checkpoint or manage recovery |
-| `power` | Show battery and idle settings or choose save, normal or off |
+| `power` | Session-only display power profile (status, save, normal, off), battery/controller and fixed CPU clock; idle dim in RASH, Burrows and Task Manager (shell-only screensaver) |
 | `prefs` | Edit system preferences, then save or cancel |
 | `open FILE` | Open a document by type without executing it |
 | `recent` | Choose a recent document, list paths, reopen by number or clear the list |
