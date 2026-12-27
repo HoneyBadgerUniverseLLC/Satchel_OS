@@ -1101,3 +1101,25 @@ can delay a reminder. A reboot clears the queue.
 ## More on 4.0
 
 At the RASH prompt type `startx`. Use B to browse files, H for the launcher, Tab for recent apps and Esc to return. The [4.0 test notes](release-4.0/RELEASE-NOTES.md) cover cooperative jobs, running editor buffers, media conversion, board compatibility, installation and rollback.
+
+### Personal records (6.0)
+
+`records expense 2026-12-26 12.50 Lunch`, `records mileage 2026-12-26 18.2 Office trip`,
+and `records fuel 2026-12-26 8.25 26.40 Fill up` add dated local records.
+Amounts use USD, distance miles, and fuel US gallons. The optional ASCII note is
+limited to 48 characters, starts with a letter or digit, and cannot contain
+commas or quotes. Use `records list` and `records export /NEW.CSV`.
+Data is in `/HBREC.CSV`; exports never overwrite existing files. The internal
+file is bounded by APP_READ_MAX (4 KiB Pico, 8 KiB Pico 2/2 W); export and
+manually archive it before it fills. Invalid documents are left unchanged.
+
+### Data Logger (6.0)
+
+`logger GP COUNT MS /NEW.CSV` records 1–64 digital input samples,
+100–5000 ms apart, with actual elapsed time in milliseconds. Inspect
+`hw pins` first; only a free GPIO already configured as a digital input
+is allowed. It does not claim or reconfigure pins. Use appropriate
+compatible test hardware; an unconnected input may give meaningless readings.
+Q, Esc or Ctrl+C cancels before output creation. On successful completion
+there is one exclusive file creation, with no overwrite and no retry on
+SD failure. This first milestone logs digital levels, not analog voltages.

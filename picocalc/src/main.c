@@ -2384,7 +2384,7 @@ bool sys_output_captured(void) {
     X("sort", "apps") X("hexdump", "apps") X("od", "apps") X("hexedit", "apps") X("hex", "apps") \
     X("calc", "apps") X("cp", "apps") X("mv", "apps") X("stat", "apps") X("edit", "apps") \
     X("bedit", "apps") X("browse", "apps") X("files", "apps") X("notes", "apps") X("memo", "apps") \
-    X("journal", "apps") X("diary", "apps") X("habits", "apps") X("habit", "apps") \
+    X("journal", "apps") X("records", "apps") X("diary", "apps") X("habits", "apps") X("habit", "apps") \
     X("bookmarks", "apps") X("bookmark", "apps") X("favs", "apps") X("favorites", "apps") \
     X("organizer", "apps") X("org", "apps") \
     X("tasks-export", "apps") X("journal-export", "apps") X("habits-export", "apps") \
@@ -2405,7 +2405,7 @@ bool sys_output_captured(void) {
     X("xxd", "apps") X("strings", "apps") X("yes", "apps") X("tee", "apps") X("tessera", "apps") X("tesseragrid", "apps") \
     X("tetris", "apps") X("galaga", "apps") X("mandelbrot", "apps") X("fractal", "apps") X("piano", "apps") \
     X("forth", "apps") X("pilot", "apps") X("xmodem", "apps") X("theme", "apps") X("sysinfo", "system") \
-    X("cursor", "system") X("hw", "system") X("workbench", "system") \
+    X("cursor", "system") X("hw", "system") X("logger", "system") X("workbench", "system") \
     X("gpio", "system") X("pwm", "system") X("i2cdetect", "system") X("i2c", "system") \
     X("ymodem", "system") X("gfxbench", "system") X("plot", "apps") X("graph", "apps") X("graphlab", "apps") X("setup", "system") \
     X("less", "apps") X("uniq", "apps") X("umount", "fs") X("unmount", "fs") \

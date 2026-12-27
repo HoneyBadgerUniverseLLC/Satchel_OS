@@ -45,6 +45,53 @@ void test_apps_organizer(void) {
     char text[APP_READ_MAX + 1];
     char command[256];
 
+    /* Personal records: validated fields, atomic append, exclusive exports. */
+    reset_card();
+    app_records("expense 2026-12-26 12.50 Lunch");
+    CHECK(mentions("entry added"));
+    app_records("mileage 2026-12-26 18.2 Office trip");
+    CHECK(mentions("entry added"));
+    app_records("fuel 2026-12-26 8.25 26.40 Fill up");
+    CHECK(mentions("entry added"));
+    CHECK_EQ(fat_mount(), FAT_OK);
+    CHECK(get_file("/HBREC.CSV", text, sizeof text));
+    const char *expected = "Date,Kind,USD,Miles,Gallons,Note\n"
+                           "2026-12-26,expense,12.50,,,Lunch\n"
+                           "2026-12-26,mileage,,18.2,,Office trip\n"
+                           "2026-12-26,fuel,26.40,,8.25,Fill up\n";
+    CHECK_STR_EQ(text, expected);
+    app_records("expense 2026-02-29 1.00 Invalid date");
+    CHECK(mentions("invalid"));
+    app_records("expense 2026-12-26 1.001 Bad precision");
+    CHECK(mentions("invalid"));
+    app_records("expense 2026-12-26 1.00 =formula");
+    CHECK(mentions("invalid"));
+    app_records("mileage 2026-12-26 0 None");
+    CHECK(mentions("invalid"));
+    app_records("expense 2026-12-26 1.00 Comma,note");
+    CHECK(mentions("invalid"));
+    CHECK(get_file("/HBREC.CSV", text, sizeof text));
+    CHECK_STR_EQ(text, expected);
+    app_records("export /RECORDS.CSV");
+    CHECK(mentions("CSV exported"));
+    CHECK(get_file("/RECORDS.CSV", text, sizeof text));
+    CHECK_STR_EQ(text, expected);
+    app_records("export /RECORDS.CSV");
+    CHECK(mentions("refused"));
+    CHECK(get_file("/RECORDS.CSV", text, sizeof text));
+    CHECK_STR_EQ(text, expected);
+    reset_card();
+    CHECK(put_file("/HBREC.CSV", "unrelated file\n"));
+    app_records("expense 2026-12-26 1.00 Keep");
+    CHECK(mentions("original unchanged"));
+    CHECK(get_file("/HBREC.CSV", text, sizeof text));
+    CHECK_STR_EQ(text, "unrelated file\n");
+    reset_card();
+    CHECK(put_file("/HBREC.CSV",
+                   "Date,Kind,USD,Miles,Gallons,Note\n2026-12-26,expense,1,,,=danger\n"));
+    app_records("expense 2026-12-26 1.00 Keep");
+    CHECK(mentions("original unchanged"));
+
     /* Todo: add, done, undo, delete and purge round-trip through the app. */
     reset_card();
     CHECK(put_file("/TODO.TXT", "[ ] one\n[x] two\n"));

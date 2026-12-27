@@ -72,7 +72,7 @@ static app_cmd_entry_t *app_table(size_t *out_count) {
         {"fileqa", app_fileqa},
 #endif
         {"browse", app_browse}, {"files", app_browse}, {"notes", app_notes},
-        {"memo", app_notes}, {"journal", app_journal}, {"diary", app_journal},
+        {"memo", app_notes}, {"records", app_records}, {"journal", app_journal}, {"diary", app_journal},
         {"habits", app_habits}, {"habit", app_habits},
         {"bookmarks", app_bookmarks}, {"bookmark", app_bookmarks},
         {"favs", app_bookmarks}, {"favorites", app_bookmarks},
@@ -110,7 +110,7 @@ static app_cmd_entry_t *app_table(size_t *out_count) {
         {"2048", app_2048},
         {"xmodem", app_xmodem}, {"theme", app_theme},
         {"mpkg", app_mpkg}, {"packages", app_mpkg}, {"pkg", app_mpkg},
-        {"hw", app_hw}, {"workbench", app_hw},
+        {"hw", app_hw}, {"logger", app_logger}, {"workbench", app_hw},
         {"gpio", app_gpio}, {"pwm", app_pwm},
         {"i2cdetect", app_i2cdetect}, {"i2c", app_i2cdetect},
         {"ymodem", app_ymodem},

@@ -396,6 +396,10 @@
     "source": "shell completion"
   },
   {
+    "name": "logger",
+    "source": "shell completion"
+  },
+  {
     "name": "ls",
     "source": "shell completion"
   },
@@ -597,6 +601,10 @@
   },
   {
     "name": "recent",
+    "source": "shell completion"
+  },
+  {
+    "name": "records",
     "source": "shell completion"
   },
   {

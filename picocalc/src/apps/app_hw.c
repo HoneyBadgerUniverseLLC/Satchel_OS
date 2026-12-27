@@ -14,12 +14,14 @@
 #include "apps/app_internal.h"
 #include "audio.h"
 #include "core/pinmap.h"
+#include "core/logger_options.h"
 #include "core/vt100.h"
 #include "core/workbench.h"
 #include "core/xmodem.h"
 #include "fat.h"
 #include "hal/hw_ops.h"
 #include "hardware/watchdog.h"
+#include "hardware/gpio.h"
 #include "kbd.h"
 #include "lcd.h"
 #include "syscall.h"
@@ -578,4 +580,68 @@ int hw_binding_xfer(int sending, const char *path, int ymodem) {
     snprintf(buffer, sizeof buffer, "%s %s", sending ? "send" : "recv", path ? path : "");
     app_xfer(buffer, ymodem != 0);
     return 0;
+}
+
+/* Bounded digital GPIO capture. Never claims, drives or reconfigures a pin.
+   Only one exclusive SD creation after successful sampling; no retries. */
+void app_logger(const char *arg) {
+    logger_options_t opt;
+    if (!logger_parse(arg,&opt)) {
+        ui_line(UI_TEXT,"logger GP COUNT MS /NEW.CSV");
+        ui_line(UI_MUTED,"1-64 samples, 100-5000 ms apart");
+        ui_line(UI_MUTED,"Free preconfigured digital input only");
+        return;
+    }
+    if (!pinmap_is_free((int)opt.pin) ||
+        gpio_get_function(opt.pin) != GPIO_FUNC_SIO || gpio_get_dir(opt.pin) != GPIO_IN) {
+        ui_error("logger","pin is reserved or not configured as an input");
+        return;
+    }
+    fat_file_t existing;
+    if (fat_open(opt.path,&existing) != FAT_ERR_NOTFOUND) {
+        ui_error("logger","output exists or storage unavailable");
+        return;
+    }
+    char *buf=(char *)g_app_io_buf;
+    const char header[]="Elapsed_ms,GPIO,Level\n";
+    size_t n=sizeof header-1;
+    memcpy(buf,header,n);
+    ui_line(UI_ACCENT,"Sampling - Q or Esc cancels");
+    kbd_suppress_held();
+    uint32_t start=sys_time_ms(), previous=start;
+    for (unsigned i=0;i<opt.count;++i) {
+        if (i) {
+            while ((uint32_t)(sys_time_ms()-previous)<opt.interval_ms) {
+                watchdog_update();
+                int k=getchar_timeout_us(0);
+                if (k<0) k=kbd_getc();
+                if (k=='q'||k=='Q'||k==27||k==3) {
+                    ui_line(UI_WARNING,"Cancelled; no CSV written");
+                    return;
+                }
+                sleep_ms(5);
+            }
+        }
+        if (gpio_get_function(opt.pin)!=GPIO_FUNC_SIO || gpio_get_dir(opt.pin)!=GPIO_IN) {
+            ui_error("logger","pin state changed; no CSV written");
+            return;
+        }
+        previous=sys_time_ms();
+        int count=snprintf(buf+n,APP_READ_MAX+1-n,"%lu,%u,%u\n",
+                           (unsigned long)(previous-start),opt.pin,gpio_get(opt.pin)?1u:0u);
+        if (count<0 || (size_t)count>APP_READ_MAX-n) {
+            ui_error("logger","capacity exceeded; no CSV written");
+            return;
+        }
+        n+=(size_t)count;
+    }
+    int k=getchar_timeout_us(0);
+    if (k<0) k=kbd_getc();
+    if (k=='q'||k=='Q'||k==27||k==3) {
+        ui_line(UI_WARNING,"Cancelled; no CSV written");
+        return;
+    }
+    fat_result_t rc=fat_create(opt.path,(const uint8_t *)buf,(uint32_t)n);
+    if (rc==FAT_OK) ui_line(UI_SUCCESS,"Capture saved to new CSV");
+    else ui_error("logger","write failed; inspect destination, no retries");
 }

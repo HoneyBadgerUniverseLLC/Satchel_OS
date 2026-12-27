@@ -319,3 +319,29 @@ host checks and all file-app regressions pass. Linux analyzer previously
 flagged seven path copies; now use bounded copies with explicit sizes.
 CI rerun required. Satchel Web, larger HB Link transfers, Data Logger
 and offline expense/mileage/fuel records remain open 6.0 milestones.
+
+## Personal records and Data Logger milestone — 2026-12-26
+
+Personal records store dated expenses (USD), mileage (miles) and fuel
+(US gallons/USD) in a bounded local CSV. Validate calendar dates, decimal
+precision, safe ASCII notes and every existing row before mutation. Use
+atomic replacement for existing records and exclusive creation for new
+records/exports; malformed or unrelated files are not overwritten.
+First implementation uses explicit US units, no accounts or networking.
+
+Data Logger captures 1–64 digital samples at 100–5000 ms intervals,
+records actual elapsed time and requires a free GPIO already configured
+as SIO input. It never claims, drives or changes pin mode. User cancellation
+discards the in-memory capture. Only after completion does it attempt a
+single exclusive CSV creation, with no unattended retries after SD failure.
+Analog logging is not implied; physical connected-input tests remain open.
+
+Host ASan/UBSan 14,062 checks passed; format, registry and documentation
+checks pass. All three normal firmware builds and unchanged size gate pass
+against reproduced 5.0.0 baselines. Text/BSS bytes:
+Pico 464468/192564, Pico 2 476124/255724, Pico 2 W 903936/343616.
+Normal Pico 2 W UF2 SHA-256:
+c3dbb5bf54a7277ee06b3ca351118e4bba60cfb34c85762911886adb62ff2777.
+This latest image requires its own hardware tests; no real personal records
+were created on the hardware card. Satchel Web and larger verified HB Link
+transfers remain planned. No 7.x development or 5.x changes.

@@ -1,13 +1,14 @@
 # Command Coverage Report
 
-Runtime commands: 229
-Documented commands detected: 231
+Runtime commands: 231
+Documented commands detected: 234
 Missing in docs: 0
-Documented but not in runtime: 2
+Documented but not in runtime: 3
 
 ## Missing in docs
 - none
 
 ## Documented but not in runtime
+- `NEW.CSV`
 - `QA6XXXX`
 - `h`

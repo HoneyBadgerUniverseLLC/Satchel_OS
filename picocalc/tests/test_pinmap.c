@@ -3,9 +3,25 @@
  */
 
 #include "core/pinmap.h"
+#include "core/logger_options.h"
 #include "test_util.h"
 
 void test_pinmap(void) {
+    logger_options_t opt;
+    CHECK(logger_parse("4 64 5000 /TEST.CSV", &opt));
+    CHECK_EQ(opt.pin, 4);
+    CHECK_EQ(opt.count, 64);
+    CHECK_EQ(opt.interval_ms, 5000);
+    CHECK_STR_EQ(opt.path, "/TEST.CSV");
+    CHECK(!logger_parse("30 2 100 /X.CSV", &opt));
+    CHECK(!logger_parse("4 65 100 /X.CSV", &opt));
+    CHECK(!logger_parse("4 0 100 /X.CSV", &opt));
+    CHECK(!logger_parse("4 1 99 /X.CSV", &opt));
+    CHECK(!logger_parse("4 1 5001 /X.CSV", &opt));
+    CHECK(!logger_parse("4 1 100 /X.TXT", &opt));
+    CHECK(!logger_parse("4294967296 1 100 /X.CSV", &opt));
+    CHECK(!logger_parse("4 1 100 X.CSV", &opt));
+    CHECK(!logger_parse("4 1 100 /X.CSV extra", &opt));
     pinmap_select_wlan(false);
 
     /* Reserved functions from docs/HARDWARE.md. */

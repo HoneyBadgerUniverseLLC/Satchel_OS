@@ -1214,3 +1214,172 @@ void app_organizer(const char *arg) {
         print_line("");
     }
 }
+
+/* Local personal records, held in a bounded CSV with explicit units.
+   An unknown file, malformed entry or failed read is never replaced. */
+#define RECORDS_PATH "/HBREC.CSV"
+static const char records_header[] = "Date,Kind,USD,Miles,Gallons,Note\n";
+
+static bool records_digit(char c) { return c >= '0' && c <= '9'; }
+
+static bool records_date(const char *s) {
+    if (strlen(s) != 10 || s[4] != '-' || s[7] != '-') return false;
+    for (int i = 0; i < 10; ++i)
+        if (i != 4 && i != 7 && !records_digit(s[i])) return false;
+    int year = (s[0]-'0')*1000 + (s[1]-'0')*100 + (s[2]-'0')*10 + s[3]-'0';
+    int month = (s[5]-'0')*10 + s[6]-'0', day = (s[8]-'0')*10 + s[9]-'0';
+    const int days[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+    bool leap = year%4 == 0 && (year%100 != 0 || year%400 == 0);
+    return day <= days[month-1] + (month == 2 && leap);
+}
+
+static bool records_decimal(const char *s, unsigned places, bool positive) {
+    unsigned whole = 0, fraction = 0;
+    bool nonzero = false;
+    while (records_digit(*s)) {
+        if (++whole > 7) return false;
+        nonzero |= *s++ != '0';
+    }
+    if (!whole) return false;
+    if (*s == '.') {
+        ++s;
+        while (records_digit(*s)) {
+            if (++fraction > places) return false;
+            nonzero |= *s++ != '0';
+        }
+        if (!fraction) return false;
+    }
+    return !*s && (!positive || nonzero);
+}
+
+/* Notes are deliberately simple ASCII: no delimiter, control character or
+   spreadsheet formula prefix. Empty notes are permitted. */
+static bool records_note(const char *s) {
+    if (!*s) return true;
+    if (!records_digit(*s) && !(*s >= 'A' && *s <= 'Z') && !(*s >= 'a' && *s <= 'z'))
+        return false;
+    for (unsigned n = 0; *s; ++s, ++n)
+        if (n >= 48 || *s < 32 || *s > 126 || *s == ',' || *s == '"')
+            return false;
+    return true;
+}
+
+static bool records_fields(const char *date, const char *kind, const char *usd,
+                           const char *mi, const char *gal, const char *note) {
+    if (!records_date(date) || !records_note(note)) return false;
+    if (!strcmp(kind, "expense"))
+        return records_decimal(usd, 2, true) && !*mi && !*gal;
+    if (!strcmp(kind, "mileage"))
+        return !*usd && records_decimal(mi, 3, true) && !*gal;
+    if (!strcmp(kind, "fuel"))
+        return records_decimal(usd, 2, false) && !*mi && records_decimal(gal, 3, true);
+    return false;
+}
+
+static bool records_valid(const char *buf, size_t n) {
+    size_t head = sizeof records_header - 1;
+    if (n < head || memcmp(buf, records_header, head)) return false;
+    for (size_t p = head; p < n;) {
+        const char *end = memchr(buf+p, '\n', n-p);
+        char row[128];
+        if (!end || (size_t)(end-(buf+p)) >= sizeof row) return false;
+        size_t len = (size_t)(end-(buf+p));
+        memcpy(row,buf+p,len);
+        row[len] = 0;
+        if (strlen(row) != len) return false;
+        char *f[6] = {row};
+        for (unsigned i=1;i<6;++i) {
+            char *comma = strchr(f[i-1],',');
+            if (!comma) return false;
+            *comma = 0;
+            f[i] = comma+1;
+        }
+        if (!records_fields(f[0],f[1],f[2],f[3],f[4],f[5])) return false;
+        p += len+1;
+    }
+    return true;
+}
+
+static bool records_token(const char **arg, char *out, size_t cap) {
+    const char *s = skip_ws(*arg);
+    size_t n = strcspn(s," \t\r\n");
+    if (!n || n >= cap) return false;
+    memcpy(out,s,n);
+    out[n]=0;
+    *arg=s+n;
+    return true;
+}
+
+void app_records(const char *arg) {
+    char op[12];
+    if (!records_token(&arg,op,sizeof op)) {
+        print_line("records list | export /NEW.CSV");
+        print_line("records expense YYYY-MM-DD USD [note]");
+        print_line("records mileage YYYY-MM-DD miles [note]");
+        print_line("records fuel YYYY-MM-DD gallons USD [note]");
+        return;
+    }
+    char *buf=(char *)g_app_io_buf;
+    fat_file_t file;
+    fat_result_t rc=fat_open(RECORDS_PATH,&file);
+    bool exists=rc==FAT_OK;
+    size_t n=0;
+    if (exists) {
+        n=file.size;
+        if (!n || n>APP_READ_MAX || fat_read(&file,buf,(uint32_t)n)!=(int32_t)n ||
+            !records_valid(buf,n)) {
+            print_line("records: invalid or unreadable; original unchanged");
+            return;
+        }
+        buf[n]=0;
+    } else if (rc==FAT_ERR_NOTFOUND) {
+        n=sizeof records_header-1;
+        memcpy(buf,records_header,n+1);
+    } else {
+        print_line("records: storage unavailable");
+        return;
+    }
+    if (ci_eq(op,"list")) {
+        if (*skip_ws(arg)) { print_line("usage: records list"); return; }
+        print_line(buf);
+        return;
+    }
+    if (ci_eq(op,"export")) {
+        const char *dst=skip_ws(arg);
+        const char *ext=strrchr(dst,'.');
+        if (*dst!='/' || strlen(dst)>=APP_TOKEN_MAX || !ext || !ci_eq(ext,".csv") || !exists) {
+            print_line("records: use new absolute .CSV path; records must exist");
+            return;
+        }
+        rc=fat_create(dst,(const uint8_t *)buf,(uint32_t)n);
+        print_line(rc==FAT_OK ? "records: CSV exported" : "records: export refused or failed");
+        return;
+    }
+    char date[11], first[16], second[16];
+    if (!records_token(&arg,date,sizeof date) || !records_token(&arg,first,sizeof first)) {
+        print_line("records: missing date or value");
+        return;
+    }
+    const char *kind="", *usd="", *mi="", *gal="";
+    if (ci_eq(op,"expense")) { kind="expense"; usd=first; }
+    else if (ci_eq(op,"mileage")) { kind="mileage"; mi=first; }
+    else if (ci_eq(op,"fuel") && records_token(&arg,second,sizeof second)) {
+        kind="fuel"; gal=first; usd=second;
+    }
+    const char *note=skip_ws(arg);
+    if (!records_fields(date,kind,usd,mi,gal,note)) {
+        print_line("records: invalid date, value or note");
+        return;
+    }
+    int count=snprintf(buf+n,APP_READ_MAX+1-n,"%s,%s,%s,%s,%s,%s\n",
+                       date,kind,usd,mi,gal,note);
+    if (count<0 || (size_t)count>APP_READ_MAX-n) {
+        print_line("records: full; export and archive before continuing");
+        return;
+    }
+    n+=(size_t)count;
+    rc=exists ? fat_write_atomic(RECORDS_PATH,(const uint8_t *)buf,(uint32_t)n) :
+                fat_create(RECORDS_PATH,(const uint8_t *)buf,(uint32_t)n);
+    print_line(rc==FAT_OK ? "records: entry added" : "records: write failed");
+}

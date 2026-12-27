@@ -301,6 +301,7 @@ artifacts into an SD directory (`index.json` plus package files). See
 |------------------------|------------------------------------------------------|
 | `notes` / `memo`       | Note pad (persistent)                                |
 | `journal` / `diary`    | Dated journal                                        |
+| `records` | Offline expense (USD), mileage (miles), fuel (gallons/USD) and new-file CSV export |
 | `todo` / `tasks`       | Todo list                                            |
 | `planner` / `agenda` / `plan` | Daily / weekly planner                        |
 | `planner import FILE`       | Merge validated `YYYY-MM-DD|TEXT` entries      |
@@ -365,6 +366,7 @@ the received file is not padded out to a block boundary.
 | --- | --- |
 | `hw` / `workbench` | Command overview |
 | `hw pins` | GPIO ownership, free pins, and peripheral placement |
+| `logger GP COUNT MS /NEW.CSV` | Capture 1–64 digital samples from a free, already configured input; save a new CSV only when complete |
 | `gpio PIN high\|low` | Drive a GPIO (claims it as an output) |
 | `gpio read PIN` | Sample a pin |
 | `gpio mode PIN in\|out` | Claim and configure a pin |
