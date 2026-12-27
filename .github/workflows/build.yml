@@ -35,7 +35,7 @@ jobs:
         target: [picocalc, pico2, pico2w]
     steps:
       - name: Checkout (with submodules)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -70,7 +70,7 @@ jobs:
           tools/quality/size_gate.sh "$TARGET"
 
       - name: Upload UF2 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: picoos-${{ matrix.target }}
           path: ${{ steps.locate.outputs.uf2 }}
