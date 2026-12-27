@@ -18,6 +18,8 @@ on:
       - '!v4.0.2'
       # 5.0.0 uses the exact physically qualified manually packaged binaries.
       - '!v5.0.0'
+      # 6.0.0 uses manually packaged, verified exact UF2s and corresponding source.
+      - '!v6.0.0'
 
 jobs:
   release:

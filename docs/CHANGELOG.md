@@ -4,7 +4,7 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
-## [Unreleased] — 6.0.0 candidate
+## [6.0.0] - 2026-12-26
 
 - Burrows Commander dual-pane file management, multiple selections, recursive copy/move/search and ZIP operations.
 - Streaming ZIP creation, compression, extraction and selective extraction, with bounded resource use and collision/path validation.
@@ -12,7 +12,7 @@ The format follows Keep a Changelog and Semantic Versioning.
 - Offline expense, mileage and fuel records, bounded GPIO input logging, static LCD diagnostic patterns.
 - Satchel Web for explicit certificate-verified HTTPS text and RSS/Atom on Pico 2 W; verified streaming HB Link serial transfers.
 - SD initialization recovery, asynchronous DNS callback lifetime safety and host prompt detection corrections.
-- See [6.0 candidate release notes](release-6.0/RELEASE-NOTES.md) for qualification and limitations. No release has been published.
+- See [6.0 release notes](release-6.0/RELEASE-NOTES.md) for qualification and limitations.
 
 ## [5.0.0] - 2026-12-24
 

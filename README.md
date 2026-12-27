@@ -1,22 +1,22 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-# Satchel/OS 6.0 — development
+# Satchel/OS 6.0
 
 <!-- hbu-portfolio-badges -->
-[![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
+[![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-6.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-6.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
 <!-- /hbu-portfolio-badges -->
 
 [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
-Unreleased development branch. The stable release remains 5.0.0. Independent of ClockworkPi and Raspberry Pi. See the [6.0 roadmap](docs/SATCHEL6-ROADMAP.md).
+Satchel/OS 6.0 release line. The 5.x maintenance line remains separate. Independent of ClockworkPi and Raspberry Pi. See the [6.0 roadmap](docs/SATCHEL6-ROADMAP.md).
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
 
-[Download 5.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
+[Download 6.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
 
-[Release notes and known limitations](docs/release-4.0/RELEASE-NOTES.md) · [Qualification results](docs/release-4.0/QUALIFICATION.md) · [Previous 3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v3.2.1)
+[Release notes and known limitations](docs/release-6.0/RELEASE-NOTES.md) · [Qualification results](docs/qualification/6.0-FILE-APPS-HARDWARE.md) · [Previous 5.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0)
 
-The released Pico 2 W firmware passed physical flash, rollback and an eight-hour passive hardware monitor; Pico and Pico 2 passed build, size and UF2 checks only.
+The Pico 2 W firmware passed physical file/ZIP, serial transfer, records, Wi-Fi and Web, LCD and keyboard checks. Pico and Pico 2 passed build, size and UF2 checks only.
 
 ## What's included
 
@@ -28,13 +28,20 @@ The released Pico 2 W firmware passed physical flash, rollback and an eight-hour
 - **Pico 2 W networking** — Wi-Fi, network time, HB Link and a remote shell.
 - **RP2350 media** — MP3 audio and silent SMJ video playback on Pico 2 and Pico 2 W.
 
+## New in 6.0
+
+- Dual-pane Burrows Commander with multi-file and recursive operations, plus streaming ZIP Desk.
+- HB Editor highlighting, search and undo; GraphLab, Workshop Desk, personal records and GPIO input logger.
+- Satchel Web verified HTTPS text and feed reader on Pico 2 W, and streamed HB Link serial transfers.
+- Improved SD initialization and static display diagnostics.
+
 ## Getting started
 
 New to PicoCalc? The [user guide](docs/USER_GUIDE.md) walks through installing the firmware, writing and saving a note, using the organizer, managing files, programming in BASIC and protecting your work. The [user reference](docs/USER_REFERENCE.md) covers detailed commands, apps and limitations.
 
 Download the UF2 that matches the Raspberry Pi board inside your PicoCalc. Choose the file ending in `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`. Hold **BOOTSEL** while connecting USB, then copy the UF2 to the drive that appears. The board reboots automatically.
 
-Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v5.0.0/Satchel-OS-5.0.0-SD.zip).
+Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v6.0.0/Satchel-OS-6.0.0-SD.zip).
 
 ## A first session
 
@@ -48,9 +55,9 @@ Listed under its former name, Pico/OS, in [Awesome PicoCalc](https://github.com/
 
 Original Satchel/OS code is [GPL-3.0-only](LICENSE). Earlier MIT grants and third-party licenses remain in effect. See the [legacy license](LICENSE-MIT-LEGACY) and the separate [minimp3 CC0 notice](picocalc/src/media/LICENSE.minimp3). Firmware dependency terms remain applicable.
 
-## Satchel/OS 5.0.0
+## Satchel/OS 6.0.0
 
-See the [release notes](docs/release-5.0/RELEASE-NOTES.md).
+See the [release notes](docs/release-6.0/RELEASE-NOTES.md).
 
 Maintained by Honey Badger Universe LLC. Existing copyright, license grants and third-party notices remain in effect.
 

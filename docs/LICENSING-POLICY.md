@@ -8,7 +8,7 @@ Satchel/OS 5 licensing and attribution reference.
 - GPLv3 commercial distribution requires matching corresponding source and, where applicable, installation information; a paid download does not override recipient rights.
 - Distribute matching corresponding source, component-specific notices and applicable installation information with release artifacts.
 
-- The six HBU standalone apps are GPL-3.0-only. Source and build scripts: standalone-apps/.
+- The HBU standalone apps are GPL-3.0-only (the original six have documented owner authorization; new 6.0 source files carry GPL-3.0-only SPDX headers). Source and build scripts: standalone-apps/.
 
 - Clockwork Tech LLC confirmed GPLv3 coverage and commercial modification/redistribution for the queried PicoCalc LCD and keyboard reference files on December 24, 2026. Preserve copyright and attribution, indicate modifications and dates, include GPLv3, and supply matching corresponding source (including build/install scripts and applicable installation information). The confirmation is specific to the LCD and keyboard reference files.
 - CYW43 host driver v2.0.0: MIT. The separately supplied WLAN/CLM firmware is not bundled in the release and is governed by its own terms.

@@ -1283,3 +1283,106 @@ See upstream COPYING.NEWLIB for default notices.
 
 newlib-cygwin/newlib/libm/common/sf_nan.c
 See upstream COPYING.NEWLIB for default notices.
+
+
+newlib-cygwin/newlib/libc/string/strpbrk.c
+/*
+FUNCTION
+	<<strpbrk>>---find characters in string
+
+INDEX
+	strpbrk
+
+SYNOPSIS
+	#include <string.h>
+	char *strpbrk(const char *<[s1]>, const char *<[s2]>);
+
+DESCRIPTION
+	This function locates the first occurence in the string
+	pointed to by <[s1]> of any character in string pointed to by
+	<[s2]> (excluding the terminating null character).
+
+RETURNS
+	<<strpbrk>> returns a pointer to the character found in <[s1]>, or a
+	null pointer if no character from <[s2]> occurs in <[s1]>.
+
+PORTABILITY
+<<strpbrk>> requires no supporting OS subroutines.
+*/
+
+
+newlib-cygwin/newlib/libm/common/s_fmax.c
+/* Copyright (C) 2002 by  Red Hat, Incorporated. All rights reserved.
+ *
+ * Permission to use, copy, modify, and distribute this software
+ * is freely granted, provided that this notice is preserved.
+ */
+/*
+FUNCTION
+<<fmax>>, <<fmaxf>>---maximum
+INDEX
+	fmax
+INDEX
+	fmaxf
+
+SYNOPSIS
+	#include <math.h>
+	double fmax(double <[x]>, double <[y]>);
+	float fmaxf(float <[x]>, float <[y]>);
+
+DESCRIPTION
+The <<fmax>> functions determine the maximum numeric value of their arguments.
+NaN arguments are treated as missing data:  if one argument is a NaN and the
+other numeric, then the <<fmax>> functions choose the numeric value.
+
+RETURNS
+The <<fmax>> functions return the maximum numeric value of their arguments.
+
+PORTABILITY
+ANSI C, POSIX.
+
+*/
+/* _DOUBLE_IS_32BITS */
+
+
+newlib-cygwin/newlib/libm/common/s_fmin.c
+/* Copyright (C) 2002 by  Red Hat, Incorporated. All rights reserved.
+ *
+ * Permission to use, copy, modify, and distribute this software
+ * is freely granted, provided that this notice is preserved.
+ */
+/*
+FUNCTION
+<<fmin>>, <<fminf>>---minimum
+INDEX
+	fmin
+INDEX
+	fminf
+
+SYNOPSIS
+	#include <math.h>
+	double fmin(double <[x]>, double <[y]>);
+	float fminf(float <[x]>, float <[y]>);
+
+DESCRIPTION
+The <<fmin>> functions determine the minimum numeric value of their arguments.
+NaN arguments are treated as missing data:  if one argument is a NaN and the
+other numeric, then the <<fmin>> functions choose the numeric value.
+
+RETURNS
+The <<fmin>> functions return the minimum numeric value of their arguments.
+
+PORTABILITY
+ANSI C, POSIX.
+
+*/
+/* _DOUBLE_IS_32BITS */
+
+
+newlib-cygwin/newlib/libm/common/s_fpclassify.c
+/* Copyright (C) 2002, 2007 by  Red Hat, Incorporated. All rights reserved.
+ *
+ * Permission to use, copy, modify, and distribute this software
+ * is freely granted, provided that this notice is preserved.
+ */
+/* zero is already handled above */

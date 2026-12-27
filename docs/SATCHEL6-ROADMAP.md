@@ -415,3 +415,7 @@ and trust-anchor evidence in the qualification log. Remaining release
 checks: revised CI and manual LCD/key acceptance; 32 MiB is a bounded
 protocol limit, not a physically qualified throughput claim. Positive
 GPIO sampling was explicitly deferred by the owner. No release published.
+
+## 6.0 release qualification — 2026-12-26
+
+Final source commit 520c126: build run 52060114032 (all three boards) and quality run 52060116813 (analysis and quality) passed. James confirmed the physical LCD/keyboard check and authorized official 6.0.0 release after final checks. Pico 2 W exact UF2 preserved; Pico and Pico 2 build-qualified only. Manual GPIO positive sample deferred; tested reserved-pin refusal and serial transfer limits documented in the release notes. Main/5.x unchanged.
