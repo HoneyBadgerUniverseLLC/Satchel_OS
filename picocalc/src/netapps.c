@@ -14,6 +14,7 @@
 #include "kbd.h"
 #include "credential_vault.h"
 #include "core/sha256.h"
+#include "core/hblink_catalog.h"
 #include "core/hb_life.h"
 #include "core/wifi_scan_list.h"
 #include "core/wifi_startup.h"
@@ -914,6 +915,125 @@ static void hb_digest(const void *buf,size_t len,uint8_t digest[32]) {
 #define HB_FILE_MAX 4096
 /* HTTP helper buffers headers as well as body before removing headers. */
 static uint8_t hb_file_data[HB_FILE_MAX+512];
+/* Versioned catalog and Commander II are deliberately metadata/read-only. */
+static bool hb_catalog_remote(const char *base,hb_catalog_t *catalog) {
+    _http_url_t room;
+    if (!hb_room(base,&room) || !net_is_connected()) return false;
+    int got=hb_request(&room,"catalog/v1",(char *)hb_file_data,sizeof hb_file_data);
+    return got>0 && (size_t)got<sizeof hb_file_data-1 &&
+           hb_catalog_parse((const char *)hb_file_data,(size_t)got,catalog);
+}
+void net_app_hbcat(const char *arg) {
+    char base[96],extra;
+    if (!arg || sscanf(arg,"%95s %c",base,&extra)!=1) {
+        sys_print("hbcat HOST:PORT/h/ROOM\n");return;
+    }
+    hb_catalog_t *catalog=calloc(1,sizeof *catalog);
+    if (!catalog) {sys_print("hbcat: out of memory\n");return;}
+    if (!hb_catalog_remote(base,catalog)) {
+        sys_print("hbcat: invalid/unavailable v1 catalog\n");
+    } else {
+        ui_printf(UI_ACCENT,"HB Link v1: %u files (metadata only)\n",catalog->count);
+        for (unsigned i=0;i<catalog->count;++i)
+            ui_printf(UI_TEXT,"%-12s %lu bytes\n",catalog->entries[i].name,
+                      (unsigned long)catalog->entries[i].size);
+    }
+    free(catalog);
+}
+typedef struct {
+    hb_catalog_t catalog;
+    bool invalid;
+} hb_local_catalog_t;
+static void hb_catalog_collect(const char *short_name,const char *long_name,
+                               uint32_t size,bool is_dir,void *ctx) {
+    if (is_dir) return;
+    hb_local_catalog_t *local=ctx;
+    char name[13],long_canonical[13];
+    if (local->invalid || !hb_catalog_name(short_name,name) ||
+        (long_name && (!hb_catalog_name(long_name,long_canonical) || strcmp(name,long_canonical)!=0)) ||
+        size>HB_CATALOG_FILE_MAX || local->catalog.count==HB_CATALOG_MAX ||
+        hb_catalog_find(&local->catalog,name)>=0) {
+        local->invalid=true;return;
+    }
+    hb_catalog_entry_t *entry=&local->catalog.entries[local->catalog.count++];
+    strcpy(entry->name,name);entry->size=size;
+}
+static bool hb_catalog_local(const char *dir,hb_local_catalog_t *local) {
+    if (*dir!='/' || fat_ls_ex(dir,hb_catalog_collect,local)!=FAT_OK || local->invalid)
+        return false;
+    for (unsigned i=0;i<local->catalog.count;++i) {
+        hb_catalog_entry_t *entry=&local->catalog.entries[i];
+        char path[112];
+        int n=snprintf(path,sizeof path,"%s%s%s",dir,
+                       dir[strlen(dir)-1]=='/'?"":"/",entry->name);
+        fat_file_t file;
+        if (n<0 || (size_t)n>=sizeof path || fat_open(path,&file)!=FAT_OK ||
+            file.size!=entry->size ||
+            (file.size && fat_read(&file,hb_file_data,file.size)!=(int32_t)file.size))
+            return false;
+        hb_digest(hb_file_data,entry->size,entry->digest);
+    }
+    return true;
+}
+typedef struct {
+    hb_local_catalog_t local;
+    hb_catalog_t remote;
+    char rows[HB_CATALOG_MAX*2][40];
+} hb_preview_t;
+void net_app_commander2(const char *arg) {
+    char base[96],dir[96],extra;
+    if (!arg || sscanf(arg,"%95s %95s %c",base,dir,&extra)!=2 || *dir!='/') {
+        sys_print("commander2 HOST:PORT/h/ROOM /DIR\n"
+                  "Preview only; flat folder, max 16 files of 4 KiB.\n");return;
+    }
+    hb_preview_t *preview=calloc(1,sizeof *preview);
+    if (!preview) {sys_print("Commander II: out of memory\n");return;}
+    if (!hb_catalog_remote(base,&preview->remote)) {
+        sys_print("Commander II: invalid/unavailable v1 catalog\n");goto done;
+    }
+    if (!hb_catalog_local(dir,&preview->local)) {
+        sys_print("Commander II: local listing/read failed or unsupported file.\n"
+                  "Use a flat folder of at most 16 canonical 8.3 files, <=4 KiB each.\n");goto done;
+    }
+    hb_catalog_t *local=&preview->local.catalog,*remote=&preview->remote;
+    unsigned rows=0;
+    for (unsigned i=0;i<local->count;++i) {
+        const hb_catalog_entry_t *entry=&local->entries[i];
+        int j=hb_catalog_find(remote,entry->name);
+        const char *status=j<0?"LOCAL":hb_catalog_same(entry,&remote->entries[j])?"SAME":"DIFFERENT";
+        snprintf(preview->rows[rows],sizeof preview->rows[rows],"%-12s %-12s %s",
+                 entry->name,j<0?"-":remote->entries[j].name,status);
+        ++rows;
+    }
+    for (unsigned i=0;i<remote->count;++i) {
+        const char *name=remote->entries[i].name;
+        if (hb_catalog_find(local,name)>=0) continue;
+        snprintf(preview->rows[rows],sizeof preview->rows[rows],"%-12s %-12s REMOTE","-",name);
+        ++rows;
+    }
+    if (rows) {
+        /* The shared menu puts its subtitle on the title line; give the
+           two-pane column headings their own row instead. */
+        const unsigned visible=LCD_ROWS-3;
+        unsigned first=0;
+        ui_set_fullscreen(true);
+        ui_header("Commander II","Preview only");
+        ui_row(1,"LOCAL        REMOTE       STATUS",UI_MUTED);
+        ui_footer("Up/Down scroll  Enter/Esc exit");
+        for (;;) {
+            for (unsigned i=0;i<visible;++i)
+                ui_row((int)i+2,first+i<rows?preview->rows[first+i]:"",UI_TEXT);
+            int ch=sys_getchar();
+            if (ch=='q'||ch=='Q'||ch==0x1b||ch==0x18||ch==0x03||ch=='\r'||ch=='\n') break;
+            if ((ch=='k'||ch=='w'||ch==0x10||ch==0xb5) && first>0) --first;
+            if ((ch=='j'||ch=='s'||ch==0x0e||ch==0xb4) && first+visible<rows) ++first;
+        }
+        ui_set_fullscreen(false);
+    } else sys_print("Commander II: both catalogs empty\n");
+    sys_print("Preview complete; no files changed.\n");
+done:
+    free(preview);
+}
 void net_app_hblink(const char *arg) {
     char base[96],path[97],extra;
     _http_url_t room;

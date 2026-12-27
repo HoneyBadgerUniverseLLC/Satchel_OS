@@ -24,6 +24,7 @@ FILES=(
     picocalc/src/audio.h
     picocalc/tests/*.c
     picocalc/tests/*.h
+    tools/hb-link/catalog_check.c
 )
 
 clang-format --dry-run --Werror --style=file "${FILES[@]}"

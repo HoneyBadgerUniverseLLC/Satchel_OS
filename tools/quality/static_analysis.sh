@@ -18,6 +18,7 @@ fi
 FILES=(
     picocalc/src/core/*.c
     picocalc/src/apps/app_shared.c
+    tools/hb-link/catalog_check.c
 )
 
 clang-tidy --quiet --config-file="$ROOT_DIR/.clang-tidy" "${FILES[@]}" \

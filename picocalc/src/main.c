@@ -1046,6 +1046,8 @@ static void cmd_help(const char *arg) {
         out_str("  hblife HEXROWS           Local packed Life stripe\n");
         out_str("  hbput HOST:PORT/h/ROOM TO ROOTFILE\n");
         out_str("  hbdir HOST:PORT/h/ROOM mac|gizmo\n");
+        out_str("  hbcat HOST:PORT/h/ROOM  List v1 catalog\n");
+        out_str("  commander2 HOST:PORT/h/ROOM /DIR  Read-only preview\n");
         out_str("  hbget HOST:PORT/h/ROOM FROM ID SIZE SHA256 NEWNAME\n");
         out_str("  hblink HOST:PORT/h/ROOM PATH  Shared LAN applications\n");
         out_str("  fetch URL                HTTP GET to display\n");
@@ -2419,7 +2421,7 @@ bool sys_output_captured(void) {
     X("wifi", "net") X("ping", "net") X("ifconfig", "net") X("ntp", "net") X("dns", "net") \
     X("fetch", "net") X("web", "net") X("wget", "net") X("radio", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
     X("telnet", "net") X("mpkg", "net") \
-    X("hbdir", "net") X("hblink", "net") X("hbget", "net") X("hbput", "net") \
+    X("hbdir", "net") X("hbcat", "net") X("commander2", "net") X("hblink", "net") X("hbget", "net") X("hbput", "net") \
     X("hblife", "net") X("hblifework", "net")
 #else
 #define NET_COMMAND_LIST(X)
@@ -3381,7 +3383,7 @@ static bool _lazy_link_attempted;
 static bool _command_needs_link(const char *cmd) {
     static const char *const names[] = {
         "ping", "ntp", "dns", "fetch", "web", "wget", "radio", "weather", "irc", "telnet",
-        "hbdir", "hbget", "hbput", "hblife", "hblifework", "hblink", "mpkg",
+        "hbdir", "hbcat", "commander2", "hbget", "hbput", "hblife", "hblifework", "hblink", "mpkg",
     };
     if (!cmd) return false;
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
@@ -3535,6 +3537,8 @@ static void dispatch_single_no_glob(char *line) {
     else if (!strcmp(line, "hblife"))     net_app_hblife(arg);
     else if (!strcmp(line, "hbput"))      net_app_hbput(arg);
     else if (!strcmp(line, "hbdir"))      net_app_hbdir(arg);
+    else if (!strcmp(line, "hbcat"))      net_app_hbcat(arg);
+    else if (!strcmp(line, "commander2")) net_app_commander2(arg);
     else if (!strcmp(line, "hbget"))      net_app_hbget(arg);
     else if (!strcmp(line, "hblink"))     net_app_hblink(arg);
     else if (!strcmp(line, "fetch"))      net_app_fetch(arg);

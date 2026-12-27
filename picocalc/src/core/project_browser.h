@@ -36,7 +36,7 @@ static inline bool project_join(const char *directory, const char *leaf, char *o
     bool slash = directory[dir_len - 1] != '/';
     if (dir_len >= cap || name_len >= cap - dir_len || (slash && name_len + 1 >= cap - dir_len))
         return false;
-    memcpy(out, directory, dir_len);
+    memcpy(out, directory, dir_len + 1);
     if (slash) out[dir_len++] = '/';
     memcpy(out + dir_len, leaf, name_len + 1);
     return true;

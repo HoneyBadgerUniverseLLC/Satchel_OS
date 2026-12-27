@@ -124,3 +124,42 @@ shell prompt; interrupted uploads may require inspecting the new destination
 before retry. Host filesystems without hard-link support fail closed rather
 than risk a partial destination. No background transfer or automatic sync.
 The existing small trusted-LAN relay protocol is unchanged.
+
+## Satchel/OS 7.0: catalog v1 and Commander II preview
+
+The existing serial/room-file tools remain compatible. This new optional host
+command publishes an immutable metadata snapshot from a directory **you explicitly
+select**. It does not serve file contents or execute commands. Use a scratch
+folder with at most 16 regular files, canonical ASCII FAT 8.3 names (case
+normalized), and at most 4096 bytes per file. Empty files are supported; nested
+directories are ignored. Unsupported regular files, aliases, duplicates,
+symlinks, excessive entries and read errors reject the entire snapshot.
+Keep sensitive filenames out of the selected folder.
+
+    python3 tools/hb-link/hblink.py catalog ./share
+    python3 tools/hb-link/hblink.py serve-catalog ./share --bind 192.168.1.20
+
+Replace the example IP with the host's actual private IPv4 address; without
+`--bind`, the service listens only on loopback. The host prints a fresh room
+URL. On a connected Pico 2 W (no service starts on the Pico):
+
+    hbcat 192.168.1.20:8765/h/ROOM
+    commander2 192.168.1.20:8765/h/ROOM /SYNC
+
+Replace ROOM with the printed 16-digit token and /SYNC with the explicit SD
+directory. The scrollable comparison has local and remote filename columns;
+SAME means identical size and SHA-256, DIFFERENT means content/size differs,
+LOCAL means local only, REMOTE means remote only. Arrows scroll; Enter or Esc
+closes the preview. No action writes, deletes, renames or transfers files.
+The snapshot is not live: stop (Ctrl+C) and restart the host to refresh it.
+If a directory contains unsupported files, move/copy eligible test files to
+a dedicated folder yourself; Commander II will not silently hide files.
+
+Wire format: ASCII HTTP GET /h/ROOM/catalog/v1, body starts with HBLINK 1 and
+LF, one uppercase NAME SIZE lowercase-SHA256 line per file (single spaces,
+canonical decimal size), followed by END and LF. Unknown versions, duplicates,
+invalid sizes, missing terminator and extra bytes are rejected. Keep this on a
+trusted LAN: HTTP is unencrypted; the room token limits casual discovery, not
+authentication. No file content, credentials, or automatic synchronization
+are part of this milestone. Pico and Pico 2 retain their serial HB Link
+capabilities; Wi-Fi catalog commands are Pico 2 W only.

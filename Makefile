@@ -209,6 +209,7 @@ hblink-test:
 	@echo "=== Testing HB Link host tools ==="
 	@python3 tools/hb-link/test_print_queue.py
 	@python3 tools/hb-link/test_hblink.py
+	@python3 tools/hb-link/test_catalog.py
 
 # Build a repository index for the community hub. Needs network access and,
 # for a useful rate limit, GITHUB_TOKEN.

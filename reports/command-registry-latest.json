@@ -96,6 +96,10 @@
     "source": "app dispatch"
   },
   {
+    "name": "commander2",
+    "source": "shell completion"
+  },
+  {
     "name": "control",
     "source": "shell completion"
   },
@@ -281,6 +285,10 @@
   },
   {
     "name": "hbcapture",
+    "source": "shell completion"
+  },
+  {
+    "name": "hbcat",
     "source": "shell completion"
   },
   {

@@ -517,7 +517,20 @@ def main():
     g=sub.add_parser('get');g.add_argument('source');g.add_argument('destination');g.add_argument('--transport',default='usb',choices=['usb','uart0','uart1']);g.add_argument('--sha256')
     ar=sub.add_parser('archive');ar.add_argument('source');ar.add_argument('directory');ar.add_argument('--transport',default='usb',choices=['usb','uart0','uart1'])
     cap=sub.add_parser('capture');cap.add_argument('destination');cap.add_argument('--timeout',type=float,default=30.0)
+    cat=sub.add_parser('catalog');cat.add_argument('directory')
+    srv=sub.add_parser('serve-catalog');srv.add_argument('directory')
+    srv.add_argument('--bind',default='127.0.0.1');srv.add_argument('--listen-port',type=int,default=8765)
     a=p.parse_args()
+    if a.action in ('catalog','serve-catalog'):
+        import hblink_catalog
+        try:
+            if a.action=='catalog':
+                print(hblink_catalog.catalog(a.directory).decode('ascii'),end='')
+            else:
+                hblink_catalog.serve(a.directory,a.bind,a.listen_port)
+        except (OSError,ValueError) as exc:
+            p.error(str(exc))
+        return
     if a.action=='ports':
         print('\n'.join(ports()));return
     if a.action=='capture' and a.timeout<=0:

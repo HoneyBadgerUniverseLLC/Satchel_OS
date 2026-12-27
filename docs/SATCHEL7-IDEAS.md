@@ -71,3 +71,24 @@ Initial local qualification (December 26, 2026): 14,107 host sanitizer checks, z
 | Pico 2 W | 907,840 | 345,768 |
 
 Physical on-device HB Workbench/browser and shortcut acceptance remain pending. The 6.0 firmware remains installed; no 7.0 UF2 has been flashed, tagged or released. GitHub build and quality workflows will qualify this development commit separately.
+
+### Milestone 2 — HB Link catalog v1 and Commander II (first increment)
+
+Implemented a versioned, bounded, read-only HTTP catalog for explicitly selected
+host folders and Pico 2 W `hbcat` / `commander2` commands. The latter compares an
+explicit SD folder against the host snapshot using file size and SHA-256; a
+scrollable local/remote preview distinguishes identical, differing and one-sided
+entries. No file writes, transfer, deletion, scheduling or remote execution.
+Host tools work without a serial port; legacy HB Link remains unchanged.
+Flat 8.3 names, 16 files, 4 KiB/file; unsupported entries reject the entire
+snapshot rather than give a misleading partial comparison. Trusted private-LAN
+HTTP only; default host bind is loopback. Verified transfers, approvals and
+recovery remain future increments, as do physical Pico 2 W acceptance tests.
+
+Local qualification: all three ARM targets and unchanged flash/RAM budgets
+passed; 14,107 host sanitizer checks with zero failures; full quality suite
+including legacy HB Link, ZIP/file apps, simulator and Hub; new host-to-C
+catalog wire-format and loopback-only HTTP tests; formatting and portable
+static analysis passed. Workbench string-copy diagnostic corrected and tested.
+Full firmware static analysis remains a GitHub CI gate. No 7.0 hardware
+flashing or release has occurred.
