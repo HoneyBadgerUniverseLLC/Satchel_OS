@@ -2383,7 +2383,7 @@ bool sys_output_captured(void) {
     X("disk", "apps") X("space", "apps") X("pager", "apps") X("more", "apps") X("rev", "apps") \
     X("sort", "apps") X("hexdump", "apps") X("od", "apps") X("hexedit", "apps") X("hex", "apps") \
     X("calc", "apps") X("cp", "apps") X("mv", "apps") X("stat", "apps") X("edit", "apps") \
-    X("bedit", "apps") X("browse", "apps") X("files", "apps") X("notes", "apps") X("memo", "apps") \
+    X("bedit", "apps") X("browse", "apps") X("files", "apps") X("hbwork", "apps") X("notes", "apps") X("memo", "apps") \
     X("journal", "apps") X("records", "apps") X("diary", "apps") X("habits", "apps") X("habit", "apps") \
     X("bookmarks", "apps") X("bookmark", "apps") X("favs", "apps") X("favorites", "apps") \
     X("organizer", "apps") X("org", "apps") \

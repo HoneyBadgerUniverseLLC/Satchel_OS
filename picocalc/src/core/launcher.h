@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 /* Built-ins plus a full /apps catalogue (mapp_discover caps at 24). */
-#define LAUNCHER_MAX_ITEMS 52
+#define LAUNCHER_MAX_ITEMS 53
 #define LAUNCHER_TITLE_MAX 28
 #define LAUNCHER_COMMAND_MAX 20
 #define LAUNCHER_RECENTS 6

@@ -364,6 +364,8 @@ the program finishes. You should see HELLO followed by 1 through 5.
 Change 5 to 10 on line 20 and try Ctrl+R again. Save the change if you
 want to keep it. Ctrl+X leaves the editor.
 
+In 7.0 development, open `hbwork /WORK` to browse folders and source files from HB Workbench. Enter/E opens the editor, N creates a new source file without overwriting, V views, Esc/Q returns to the previous working directory. Ctrl+Q steps through the current in-memory buffer: Enter advances, C continues, Q stops. Run only trusted code. The existing hardware `workbench` command is unchanged.
+
 To run the saved program again from RASH:
 
 ```text

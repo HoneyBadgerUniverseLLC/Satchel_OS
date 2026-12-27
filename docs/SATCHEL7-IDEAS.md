@@ -1,9 +1,6 @@
 # Satchel/OS 7.0 roadmap ideas
 
-Recorded 2026-12-26. **Deferred concept only.** No development branch, code,
-prototype, build, firmware flash, or release is authorized for 7.x at this
-stage. Finish and qualify Satchel/OS 6.0 first; revisit scope with James's
-approval after 6.0 is released. This is an ideas list, not a commitment.
+Recorded 2026-12-26. James authorized 7.0 development after the official 6.0.0 release. Work is isolated on `develop/satchel-7.0` from tag `v6.0.0` (6998f519c128ab12bbe4f6710b73309a10cb25de). Keep 6.x bug-fix-only. Each milestone requires qualification; no 7.0 release or physical flash has been authorized.
 
 ## Release policy
 
@@ -11,8 +8,7 @@ James designated Satchel/OS 7.0 as the final major feature release
 on 2026-12-26. After it is released, restrict the 7.x line to bug fixes,
 security updates, reliability, compatibility and necessary corrections.
 Use the plain Satchel/OS 7.0 name, without a subtitle.
-Do not plan an 8.0 or further major feature expansion. This decision does
-not authorize starting 7.x development before 6.0 is finished.
+Do not plan an 8.0 or further major feature expansion. 6.0 has been released; development is now authorized.
 
 ## Vision
 
@@ -52,9 +48,26 @@ not authorize starting 7.x development before 6.0 is finished.
   may be extended in 7.x; do not defer or change the approved 6.0 roadmap
   just because an expansion appears here.
 
-## Revisit after 6.0
+## Development sequence
 
-Once 6.0 is complete, review these ideas with James, rank by usefulness and
-hardware feasibility, and choose a limited first milestone. Until then all
-development effort stays focused on 6.0 completion and separate 5.x
-maintenance only.
+1. HB Workbench: source-focused project browsing, editing, run/step; low-risk offline foundation.
+2. HB Link and Commander II: versioned interoperability and preview-only sync planning before any writes.
+3. Navigator and Package Center: bounded, explicitly invoked networking and verified packages; preserve offline use.
+4. Task Scheduler and Burrows cooperative switching: bounded scheduling, explicit permissions and resource measurement.
+5. Power Manager and Remote Console: assess board support, authenticated opt-in networking, and hardware safety before implementation.
+
+### Milestone 1 — HB Workbench
+
+`hbwork [DIR]` opens the existing paged directory browser in source-only mode. Enter/E opens the full-screen editor, N exclusively creates a new source file in the current folder, V views, Esc/Q exits and restores the shell's previous working directory. Source types are BASIC, Tiny C, Forth and HB PILOT; long names are used where safe, otherwise the validated 8.3 alias is used. No file deletion, hex editing, or folder creation in this mode. It is a project navigation convenience, not a code sandbox.
+
+Ctrl+R runs an in-memory copy of the buffer; Ctrl+Q single-steps using the existing debugger; Enter advances, C continues, Q stops. Never automatically executes a file or saves an edited buffer to run it. Existing `workbench` hardware command remains unchanged. Multi-file project metadata and additional debugger tooling are later work.
+
+Initial local qualification (December 26, 2026): 14,107 host sanitizer checks, zero failures; complete quality suite (simulator, package/Hub, HB Link, file/ZIP apps), formatting, registry coverage and licensing/installer checks passed. All three ARM firmware builds passed the unchanged size gate:
+
+| Target | Flash used (bytes) | Static RAM used (bytes) |
+| --- | ---: | ---: |
+| Pico | 465,908 | 192,636 |
+| Pico 2 | 477,460 | 255,796 |
+| Pico 2 W | 907,840 | 345,768 |
+
+Physical on-device HB Workbench/browser and shortcut acceptance remain pending. The 6.0 firmware remains installed; no 7.0 UF2 has been flashed, tagged or released. GitHub build and quality workflows will qualify this development commit separately.

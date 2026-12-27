@@ -4,6 +4,10 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
+## [Unreleased] — 7.0 development
+
+- HB Workbench source-focused project browser and single-step debugging from the full-screen editor.
+
 ## [6.0.0] - 2026-12-26
 
 - Burrows Commander dual-pane file management, multiple selections, recursive copy/move/search and ZIP operations.

@@ -121,6 +121,7 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `zipdesk` | ZIP directory listing, multi-file and streaming recursive ZIP creation and extraction (6.0 development) |
 | `fileqa /QA6XXXX` | Hardware qualification command (only in SATCHEL_FILEQA builds); creates a new scratch directory, never overwrites an existing directory |
 | `browse` / `files`           | Visual file browser                                  |
+| `hbwork [DIR]` | HB Workbench: project source browser, create/edit, Ctrl+R run and Ctrl+Q step (7.0 development) |
 
 ## Shell
 

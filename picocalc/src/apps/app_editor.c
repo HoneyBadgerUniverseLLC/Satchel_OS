@@ -258,7 +258,7 @@ static bool editor_save(editor_state_t *ed, const char *destination) {
 /* Serialise a separate copy for the selected interpreter. The joined source uses the
    shared APP_READ_MAX+1 scratch arena; the line editor can hold more text
    than one run, so refuse before that arena would overflow. */
-static void editor_run(editor_state_t *ed, const char *language) {
+static void editor_run(editor_state_t *ed, const char *language, bool step) {
     size_t off = 0;
     for (int i = 0; i < ed->line_count; i++) {
         size_t len = strlen(ed->lines[i]);
@@ -277,12 +277,18 @@ static void editor_run(editor_state_t *ed, const char *language) {
         return;
     }
     if (ed->path[0]) ui_title(ed->path);
-    char *source=(char *)g_app_io_buf;
+    editor_execute_source((char *)g_app_io_buf, language, step);
+}
+
+void editor_execute_source(char *source, const char *language, bool step) {
+    bool previous = stepping;
+    stepping = step;
     if (ci_eq(language,"basic")) app_basic_source(source);
     else if (ci_eq(language,"forth")) app_forth_source(source);
     else if (ci_eq(language,"pilot")) app_pilot_source(source);
     else if (!*language || ci_eq(language,"tcc") || ci_eq(language,"c")) app_tinyc_source(source);
     else print_line("run [basic|forth|pilot|tcc]");
+    stepping = previous;
 }
 
 static void editor_append_mode(editor_state_t *ed) {
@@ -389,9 +395,7 @@ void app_edit(const char *arg) {
         } else if (ci_eq(cmd, "find") || ci_eq(cmd, "grep")) {
             editor_find(&g_editor, s);
         } else if (ci_eq(cmd, "run") || ci_eq(cmd, "tcc") || ci_eq(cmd,"step")) {
-            stepping=ci_eq(cmd,"step");
-            editor_run(&g_editor, ci_eq(cmd,"tcc") ? "tcc" : s);
-            stepping=false;
+            editor_run(&g_editor, ci_eq(cmd,"tcc") ? "tcc" : s, ci_eq(cmd,"step"));
         } else if (ci_eq(cmd, "saveas")) {
             char newpath[APP_TOKEN_MAX];
             next_token(s, newpath, sizeof newpath);

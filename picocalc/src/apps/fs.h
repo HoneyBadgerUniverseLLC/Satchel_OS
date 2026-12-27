@@ -9,5 +9,6 @@ void app_tree(const char *arg);
 void app_du(const char *arg);
 void app_df(const char *arg);
 void app_browse(const char *arg);
+void app_hbwork(const char *arg);
 
 #endif

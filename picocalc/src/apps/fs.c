@@ -18,6 +18,7 @@
 
 #include "apps/app_internal.h"
 #include "core/browser_page.h"
+#include "core/project_browser.h"
 #include "core/volume.h"
 #include "ramdisk.h"
 
@@ -41,6 +42,7 @@ typedef struct {
     char name[BROWSE_NAME_MAX]; /* long name (or 8.3 alias) for display */
     char short_name[13];        /* 8.3 name used for filesystem calls    */
     bool is_dir;
+    bool project_long_name;
     uint32_t size;
 } browser_entry_t;
 
@@ -52,6 +54,7 @@ typedef struct {
     int count;
     browser_page_t page;
     bool show_preview;
+    bool project;
     bool failed;
     int preview_sel;
     bool preview_dirty;
@@ -726,9 +729,15 @@ static void browser_collect_cb(const char *short_name, const char *long_name, ui
     browser_state_t *br = (browser_state_t *)opaque;
     if (!br || !short_name || !*short_name) return;
     if (strcmp(short_name, ".") == 0 || strcmp(short_name, "..") == 0) return;
+    const char *source = short_name;
+    if (br->project && !is_dir) {
+        source = project_source_name(short_name, long_name, BROWSE_NAME_MAX);
+        if (!source) return;
+    }
     if (!browser_accept(&br->page, BROWSE_ITEMS_MAX)) return;
 
     browser_entry_t *e = &br->items[br->count];
+    e->project_long_name = source != short_name;
     copy_cstr(e->name, sizeof e->name, long_name ? long_name : short_name);
     copy_cstr(e->short_name, sizeof e->short_name, short_name);
     e->is_dir = is_dir;
@@ -857,7 +866,7 @@ static void _browser_size(uint32_t bytes, char *out, size_t out_sz) {
 static void browser_render(browser_state_t *br, int sel) {
     ui_clear();
     char title[32];
-    snprintf(title, sizeof title, "Files %lu/%lu",
+    snprintf(title, sizeof title, "%s %lu/%lu", br->project ? "HB Workbench" : "Files",
              1UL + br->page.offset / BROWSE_ITEMS_MAX,
              br->page.seen ? 1UL + (br->page.seen-1) / BROWSE_ITEMS_MAX : 1UL);
     ui_header(title, br->cwd);
@@ -899,10 +908,10 @@ static void browser_render(browser_state_t *br, int sel) {
     if (br->failed) {
         browser_draw_row(top_row+base, "  Read failed. R retries.", ui_color(UI_ERROR), ui_bg());
     } else if (br->count == 0 && base == 0) {
-        browser_draw_row(top_row, "  (empty directory)", ui_color(UI_MUTED), ui_bg());
+        browser_draw_row(top_row, br->project ? "  (no source files)" : "  (empty directory)", ui_color(UI_MUTED), ui_bg());
     }
 
-    ui_footer("E Edit  N New  P View  ? Keys  Q Quit");
+    ui_footer(br->project ? "E Edit N New V View ? Keys Q Quit" : "E Edit  N New  P View  ? Keys  Q Quit");
     if (!br->show_preview) return;
     /* Separator + preview pane. */
     char rule[LCD_COLS + 1];
@@ -921,7 +930,23 @@ static void browser_render(browser_state_t *br, int sel) {
 
 }
 
-void app_browse(const char *arg) {
+/* Never open an absent/stale selection as a new editable buffer. N is the
+   explicit, exclusive creation workflow. */
+static bool project_open_entry(browser_state_t *br, const browser_entry_t *ent, bool view) {
+    char abs[255];
+    const char *name = ent->project_long_name ? ent->name : ent->short_name;
+    fat_file_t file;
+    if (!project_join(br->cwd, name, abs, sizeof abs) || fat_open(abs, &file) != FAT_OK) {
+        ui_footer("Source unavailable. Press a key");
+        (void)sys_getchar();
+        return false;
+    }
+    if (view) documents_open(abs, ent->name, true);
+    else app_screen_edit(abs);
+    return true;
+}
+
+static void browser_open(const char *arg, bool project) {
     /* The listing alone nearly fills the 4 KiB stack. Keep it off the
        stack while nested editors and filesystem calls are active. */
     browser_state_t *br = calloc(1, sizeof *br);
@@ -929,6 +954,7 @@ void app_browse(const char *arg) {
         print_line("browse: insufficient memory");
         return;
     }
+    br->project = project;
     br->show_preview = app_settings_get()->browser_preview;
     const char *path = skip_ws(arg);
     if (strlen(path) + (*path == '/' ? 1 : strlen(_sys_cwd)+2) > sizeof _sys_cwd && *path) {
@@ -940,18 +966,28 @@ void app_browse(const char *arg) {
     else
         copy_cstr(br->cwd, sizeof br->cwd, _sys_cwd);
 
+    if (project && strlen(br->cwd) >= sizeof _sys_cwd) {
+        free(br);
+        print_line("hbwork: project path too long");
+        return;
+    }
+
     if (fat_is_dir(br->cwd) != FAT_OK) {
         free(br);
         print_line("browse: path is not a directory");
         return;
     }
 
+    char previous_cwd[sizeof _sys_cwd];
+    copy_cstr(previous_cwd, sizeof previous_cwd, _sys_cwd);
+    bool previous_fullscreen = ui_fullscreen();
     ui_set_fullscreen(true);
     copy_cstr(_sys_cwd, sizeof _sys_cwd, br->cwd);
     browser_refresh(br);
 
     int sel = 0;
     while (1) {
+        if (project) copy_cstr(_sys_cwd, sizeof _sys_cwd, br->cwd);
         int base = (strcmp(br->cwd, "/") != 0) ? 1 : 0;
         int total = br->count + base;
         if (sel < 0 || !total) sel = 0;
@@ -959,11 +995,11 @@ void app_browse(const char *arg) {
         browser_render(br, sel);
 
         int ch = sys_getchar();
-        if (ch == 'q' || ch == 'Q' || ch == 0x03) break;
+        if (ch == 'q' || ch == 'Q' || ch == 0x03 || (project && ch == 27)) break;
 
         if (ch == '?') {
             ui_clear();
-            ui_header("Files", "Keys");
+            ui_header(project ? "HB Workbench" : "Files", "Keys");
             static const char *const help[] = {
                 "Up/Down or K/J    Move",
                 "Left/Right or [ ] Previous/next page",
@@ -977,8 +1013,23 @@ void app_browse(const char *arg) {
                 "R                 Refresh",
                 "Q                 Quit"
             };
-            for (size_t i=0; i<sizeof help/sizeof help[0]; ++i)
-                browser_draw_row((int)i+2, help[i], ui_color(UI_TEXT), ui_bg());
+            static const char *const project_help[] = {
+                "Up/Down or K/J    Move",
+                "Left/Right or [ ] Page",
+                "Enter/E           Open source editor",
+                "Ctrl+R / Ctrl+Q   Run / step in editor",
+                "V                 Read only",
+                "U                 Parent folder",
+                "N                 New source file",
+                "P                 Toggle preview",
+                "R                 Refresh",
+                "Esc/Q             Quit"
+            };
+            const char *const *keys = project ? project_help : help;
+            size_t rows = project ? sizeof project_help/sizeof project_help[0] :
+                                    sizeof help/sizeof help[0];
+            for (size_t i=0; i<rows; ++i)
+                browser_draw_row((int)i+2, keys[i], ui_color(UI_TEXT), ui_bg());
             ui_footer("Press any key to return");
             kbd_clear_repeat();
             (void)sys_getchar();
@@ -1027,7 +1078,35 @@ void app_browse(const char *arg) {
             continue;
         }
 
-        if (ch == 'n' || ch == 'N') {
+        if (project && (ch == 'n' || ch == 'N')) {
+            if (br->failed) {
+                ui_footer("Read failed. R retries");
+                (void)sys_getchar();
+                continue;
+            }
+            char name[APP_TOKEN_MAX];
+            char target[255];
+            if (app_read_line("New source file: ", name, sizeof name) >= 0 && *name) {
+                if (strlen(name) >= BROWSE_NAME_MAX || syntax_language(name) == SYN_PLAIN ||
+                    !project_join(br->cwd, name, target, sizeof target)) {
+                    ui_footer("Invalid source filename. Press a key");
+                    (void)sys_getchar();
+                } else {
+                    fat_result_t rc = fat_create(target, NULL, 0);
+                    if (rc == FAT_OK) {
+                        copy_cstr(_sys_cwd, sizeof _sys_cwd, br->cwd);
+                        app_screen_edit(target);
+                        browser_refresh(br);
+                    } else {
+                        ui_footer(rc == FAT_ERR_EXISTS ? "File exists. Press a key" :
+                                                        "Create failed. Press a key");
+                        (void)sys_getchar();
+                    }
+                }
+            }
+            continue;
+        }
+        if (!project && (ch == 'n' || ch == 'N')) {
             char name[APP_TOKEN_MAX];
             sys_print("New file: ");
             if (app_read_line("", name, sizeof name) >= 0) {
@@ -1057,7 +1136,7 @@ void app_browse(const char *arg) {
             continue;
         }
 
-        if (ch == 'm' || ch == 'M') {
+        if (!project && (ch == 'm' || ch == 'M')) {
             char name[APP_TOKEN_MAX];
             sys_print("New directory: ");
             if (app_read_line("", name, sizeof name) >= 0) {
@@ -1072,7 +1151,7 @@ void app_browse(const char *arg) {
             continue;
         }
 
-        if (ch == 'd' || ch == 'D') {
+        if (!project && (ch == 'd' || ch == 'D')) {
             if (browser_index(sel, base, br->count) >= 0) {
                 browser_entry_t *ent = &br->items[sel - base];
                 char prompt[96];
@@ -1092,16 +1171,19 @@ void app_browse(const char *arg) {
             continue;
         }
 
-        if (ch == 'e' || ch == 'E' || ch == 'x' || ch == 'X') {
+        if (ch == 'e' || ch == 'E' || (!project && (ch == 'x' || ch == 'X'))) {
             if (browser_index(sel, base, br->count) >= 0) {
                 browser_entry_t *ent = &br->items[sel - base];
                 if (!ent->is_dir) {
                     char abs[APP_TOKEN_MAX];
                     copy_cstr(_sys_cwd, sizeof _sys_cwd, br->cwd);
-                    app_make_abs(ent->short_name, abs, sizeof abs);
-                    if (ch == 'x' || ch == 'X') app_hexedit(abs);
-                    else
-                        app_screen_edit(abs);
+                    if (project) {
+                        (void)project_open_entry(br, ent, false);
+                    } else {
+                        app_make_abs(ent->short_name, abs, sizeof abs);
+                        if (ch == 'x' || ch == 'X') app_hexedit(abs);
+                        else app_screen_edit(abs);
+                    }
                     browser_refresh(br);
                 }
             }
@@ -1133,15 +1215,23 @@ void app_browse(const char *arg) {
                 }
             } else {
                 char abs[APP_TOKEN_MAX];
-                app_make_abs(ent->short_name, abs, sizeof abs);
-                documents_open(abs, ent->name, ch == 'v' || ch == 'V');
+                if (project) {
+                    (void)project_open_entry(br, ent, ch == 'v' || ch == 'V');
+                } else {
+                    app_make_abs(ent->short_name, abs, sizeof abs);
+                    documents_open(abs, ent->name, ch == 'v' || ch == 'V');
+                }
                 browser_refresh(br);
             }
         }
     }
 
-    copy_cstr(_sys_cwd, sizeof _sys_cwd, br->cwd);
+    copy_cstr(_sys_cwd, sizeof _sys_cwd, project ? previous_cwd : br->cwd);
     free(br);
-    ui_set_fullscreen(false);
+    ui_set_fullscreen(project ? previous_fullscreen : false);
     sys_clear();
 }
+
+void app_browse(const char *arg) { browser_open(arg, false); }
+
+void app_hbwork(const char *arg) { browser_open(arg, true); }

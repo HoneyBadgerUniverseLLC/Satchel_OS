@@ -1,14 +1,14 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-# Satchel/OS 6.0
+# Satchel/OS 7.0 — development
 
 <!-- hbu-portfolio-badges -->
-[![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-6.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-6.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
+[![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
 <!-- /hbu-portfolio-badges -->
 
 [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
-Satchel/OS 6.0 release line. The 5.x maintenance line remains separate. Independent of ClockworkPi and Raspberry Pi. See the [6.0 roadmap](docs/SATCHEL6-ROADMAP.md).
+Unreleased Satchel/OS 7.0 development line. The stable release is 6.0.0; 6.x remains maintenance-only. This is the final planned major release. Independent of ClockworkPi and Raspberry Pi. See the [7.0 roadmap](docs/SATCHEL7-IDEAS.md).
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
 
@@ -16,7 +16,7 @@ Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. Y
 
 [Release notes and known limitations](docs/release-6.0/RELEASE-NOTES.md) · [Qualification results](docs/qualification/6.0-FILE-APPS-HARDWARE.md) · [Previous 5.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0)
 
-The Pico 2 W firmware passed physical file/ZIP, serial transfer, records, Wi-Fi and Web, LCD and keyboard checks. Pico and Pico 2 passed build, size and UF2 checks only.
+The released 6.0 Pico 2 W firmware passed physical file/ZIP, serial transfer, records, Wi-Fi and Web, LCD and keyboard checks. Pico and Pico 2 passed build, size and UF2 checks only.
 
 ## What's included
 
@@ -27,6 +27,10 @@ The Pico 2 W firmware passed physical file/ZIP, serial transfer, records, Wi-Fi 
 - **Storage** — Cancellable directory copies and integrity checks, verified trash/restore and document snapshots.
 - **Pico 2 W networking** — Wi-Fi, network time, HB Link and a remote shell.
 - **RP2350 media** — MP3 audio and silent SMJ video playback on Pico 2 and Pico 2 W.
+
+## In development for 7.0
+
+- HB Workbench: source-focused project browser, full-screen editing, run and single-step debugging.
 
 ## New in 6.0
 

@@ -308,6 +308,10 @@
     "source": "shell completion"
   },
   {
+    "name": "hbwork",
+    "source": "shell completion"
+  },
+  {
     "name": "head",
     "source": "shell completion"
   },

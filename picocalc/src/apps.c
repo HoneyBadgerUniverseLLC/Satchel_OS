@@ -71,7 +71,7 @@ static app_cmd_entry_t *app_table(size_t *out_count) {
 #ifdef SATCHEL_FILEQA
         {"fileqa", app_fileqa},
 #endif
-        {"browse", app_browse}, {"files", app_browse}, {"notes", app_notes},
+        {"browse", app_browse}, {"files", app_browse}, {"hbwork", app_hbwork}, {"notes", app_notes},
         {"memo", app_notes}, {"records", app_records}, {"journal", app_journal}, {"diary", app_journal},
         {"habits", app_habits}, {"habit", app_habits},
         {"bookmarks", app_bookmarks}, {"bookmark", app_bookmarks},

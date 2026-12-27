@@ -220,7 +220,7 @@ static void paint(screen_t *s) {
         color_row(s, y, buf, n == line ? margin+(int)(col-s->left) : -1, margin, roles);
     }
     row(s, LCD_ROWS-2, *s->message ? s->message : "^K Cut ^U Paste ^Z Undo ^L # ^T Colors", -1, 0);
-    row(s, LCD_ROWS-1, " ^S Save ^R Run ^W Find ^X/Esc Exit", -1, 0);
+    row(s, LCD_ROWS-1, "^S Save ^R Run ^Q Step ^W Find ^X Exit", -1, 0);
 }
 
 static bool save_screen(screen_t *s) {
@@ -308,7 +308,7 @@ static void edit_loop(screen_t *s) {
                       "Syntax colors on" : "Plain text colors");
             break;
         case 15: b->overwrite = !b->overwrite; break;
-        case 18: {
+        case 17: case 18: {
             if (b->len == 0) {
                 copy_cstr(s->message, sizeof s->message, "Nothing to run");
                 break;
@@ -319,12 +319,10 @@ static void edit_loop(screen_t *s) {
             g_app_io_buf[b->len] = 0;
             ui_clear();
             print_line(s->path);
-            const char *ext=strrchr(s->path,'.');
-            char *source=(char *)g_app_io_buf;
-            if(ext && ci_eq(ext,".bas"))app_basic_source(source);
-            else if(ext && (ci_eq(ext,".fth") || ci_eq(ext,".forth")))app_forth_source(source);
-            else if(ext && (ci_eq(ext,".pil") || ci_eq(ext,".pilot")))app_pilot_source(source);
-            else app_tinyc_source(source);
+            const char *language = s->language == SYN_BASIC ? "basic" :
+                                   s->language == SYN_FORTH ? "forth" :
+                                   s->language == SYN_PILOT ? "pilot" : "tcc";
+            editor_execute_source((char *)g_app_io_buf, language, k == 17);
             print_line("");
             print_line("any key returns to the editor");
             (void)read_key(s,false);

@@ -400,6 +400,7 @@ static const launcher_item_t _launcher_builtins[] = {
     { "Quick Launch", "quick", LAUNCHER_CAT_SYSTEM, "*" },
     { "Offline Help", "guide", LAUNCHER_CAT_SYSTEM, "?" },
     { "Diagnostics", "diagnostics", LAUNCHER_CAT_SYSTEM, "!" },
+    { "HB Workbench", "hbwork", LAUNCHER_CAT_LANG, ">" },
     { "BASIC", "basic", LAUNCHER_CAT_LANG, ">" },
     { "Tiny C", "tcc", LAUNCHER_CAT_LANG, ">" },
     { "HB PILOT", "pilot", LAUNCHER_CAT_LANG, ">" },

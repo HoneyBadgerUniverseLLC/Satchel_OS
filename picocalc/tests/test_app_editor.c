@@ -132,6 +132,24 @@ void test_app_editor(void) {
     CHECK(get_file("/S.TC", text, sizeof text));
     CHECK_STR_EQ(text, "int x = 1;\nint y = 2;");
 
+    /* Full-screen editor calls this same scoped execution entrypoint.
+       Stopping a step session must not leave subsequent runs stepping. */
+    const char *const languages[] = {"basic", "forth", "pilot", "tcc"};
+    for (int i = 0; i < 4; ++i) {
+        reset_card();
+        char source[64];
+        snprintf(source, sizeof source, "%s", sources[i]);
+        mock_apps_push_line("q");
+        editor_execute_source(source, languages[i], true);
+        CHECK(printed("Stopped"));
+        CHECK(editor_step(1, "not stepping after return"));
+        mock_apps_reset();
+        snprintf(source, sizeof source, "%s", sources[i]);
+        editor_execute_source(source, languages[i], false);
+        CHECK(printed("9876"));
+        CHECK(!printed("Enter next"));
+    }
+
     /* An empty buffer reports instead of running. */
     reset_card();
     mock_apps_push_line("run");
