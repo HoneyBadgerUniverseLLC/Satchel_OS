@@ -1,59 +1,52 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-# Satchel/OS 4.0.0
+# Satchel/OS 7.0.0
 
 <!-- hbu-portfolio-badges -->
-[![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
+[![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/LICENSE)
 <!-- /hbu-portfolio-badges -->
 
-[Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
+Released December 27, 2026. Satchel/OS 7.0 is the final planned major release; future work is maintenance and bug fixes. An independent open-source project from Honey Badger Universe LLC, not affiliated with ClockworkPi or Raspberry Pi.
 
-Released December 17, 2026. Independent of ClockworkPi and Raspberry Pi.
+Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer for writing, programming, organizing files and getting things done. It boots into RASH (Ratel Shell); type `startx` for the keyboard-operated Burrows Micro desktop.
 
-Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
+**[Download Satchel/OS 7.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0)** · [User guide](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/USER_GUIDE.md) · [Installation](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/INSTALL.md) · [Command reference](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/COMMANDS.md) · [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
-[Download 5.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
-
-[Release notes and known limitations](docs/release-4.0/RELEASE-NOTES.md) · [Qualification results](docs/release-4.0/QUALIFICATION.md) · [Previous 3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v3.2.1)
-
-The released Pico 2 W firmware passed physical flash, rollback and an eight-hour passive hardware monitor; Pico and Pico 2 passed build, size and UF2 checks only.
+[7.0 release notes](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-RELEASE-NOTES.md) · [Qualification](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) · [Build source](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-BUILD-SOURCE.md) · [Previous 6.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0)
 
 ## What's included
 
-- **Programming** — BASIC, Tiny C, Forth and HB PILOT, plus support for native applications.
-- **Files and editing** — A full-screen text editor, a file browser that opens documents by type, and a list of the six most recent documents.
-- **Shell** — Command history, tab completion, built-in help, cooperative jobs and reminders.
-- **Burrows Micro** — Keyboard-operated desktop, launcher and file browser; type `startx` to open it.
-- **Storage** — Cancellable directory copies and integrity checks, verified trash/restore and document snapshots.
-- **Pico 2 W networking** — Wi-Fi, network time, HB Link and a remote shell.
-- **RP2350 media** — MP3 audio and silent SMJ video playback on Pico 2 and Pico 2 W.
+- **Programming** — BASIC, Tiny C, Forth and HB PILOT; HB Workbench for project browsing, editing, running and single-step debugging; native BITE applications and SDK.
+- **Files** — Burrows Commander II, multi-file and recursive operations, streaming ZIP, verified trash/restore and snapshots, HB Link verified transfers and conflict-protected synchronization.
+- **Productivity** — HB Editor, GraphLab, Workshop Desk, Personal Records, organizer and GPIO input logger.
+- **Desktop and shell** — command history and completion, graphical launcher, task manager and cooperative, RAM-only reminders and read-only file hashes.
+- **Networking (Pico 2 W)** — Wi-Fi, network time, Navigator (bounded HTTPS, Gopher and Gemini text), feed reader, HB Link and locally approved TLS Remote Console diagnostics.
+- **Power and diagnostics** — session display policies, battery/clock and system health reports.
+- **Media and games** — TesseraGrid, other games, MP3 and silent SMJ video on RP2350 boards.
+
+## Satchel Depot
+
+Depot is the curated BITE application repository. The on-device browser verifies package digests and compatibility before installation; upgrades and removal are explicit. The human-facing entry points are Telnet, Gopher and authenticated FTPS submission. Verified HTTPS is the on-device delivery mechanism, not a web storefront.
+
+The retro services are currently LAN-only; no public endpoint is advertised. See the [Depot policy and current connection/setup details](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/SATCHEL-DEPOT.md). Native applications are not sandboxed: use software you trust.
 
 ## Getting started
 
-New to PicoCalc? The [user guide](docs/USER_GUIDE.md) walks through installing the firmware, writing and saving a note, using the organizer, managing files, programming in BASIC and protecting your work. The [user reference](docs/USER_REFERENCE.md) covers detailed commands, apps and limitations.
+1. Back up your files and choose the UF2 for your board: `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`.
+2. Verify the published SHA256SUMS, hold BOOTSEL while connecting USB and copy the matching image.
+3. Use a FAT16 or FAT32 SD card for persistent data. The optional [7.0 SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-SD.zip) can be copied without overwriting personal files.
+4. Try `help`, `dashboard`, `edit -f /NOTES.TXT` or `startx`.
 
-Download the UF2 that matches the Raspberry Pi board inside your PicoCalc. Choose the file ending in `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`. Hold **BOOTSEL** while connecting USB, then copy the UF2 to the drive that appears. The board reboots automatically.
+Pico 2 W passed physical qualification, cold boot, file integrity and network testing. Pico and Pico 2 passed build and size checks only. All five firmware/quality CI jobs passed, plus the local regression suite and additional parser stress tests. See the [qualification record](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) for the scope and limitations.
 
-Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The release includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v5.0.0/Satchel-OS-5.0.0-SD.zip).
+## Source and maintenance
 
-## A first session
+The [v7.0.0 tag](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/v7.0.0) is the matching released source; firmware downloads and corresponding source/toolchain archives are on the [release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0). The [7.0 branch](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/develop/satchel-7.0) is the maintenance line for this release. Earlier versions are retained. This landing page does not imply that earlier source on main was replaced with 7.0.
 
-At the prompt, type `help` to list commands or `palette` to search by name. With a card installed, try `edit -f /NOTES.TXT`. Type a few lines, press **Ctrl+S** to save, then **Ctrl+X** to return to the shell. Use `recent` to reopen the note or `browse` to find it on the card.
-
-Use `prefs` to change display and editor settings or enable [draft recovery](docs/CHANGELOG.md). If a session ends unexpectedly, use `resume` to review the draft before saving it.
-
-[Command reference](docs/COMMANDS.md) · [PicoCalc boot checks](docs/qualification/3.1.0-sd-boot.md) · [Contributing](docs/CONTRIBUTING.md)
-
-Listed under its former name, Pico/OS, in [Awesome PicoCalc](https://github.com/jblanked/awesome-pico-calc#community-projects).
-
-Original Satchel/OS code is [GPL-3.0-only](LICENSE). Earlier MIT grants and third-party licenses remain in effect. See the [legacy license](LICENSE-MIT-LEGACY) and the separate [minimp3 CC0 notice](picocalc/src/media/LICENSE.minimp3). Firmware dependency terms remain applicable.
-
-## Satchel/OS 5.0.0
-
-See the [release notes](docs/release-5.0/RELEASE-NOTES.md).
-
-Maintained by Honey Badger Universe LLC. Existing copyright, license grants and third-party notices remain in effect.
+Original Satchel/OS code is [GPL-3.0-only](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/LICENSE). Earlier MIT grants and third-party terms remain in effect; see the [license notices](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/licenses/README.md). Listed under its former name Pico/OS in [Awesome PicoCalc](https://github.com/jblanked/awesome-pico-calc#community-projects).
 
 ## Community
 
-Join the [Honey Badger Universe Discord](https://discord.gg/Vu2sq8WYbN) for informal project discussion. Please use GitHub for reproducible bug reports and source changes.
+Join the [Honey Badger Universe Discord](https://discord.gg/Vu2sq8WYbN) for informal discussion. GitHub issues are for reproducible bug reports, not Depot submissions.
+
+*Because it works… 'nuff said.*
