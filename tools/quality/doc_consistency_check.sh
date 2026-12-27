@@ -20,4 +20,10 @@ if [[ "$fail" -ne 0 ]]; then
   exit 1
 fi
 
-echo "Documentation consistency checks passed."
+python3 tools/quality/check_docs.py
+DOC_QA=$(mktemp -d)
+trap 'rm -rf -- "$DOC_QA"' EXIT
+python3 tools/sdcard/build_documentation_pack.py --out "$DOC_QA/handbook.zip"
+python3 tools/sdcard/build_documentation_pack.py --out "$DOC_QA/handbook-repeat.zip"
+cmp "$DOC_QA/handbook.zip" "$DOC_QA/handbook-repeat.zip"
+echo "Documentation consistency and deterministic offline pack checks passed."

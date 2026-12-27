@@ -1,4 +1,4 @@
-# Satchel/OS Quick Reference
+# Satchel/OS 7 Quick Reference
 
 Use this page for command syntax at a glance. The
 [User Guide](USER_GUIDE.md) explains workflows; the
@@ -145,7 +145,7 @@ Use this page for command syntax at a glance. The
 | Command | Description |
 | --- | --- |
 | `echo TEXT` | Print text to the console |
-| `sleep N` | Pause for N seconds |
+| `sleep N` | Pause for N milliseconds |
 | `clock` | Show current time |
 | `cal` | Show a calendar |
 | `id` | Show current user identity |
@@ -178,9 +178,43 @@ Use this page for command syntax at a glance. The
 | `ifconfig` | Show IP, gateway, and DNS |
 | `dns HOSTNAME` | Resolve hostname to IP |
 | `ntp` | Sync time from NTP server |
-| `fetch URL` | HTTP GET and display response |
-| `wget URL FILE` | HTTP GET and save to file |
+| `fetch URL` | HTTP or verified HTTPS GET and display response |
+| `wget URL FILE` | HTTP or verified HTTPS GET and save to file |
 | `weather LOCATION` | Fetch weather for a location |
 | `irc` | Minimal IRC client |
 | `telnet HOST [PORT]` | Minimal telnet client |
 | `netstat` | Show network status |
+
+## Workstation and 7.0 features
+
+| Command | Purpose |
+| --- | --- |
+| `startx` | Burrows Micro; B files, H Home, F Quick Launch, Tab recent, A activity |
+| `control`, `sdman`, `guide` | Preferences, storage manager, offline help |
+| `diagnostics show`, `diagnostics export` | Diagnostics; export a new privacy-conscious report |
+| `commander`, `zipdesk` | Verified dual-pane file ops and streaming ZIP |
+| `hbwork [DIR]` | Source project browser; Ctrl+R run, Ctrl+Q step in editor |
+| `graphlab EXPR`, `records list` | Scientific plot, personal records |
+| `schedule after SECONDS TEXT` | One RAM-only reminder |
+| `schedule every SECONDS COUNT TEXT` | Repeating reminder |
+| `schedule hash SECONDS /PATH` | Read-only delayed SHA-256 (64 KiB max) |
+| `schedule list`, `schedule pause ID`, `schedule resume ID`, `schedule cancel ID`, `schedule clear` | Inspect and control six scheduler slots |
+| `taskmgr` | Activity screen |
+| `power [status\|save\|normal\|off]` | Session display idle policy, battery/controller/fixed clock |
+| `sleep` | Display off until key input |
+| `shutdown` | Flush state, blank display and halt; then switch power off |
+
+## Pico 2 W connected workflows
+
+| Command | Purpose |
+| --- | --- |
+| `commander2 HOST:PORT/h/ROOM DIR` | Missing-file sync with explicit private host share |
+| `web text HTTPS_URL`, `web feed HTTPS_URL` | Verified bounded text and feed titles |
+| `navigator URL`, `navigator links`, `navigator list`, `navigator N` | HTTPS/Gopher/Gemini text and explicit links |
+| `depot`, `depot refresh`, `depot installed`, `depot verify` | Approved BITE catalogue and verification |
+| `mpkg repo URL`, `mpkg catalog PATH`, `mpkg info NAME` | Configure and inspect package source |
+| `rconsole https://HOST:PORT` | Locally approved read-only TLS diagnostics |
+
+Use valid clock and trusted certificates for TLS; private LAN and
+non-sensitive data for unencrypted relays/Gopher. No native-code sandbox.
+See [7.0 workflows](WORKFLOWS.md) for practical syntax, limits and examples.

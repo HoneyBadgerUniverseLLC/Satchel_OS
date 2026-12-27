@@ -1,6 +1,6 @@
 # Satchel/OS Programmer's Guide
 
-This guide is for contributors who want to understand the firmware structure, extend RASH (Ratel Shell), port new utilities, or maintain the PicoCalc codebase safely.
+For writing programs directly on PicoCalc, start with [Programming on the PicoCalc](PROGRAMMING.md). This guide is for contributors who want to understand the firmware structure, extend RASH (Ratel Shell), port new utilities, or maintain the PicoCalc codebase safely.
 
 ## 1. Development Philosophy
 
@@ -211,9 +211,9 @@ Before considering a change complete:
 - confirm the SD card path still behaves correctly
 - make sure the change does not break older commands
 
-## 13. Recommended Future Refactors
+## 13. Maintenance priorities
 
-As the system grows, the biggest architectural payoff will likely come from:
+7.0 is the final planned major release. The following are maintenance considerations, not authorized new feature development:
 
 - improving automated command documentation generation
 - expanding the sample library

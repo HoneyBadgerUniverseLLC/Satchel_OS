@@ -5,6 +5,16 @@ Use it to find, install, update and remove native BITE applications.
 The existing Hub index format, offline catalogues and mpkg command remain
 compatible. No accounts or payments are needed to browse or install.
 
+[Handbook](HANDBOOK.md) · [Device walkthrough](WORKFLOWS.md#8-install-an-approved-application-with-satchel-depot-pico-2-w)
+
+Current status: the approved online catalog and private LAN Telnet, Gopher
+and FTPS services are operational; public entry hosting is not deployed.
+The first-party RADIX candidate was approved after exact byte/ABI, host
+and Pico 2 W qualification. Applications may change independently of the
+7.0 firmware. Discover apps through the retro kiosks or use the device
+client; no public web storefront. Existing manually installed files are
+not overwritten.
+
 ## Submitting an application
 
 Have something useful, clever or just plain fun that runs on Satchel/OS?
@@ -48,6 +58,7 @@ fix problems when you can, and keep it simple.
 
 ## On-device client (7.0 stable)
 
+The package manager runs on Pico 2 W, including offline SD selection.
 Use `mpkg catalog /HUB/index.json` for an offline selection, or configure an
 approved HTTPS index with `mpkg repo URL` and explicitly run `depot refresh`
 after connecting to Wi-Fi and setting the clock and CA trust anchor.

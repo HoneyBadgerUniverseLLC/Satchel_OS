@@ -1,4 +1,4 @@
-# Satchel/OS Technical Guide and Reference
+# Satchel/OS 7 Technical Guide and Reference
 
 This is the technical companion to the [user guide](USER_GUIDE.md) for builders, firmware developers and people curious about the implementation. It describes the firmware architecture, subsystem boundaries, runtime flow, persistence model and current command surface.
 
@@ -8,9 +8,9 @@ This is the technical companion to the [user guide](USER_GUIDE.md) for builders,
 - [Hardware](HARDWARE.md): electrical interfaces, board differences and diagnostic procedures.
 - [Install/build](INSTALL.md) and [contributor workflow](CONTRIBUTING.md): SDK revision, toolchain, build targets and host checks.
 - [BITE ABI](ABI.md): native application header, relocation, imports, lifecycle and compatibility.
-- [Programming](PROGRAMMING_GUIDE.md): interpreter semantics and examples.
+- [On-device programming](PROGRAMMING.md) and [firmware programming](PROGRAMMING_GUIDE.md): interpreter examples and contributor guidance.
 - [Commands](COMMANDS.md), [user reference](USER_REFERENCE.md) and [HB Link app integration](HB-LINK-APPS.md): public interfaces.
-- [4.0 release evidence](release-4.0/QUALIFICATION.md) and [limitations](release-4.0/RELEASE-NOTES.md): what was actually measured.
+- [7.0 release history and evidence](RELEASE-HISTORY.md), [final qualification](release-7.0/FINAL-QUALIFICATION.md) and [final build source](release-7.0/FINAL-BUILD-SOURCE.md): exact release boundaries.
 
 ## 1. Hardware Target
 
@@ -61,8 +61,7 @@ The normal runtime sequence is:
 4. restore shell aliases, variables, settings, working directory, clock, and
    history when the filesystem is mounted
 5. run `/PROFILE.CFG` and configured startup hooks
-6. on Pico 2 W, attempt a saved Wi-Fi connection and synchronize time when
-   the software clock is not yet valid
+6. on Pico 2 W, Wi-Fi stays offline by default; when startup Wi-Fi is explicitly enabled, attempt the saved network; network commands may also connect on demand
 7. start the RP2350 status-bar refresh task, enable the watchdog, and enter
    the interactive shell
 
@@ -356,7 +355,7 @@ The maintained product is the PicoCalc firmware for RP2040 and RP2350
 boards. Host builds are used for tests of portable logic; hardware drivers
 and interactive display behavior still require on-device validation.
 
-## 15. 4.0 execution model and application boundaries
+## 15. Execution model and application boundaries
 
 RASH is the default entry point. Burrows Micro and the dashboard delegate
 screen ownership to one application at a time. Returning to the desktop
@@ -372,6 +371,8 @@ synchronous. Editor-input polling is opt-in with services on. Network
 clock jobs are conditional on the Pico 2 W build. These are individual
 services, not arbitrary child processes. Limit changes require tests of
 resource use, cancellation and failure paths.
+
+In 7.0, the distinct scheduler has six RAM-only slots for short reminders and read-only bounded hashes. Cooperative servicing happens at RASH and idle Burrows/activity safe points, with optional editor-input polling. Foreground applications keep control, no arbitrary background processes run, and a reboot clears these slots. See [User Reference](USER_REFERENCE.md#task-scheduler-and-burrows-activity-70).
 
 ## 16. Document safety and recovery boundaries
 
@@ -411,20 +412,37 @@ Build from the root Makefile with make picocalc, make pico2, or make
 pico2w. Host tests are available through make test without the device
 SDK. See INSTALL.md for pinned prerequisites and output paths. The
 release distribution contains exact qualified images rather than a
-rebuild produced from the version tag. The published measurements are:
+rebuild produced from the version tag. The version 4.0 measurements remain in the historic release evidence, not
+as specifications for 7.0. The published 7.0 images are:
 
-| Board | Firmware text (bytes) | Static RAM (bytes) | Evidence |
-| --- | ---: | ---: | --- |
-| Pico | 444,676 | 185,832 | Build, size, UF2 checks |
-| Pico 2 | 451,084 | 248,956 | Build, size, UF2 checks |
-| Pico 2 W | 1,104,892 | 336,716 | Build, size, UF2, physical flash/rollback, eight-hour passive monitor |
+| Board | UF2 bytes | Evidence |
+| --- | ---: | --- |
+| Pico | 874,496 | Build, size, UF2 checks |
+| Pico 2 | 896,000 | Build, size, UF2 checks |
+| Pico 2 W | 1,820,160 | Build, size, UF2 checks and physical Alpha/Beta qualification |
 
-Use sysinfo for live heap/stack diagnostics, kbdtest for keyboard
-diagnostics, and sdcheck (read-only) for media and geometry. Keep a
-known-good matching UF2 and separate test card before experimenting.
-The root cause of the prior keyboard/battery issue is unresolved;
-absence of recurrence during passive monitoring does not qualify every
-physical key interaction. See the evidence and remaining gaps in the
-[4.0 release notes](release-4.0/RELEASE-NOTES.md). Version 4.0 is in
-maintenance mode; changes should address documented defects, not expand
-the feature scope.
+UF2 file sizes include packaging overhead and are not firmware text or
+RAM figures. Use the exact [build CI and qualification](release-7.0/FINAL-QUALIFICATION.md)
+for release evidence; use `make size-report` and `sysinfo` for current
+source estimates and live board diagnostics. Do not substitute old measurements.
+Keep a known-good matching UF2 and separate test card before experimenting.
+The prior keyboard/battery issue's cause is not established; use
+`kbdtest` and the specific evidence instead of inferring a fix.
+
+## 19. 7.0 subsystem boundaries
+
+| Subsystem | Runtime contract |
+| --- | --- |
+| HB Workbench | Existing file browser/editor and interpreter dispatch, buffer execution and bounded stepping; no native debugger/suspended process |
+| Commander II / HB Link | v2 private HTTP missing-file-only exchange, selected flat directories, 64 files/folder and 32 KiB/file; digest-bound readback and exclusive creation; no transport authentication |
+| Navigator | Network apps share bounded verified HTTPS and TLS transport; Gopher plaintext; Gemini dedicated trust preference, explicit 12-link RAM list |
+| Depot | Firmware package parser and install state, 16 packages/8 KiB index, 1 MiB BITE cap, ABI/board/digest/size checks; no signing, sandbox or auto-launch |
+| Scheduler | Six RAM-only cooperative task slots, 64 KiB read-only SHA-256 jobs, invalidated on write/remount; foreground app remains owner |
+| Power | Session state and LCD dim/wake at safe points, fixed CPU clock; no radio/SD switching |
+| Remote Console | Client-initiated private TLS session, dedicated CA, local authorization and bounded sequence/token; only INFO, POWER, JOBS, STOP |
+
+The on-device command surface and real failure behavior are documented in
+[Commands](COMMANDS.md), [Workflows](WORKFLOWS.md), [HB Link](HB-LINK.md),
+[Satchel Depot](SATCHEL-DEPOT.md) and [Remote Console](SATCHEL7-REMOTE-CONSOLE.md).
+These are maintenance boundaries, not expansion plans. No new firmware
+changes are required for this documentation.

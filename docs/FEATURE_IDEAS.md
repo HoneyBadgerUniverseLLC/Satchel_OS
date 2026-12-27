@@ -1,4 +1,6 @@
-# Feature Ideas
+# Feature Ideas (historical)
+
+> Earlier discussion and implementation history; not a current development backlog. The final major release is 7.0.0. Use [the Handbook](HANDBOOK.md) for active features and [Release history](RELEASE-HISTORY.md) for evidence.
 
 This page tracks implemented feature proposals and remaining follow-up ideas.
 It is a discussion aid, not a release commitment or an ordered roadmap. Ideas

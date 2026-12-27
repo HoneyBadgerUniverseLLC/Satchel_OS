@@ -1,8 +1,8 @@
-# Installation and Development Setup
+# Installation and Development Setup — 7.0
 
 This guide covers building Satchel/OS, flashing a board, preparing
 storage, and diagnosing common setup problems. If you only want to install
-and use the released firmware, start with the [user guide](USER_GUIDE.md).
+and use the released firmware, start with the [Quick Start](INSTRUCTIONS.md) and [user guide](USER_GUIDE.md).
 No build tools are needed for the published UF2 files.
 
 ## Supported hardware
@@ -13,8 +13,12 @@ No build tools are needed for the published UF2 files.
 | Clockwork PicoCalc with Raspberry Pi Pico 2 | RP2350 | `pico2` | No |
 | Clockwork PicoCalc with Raspberry Pi Pico 2 W | RP2350 | `pico2w` | Yes |
 
-You will also need a data-capable USB cable. A SD card is optional for
-booting but required for filesystem commands and persistent app data.
+You will also need a data-capable USB cable. An SD card is optional by design for booting (not separately qualified on the
+exact 7.0 release), but required for filesystem commands and persistent app data.
+Pico 2 W has physical qualification; the other two targets have build/size/UF2
+checks only. Pico W is not supported.
+
+Download the matching UF2 and SHA256SUMS from the [7.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0). For exact published filenames and hash commands, use [Quick Start](INSTRUCTIONS.md).
 
 ## Build prerequisites
 
@@ -72,14 +76,16 @@ settings are consistent.
 
 ## Flash a UF2
 
-1. Disconnect the PicoCalc from USB.
+1. Save work, back up the SD card off-device, retain a known-good matching UF2 and verify the downloaded SHA-256 against SHA256SUMS. Disconnect the PicoCalc from USB.
 2. Hold **BOOTSEL** and reconnect USB.
 3. Release **BOOTSEL** after the board's mass-storage drive appears.
 4. Copy the UF2 built for that exact board to the drive.
 5. Wait for the board to reboot.
 
-Firmware updates do not erase the SD card. User files and persistent
-settings remain on the card unless you explicitly remove them.
+Copying the matching main firmware UF2 is not an SD format. Preserve backups;
+never erase all flash or intentionally reformat the card. First-time wireless
+boards may need separate CYW43 firmware partition provisioning; see
+[Wi-Fi provisioning](WIFI.md).
 
 ## Prepare storage
 
@@ -98,7 +104,7 @@ ls
 
 If mount reports an error, see [HARDWARE.md](HARDWARE.md) for the SD
 interface and [USER_GUIDE.md](USER_GUIDE.md) for storage commands. Wi-Fi
-credentials are stored in the onboard vault in 3.0.0. Saved networks use AES-256-GCM authenticated encryption in onboard flash, with the key stored on the same device. This reduces exposure through the SD card but does not protect against full flash extraction or untrusted native code. Legacy /WIFI.CFG is migrated when possible; old cards, deleted sectors and backups may still contain readable passwords.
+credentials are stored in the onboard vault. Saved networks use AES-256-GCM authenticated encryption in onboard flash, with the key stored on the same device. This reduces exposure through the SD card but does not protect against full flash extraction or untrusted native code. Legacy /WIFI.CFG is migrated when possible; old cards, deleted sectors and backups may still contain readable passwords.
 
 ## First-boot verification
 
@@ -113,7 +119,7 @@ ls
 dashboard
 ```
 
-`version` reports the firmware build date and project URL. If no SD card is
+`version` should report 7.0.0, the firmware build date and project URL. If no SD card is
 present, storage-backed features remain unavailable, but the shell and
 built-in tools can still be used.
 
@@ -167,4 +173,4 @@ Press `Ctrl-L` or run `clear`.
 - [Hardware reference](HARDWARE.md)
 - [Contributor guide](CONTRIBUTING.md)
 
-For first-time Pico 2 W installation, see [Wi-Fi setup](release-5.0/WIFI.md).
+For first-time Pico 2 W installation, see [Wi-Fi provisioning](WIFI.md).

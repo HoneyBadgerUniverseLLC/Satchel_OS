@@ -1,8 +1,10 @@
-# Satchel/OS 4.0 User Guide
+# Satchel/OS 7.0 User Guide
 
 This is a guide for someone who has just unpacked a Clockwork PicoCalc
-and wants to use it as a small computer. No programming experience, Linux
+and wants to use it as a small computer with the released 7.0 firmware. No programming experience, Linux
 knowledge or build tools are required to follow the first few sections.
+
+[Handbook](HANDBOOK.md) · [Quick Start](INSTRUCTIONS.md) · [7.0 workflows](WORKFLOWS.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
 ## What can I do with it?
 
@@ -24,6 +26,10 @@ A few ways to use the handheld:
 | Learn programming away from a larger computer | `basic`, `pilot` |
 | Draw pixel art or take a break | `paint`, `sprite`, `games` |
 | Use menus instead of remembering commands | `home`, `dashboard`, `startx` |
+| Manage and archive files | `commander`, `zipdesk` |
+| Browse source, run and debug a project | `hbwork /WORK` |
+| Schedule short reminders and read-only file hashes | `schedule`, `taskmgr` |
+| Browse text and install approved apps (Pico 2 W) | `navigator`, `depot` |
 
 This is not a replacement for a desktop PC or smartphone. There is no
 general-purpose web browser, office suite, cloud synchronization or
@@ -45,10 +51,12 @@ the firmware and card are ready.
 - [9. Keep your work safe](#9-keep-your-work-safe)
 - [10. Solve common problems](#10-solve-common-problems)
 - [Where to go next](#where-to-go-next)
+- [Workstation tools](#workstation-tools)
+- [7.0 workflows](WORKFLOWS.md)
 
 ## 1. Install Satchel/OS
 
-If Satchel/OS 4.0.0 is already installed, skip to section 2.
+If Satchel/OS 7.0.0 is already installed, skip to section 2.
 
 You need the PicoCalc with a supported Raspberry Pi board, a data-capable
 USB cable, and a computer to copy the firmware. An SD card is needed for
@@ -57,16 +65,16 @@ before downloading anything.
 
 | Board inside the PicoCalc | Released firmware file | Wi-Fi |
 | --- | --- | --- |
-| Raspberry Pi Pico (RP2040) | `SatchelOS_v4.0.0_pico.uf2` | No |
-| Raspberry Pi Pico 2 (RP2350) | `SatchelOS_v4.0.0_pico2.uf2` | No |
-| Raspberry Pi Pico 2 W (RP2350) | `SatchelOS_v4.0.0_pico2w.uf2` | Yes |
+| Raspberry Pi Pico (RP2040) | `SatchelOS_v7.0.0_pico.uf2` | No |
+| Raspberry Pi Pico 2 (RP2350) | `SatchelOS_v7.0.0_pico2.uf2` | No |
+| Raspberry Pi Pico 2 W (RP2350) | `SatchelOS_v7.0.0_pico2w.uf2` | Yes |
 
 The original Pico W is not one of these three targets. Do not choose a
 file merely because its name looks similar.
 
 1. Save any work in RAM, back up the card to your computer, and keep a copy
    of the firmware you are replacing. Flashing changes the board's firmware.
-2. Open the [4.0.0 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v4.0.0).
+2. Open the [7.0.0 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0).
    Download the one UF2 file that matches your board, plus `SHA256SUMS`.
    Compare the SHA-256 of the downloaded file with its named entry in the
    manifest before copying it. On macOS, use `shasum -a 256 FILENAME.uf2`;
@@ -79,19 +87,20 @@ file merely because its name looks similar.
    board restarts automatically. Do not erase the entire flash.
 5. Prepare an SD card with a single FAT16 or FAT32 filesystem.
    **Formatting erases files**, so back it up first. exFAT is not supported.
-   The optional `sd_starter_pack.zip` contains starter files; extract it
+   The optional `Satchel-OS-7.0.0-SD.zip` contains starter files; its original bundled
+    manuals are historical. Extract the pack
    separately on your computer and copy only the files you want, without
    replacing your own files. Safely eject the card from the computer.
 6. With power off, insert the card and start the PicoCalc. At the shell,
-   type `version` and press Enter. It should identify version 4.0.0.
+   type `version` and press Enter. It should identify version 7.0.0.
    Enter `mount` and then `ls` to check storage. The card may already have
    mounted automatically.
 
-The Pico 2 W release was checked on physical hardware, including flash and
-rollback and an eight-hour passive monitor; Pico and Pico 2 passed build,
+The exact 7.0 Pico 2 W image passed physical Alpha and Beta regression, cold
+boots, SD readability, LCD and keyboard checks; Pico and Pico 2 passed build,
 size and UF2 checks, not equivalent physical testing. Boot without a card
 is designed to work, but was not separately qualified on the released image.
-See the [release notes](release-4.0/RELEASE-NOTES.md) for limitations and
+See the [release notes](release-7.0/FINAL-RELEASE-NOTES.md) for limitations and
 rollback, or [installation and development setup](INSTALL.md) for building
 the firmware yourself.
 
@@ -364,7 +373,7 @@ the program finishes. You should see HELLO followed by 1 through 5.
 Change 5 to 10 on line 20 and try Ctrl+R again. Save the change if you
 want to keep it. Ctrl+X leaves the editor.
 
-In 7.0 development, open `hbwork /WORK` to browse folders and source files from HB Workbench. Enter/E opens the editor, N creates a new source file without overwriting, V views, Esc/Q returns to the previous working directory. Ctrl+Q steps through the current in-memory buffer: Enter advances, C continues, Q stops. Run only trusted code. The existing hardware `workbench` command is unchanged.
+In 7.0, open `hbwork /WORK` to browse folders and source files from HB Workbench. Enter/E opens the editor, N creates a new source file without overwriting, V views, Esc/Q returns to the previous working directory. Ctrl+Q steps through the current in-memory buffer: Enter advances, C continues, Q stops. Run only trusted code. The existing hardware `workbench` command is unchanged.
 
 To run the saved program again from RASH:
 
@@ -375,7 +384,7 @@ basic /WORK/COUNT.BAS
 BASIC supports line numbers, variables, loops and simple decisions, but
 is integer-only with single-letter numeric variables. It is not a full
 desktop BASIC. Satchel/OS also has HB PILOT, Tiny C and Forth.
-Use the [programming guide](PROGRAMMING_GUIDE.md) for language syntax,
+Use the [programming on the PicoCalc guide](PROGRAMMING.md) for language examples,
 interpreters, debugging and other experiments. `open` reads a program
 without executing it; only run programs you understand and trust.
 
@@ -420,6 +429,11 @@ only on trusted networks with non-sensitive data. Saved Wi-Fi credentials
 are encrypted in flash, but the key is on the same device; this is not
 protection against physical flash extraction or untrusted native programs.
 
+For a fresh Pico 2 W whose Wi-Fi firmware has not been provisioned, follow
+[Wi-Fi provisioning](WIFI.md). For text browsing, packages and transfers,
+see [7.0 workflows](WORKFLOWS.md). A private remote diagnostic session is
+optional and requires explicit local approval; see [Remote Console](SATCHEL7-REMOTE-CONSOLE.md).
+
 ## 9. Keep your work safe
 
 Save often. FAT16/FAT32 storage is not journaled by the released firmware;
@@ -459,7 +473,7 @@ copy the card's important documents to another device.
 | Editor refuses a file | Check its size; use the reader for larger files or divide text into smaller documents on another computer. |
 | Editor or menu seems stuck | Follow the screen's exit instructions; try Ctrl+C at the shell or in an interruptible program. Save if possible before rebooting. |
 | Display went dim | Press a key to wake it; check `power` and `prefs`. |
-| Keys stop responding | The earlier intermittent keyboard issue has no established cause. If available, use the USB serial console to run `kbdtest` and `sysinfo`. Save work before restarting if possible. |
+| Keys stop responding | Use the controller self-test; do not assume any particular prior issue has recurred. If available, use the USB serial console to run `kbdtest` and `sysinfo`. Save work before restarting if possible. |
 | Wi-Fi unavailable | Only Pico 2 W is supported; run `wifi status`, reconnect to your own network and check the clock for HTTPS. |
 | Today's planner or habit date is wrong | Run `date` and set the clock or synchronize via NTP; network time is UTC. |
 
@@ -475,14 +489,14 @@ Wi-Fi passwords or private document contents in a public issue.
   app, networking, serial transfer, hardware workbench and their limits.
 - [Command reference](COMMANDS.md) and [quick reference](QUICK_REFERENCE.md):
   look up syntax once you know which tool you want.
-- [Programming guide](PROGRAMMING_GUIDE.md): learn BASIC, Tiny C, Forth
-  and HB PILOT.
+- [Programming on the PicoCalc](PROGRAMMING.md): BASIC, Tiny C, Forth and HB PILOT examples.
+- [Firmware developer guide](PROGRAMMING_GUIDE.md): maintain or extend the firmware.
 - [Tutorial](TUTORIAL.md): additional hands-on exercises.
-- [Release notes](release-4.0/RELEASE-NOTES.md): installation and rollback,
+- [Release notes](release-7.0/FINAL-RELEASE-NOTES.md): installation and rollback,
   hardware evidence and known limitations.
 - [Installation and development setup](INSTALL.md): build firmware from source.
 
-## Satchel/OS 5 workstation tools
+## Workstation tools
 
 Open Control Center (`control`, also `prefs`) to adjust themes, brightness, sound and preferences; Wi-Fi actions are immediate and require Pico 2 W. Save and close commits preferences; Cancel discards unsaved edits.
 
@@ -490,9 +504,9 @@ Open Control Center (`control`, also `prefs`) to adjust themes, brightness, soun
 
 Press F in Burrows Micro or enter `quick` in RASH to open Quick Launch. Choose 1-6 to open a pin, P to pin, U to remove, R to view recent built-ins. Pins are in QUICK.TXT and never implicitly evicted. `guide` provides searchable help pages. `diagnostics export` writes a new DIAGnnnn.TXT report without overwriting earlier reports or including names, network IDs, passwords or document contents.
 
-### Satchel/OS 5 bench-test corrections
+### Clock, Wi-Fi and media preferences
 
-The setup wizard now offers a persistent time-zone list. Control Center also
+The setup wizard offers a persistent time-zone list. Control Center also
 lets you change the time zone and save it. For example, the shell accepts
     settings set timezone America/Chicago
 NTP and manual date input remain UTC; Clock and the desktop display local
@@ -508,3 +522,23 @@ MP3 playback supports +/- for live volume, Space to pause/resume and Esc to
 stop. The playback level is relative to saved media and master volume.
 Internet Radio attempts to reconnect after stream interruption and reports
 failure after three consecutive short attempts; Esc stops.
+
+## Satchel/OS 7 daily workflows
+
+Use `commander` and `zipdesk` for local transfers and archives; `commander2`
+compares a selected SD folder with an opt-in host share on a trusted LAN.
+
+```text
+hbwork /WORK
+schedule after 30 Check your notes
+schedule list
+taskmgr
+power status
+power save
+power normal
+```
+
+The scheduler is cooperative and RAM-only. Power policies are session-only;
+they do not change CPU, radio or SD power. On Pico 2 W use `navigator` for
+bounded text browsing and `depot` for approved BITE packages. Use the
+[practical workflows](WORKFLOWS.md) for exact procedures and limitations.

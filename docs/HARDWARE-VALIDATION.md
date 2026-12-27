@@ -1,4 +1,6 @@
-# PicoCalc hardware validation — 29 November 2026
+# PicoCalc hardware validation — 29 November 2026 (historical)
+
+> Earlier development snapshot; not current 7.0 qualification. See [release history and evidence](RELEASE-HISTORY.md).
 
 Mellivora OS 2.7.0 development baseline, preliminary public review.
 

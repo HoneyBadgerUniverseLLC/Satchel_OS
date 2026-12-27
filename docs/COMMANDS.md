@@ -1,7 +1,7 @@
-# RASH Command Reference
+# RASH Command Reference — Satchel/OS 7
 
 This is the canonical reference for all built-in commands and apps.
-For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
+For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md) and [7.0 workflows](WORKFLOWS.md). The [generated registry](COMMANDS.generated.md) lists every registered name, including aliases; availability depends on board and build flags.
 
 ## Conventions
 
@@ -121,11 +121,11 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `tee <file>`                 | Tee stdin to file (and stdout)                       |
 | `write <file>`               | Read stdin until `.` line, write to file             |
 | `edit <file>` / `bedit`      | Line editor (`run` executes the buffer as Tiny C; long lines refused) |
-| `commander` | Burrows Commander dual-pane browser with verified multi-file/recursive transfers, ZIP browser, search and filters (6.0 development) |
-| `zipdesk` | ZIP directory listing, multi-file and streaming recursive ZIP creation and extraction (6.0 development) |
+| `commander` | Burrows Commander dual-pane browser with verified multi-file/recursive transfers, ZIP browser, search and filters |
+| `zipdesk` | ZIP directory listing, multi-file and streaming recursive ZIP creation and extraction |
 | `fileqa /QA6XXXX` | Hardware qualification command (only in SATCHEL_FILEQA builds); creates a new scratch directory, never overwrites an existing directory |
 | `browse` / `files`           | Visual file browser                                  |
-| `hbwork [DIR]` | HB Workbench: project source browser, create/edit, Ctrl+R run and Ctrl+Q step (7.0 development) |
+| `hbwork [DIR]` | HB Workbench: project source browser, create/edit, Ctrl+R run and Ctrl+Q step |
 
 ## Shell
 
@@ -477,7 +477,7 @@ Legacy starter demos are no longer shipped; write your own Forth programs.
 | `recent` | Choose a recent document, list paths, reopen by number or clear the list |
 | `settings` / `set` | Global settings app (theme, brightness, etc.)            |
 
-### Satchel/OS 5 workstation tools
+### Workstation tools
 
 | Command | Purpose |
 |---|---|
@@ -488,7 +488,7 @@ Legacy starter demos are no longer shipped; write your own Forth programs.
 | `diagnostics` | Live system metrics and privacy-safe report; use `diagnostics show` or `diagnostics export` |
 | `music [ABSOLUTE-SD-FOLDER]`, `mp3` | Graphical MP3 library/player (Pico 2 / Pico 2 W) |
 
-### Satchel Web (Pico 2 W)
+### Satchel Web, Navigator and Remote Console (Pico 2 W)
 
 Use `web` as `web text https://HOST/PATH` or `web feed https://HOST/PATH` after connecting
 Wi-Fi, setting the RTC and installing the relevant PEM trust anchor at
@@ -546,3 +546,31 @@ absolute supported URLs, not HTML anchors or arbitrary embedded URLs.
 Only supported HTTPS (port 443, no query), Gemini and Gopher text URLs
 are selectable; no HTTP downgrade, credentials, scripts or binaries.
 All selected destinations pass the same protocol reader verification.
+
+
+### Scheduler and session power examples
+
+```text
+schedule after 30 Stretch break
+schedule every 60 3 Check notes
+schedule hash 5 /NOTES.TXT
+schedule list
+schedule pause ID
+schedule resume ID
+schedule cancel ID
+schedule clear
+taskmgr
+power status
+power save
+power normal
+power off
+```
+
+Replace ID with the listed scheduler ID. Six RAM-only slots; intervals in
+seconds, repeat count 1–64, hashes of existing absolute SD files up to 64 KiB.
+Clear finished tasks to recover slots. No arbitrary commands or persistent
+background execution. `power off` disables idle display policies, not the CPU.
+A key wakes the dimmed display; profiles are session-only. For exact limits
+and UI controls see [User Reference](USER_REFERENCE.md#task-scheduler-and-burrows-activity-70)
+and [7.0 workflows](WORKFLOWS.md). For the authenticated host setup see
+[Remote Console](SATCHEL7-REMOTE-CONSOLE.md).

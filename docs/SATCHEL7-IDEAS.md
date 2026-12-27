@@ -1,4 +1,6 @@
-# Satchel/OS 7.0 roadmap ideas
+# Satchel/OS 7.0 roadmap ideas (historical)
+
+> Historical development record. 7.0.0 was released on December 27, 2026; see [release history](RELEASE-HISTORY.md). The dated proposals, authorization state and interim test results below are retained as originally recorded.
 
 Recorded 2026-12-26. James authorized 7.0 development after the official 6.0.0 release. Work is isolated on `develop/satchel-7.0` from tag `v6.0.0` (6998f519c128ab12bbe4f6710b73309a10cb25de). Keep 6.x bug-fix-only. Each milestone requires qualification; no 7.0 release or physical flash has been authorized.
 

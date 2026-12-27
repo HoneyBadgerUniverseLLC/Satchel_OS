@@ -1,4 +1,6 @@
-# Modernization Program
+# Modernization Program (historical)
+
+> Historical planning document, not a current release schedule. Satchel/OS 7.0.0 is the final planned major release; maintenance follows [the current release policy](RELEASE-HISTORY.md).
 
 This document defines the operating model for the Satchel/OS modernization effort.
 
