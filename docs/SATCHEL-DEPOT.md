@@ -10,15 +10,14 @@ compatible. No accounts or payments are needed to browse or install.
 Have something useful, clever or just plain fun that runs on Satchel/OS?
 You're welcome to submit it. No elaborate application process.
 
-- Open a GitHub issue in the Satchel_OS repository with the app name,
-  version, a short description, the target board(s) and a link to the
-  source and release. Include the BITE build, license or redistribution
-  permission, and any special setup instructions. If source is unavailable,
-  say so.
-- Alternatively, when the FTPS submission drop-off is available, upload a
-  ZIP containing the same information and BITE file. Request the connection
-  details from the maintainer. The LAN prototype is not public Internet
-  access; use TLS and do not put passwords or personal data in your ZIP.
+- Telnet and Gopher are the only human-facing discovery and information
+  entrances. The sole submission route is the authenticated FTPS drop-off.
+  Request connection details from the maintainer. Upload a uniquely named
+  ZIP containing the app name, version, description, target board(s), BITE
+  build, source/release link if available, license or redistribution
+  permission, and special setup instructions. If source is unavailable,
+  say so. Do not upload passwords or personal data.
+  The prototype is private LAN-only, not public Internet access.
 - Submit only software you have the right to distribute. Be upfront about
   SD writes, network access, permissions and any unusual requirements.
 - No malware, hidden tracking, deceptive behavior, unauthorized data
@@ -39,7 +38,7 @@ review time or obligation to accept a submission.
 
 Only explicitly approved versions and exact verified artifacts enter the
 curated catalogue. A new release or update must be submitted and reviewed;
-GitHub discovery, an FTP upload, or a matching digest alone is not approval.
+An FTPS upload or a matching digest alone is not approval.
 Pending uploads remain separate from the catalogue; nothing is executed,
 unpacked automatically or published upon submission.
 
@@ -74,8 +73,9 @@ published automatically as Depot. Copy only the exact approved package
 entry (version, artifact URL, size, SHA-256 and provenance) after review.
 Keep the matching bytes, and build the optional offline catalogue with
 `tools/hub/offline_catalog.py`; it verifies the bytes against the index.
-The existing gallery generator can render the approved index. A public
-HTTPS catalogue and deployment remain a later, separate decision.
+No public web storefront or GitHub issue submission route. Verified HTTPS
+remains the invisible on-device package delivery transport; it is not a
+human entry point. No public delivery endpoint is deployed yet.
 
 The private FTPS prototype uses `tools/hub/depot_ftps.py` and the pinned
 dependencies in `tools/hub/depot-ftps-requirements.txt`. It requires an
@@ -104,7 +104,7 @@ There is no remote shell, login, upload, binary download, arbitrary file
 access, automatic approval or link following. Restart the kiosk explicitly
 to refresh the approved snapshot. These protocols are unencrypted; never
 send passwords or personal data through them. Submissions remain separate
-via the authenticated FTPS quarantine or GitHub.
+via the authenticated FTPS quarantine only.
 
 Start the standard-library-only prototype with explicit private IPv4
 interface and subnet (example address, not a public endpoint):

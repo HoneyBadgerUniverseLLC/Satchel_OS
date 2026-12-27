@@ -95,8 +95,9 @@ Existing applications tagged `mellivora-app` continue to be discovered. New appl
 
 Depot is the curated BITE catalogue, separate from topic-based discovery.
 `depot-approved.json` contains only maintainer-approved exact entries;
-the empty initial catalogue is intentional. The existing gallery and
-offline catalog tools work with that index. See the
+the empty initial catalogue is intentional. The existing gallery can be used for private reviewer previews only;
+offline catalog tools work with that index. Human-facing access is solely
+Telnet, Gopher and FTPS. HTTPS is the verified on-device delivery transport. See the
 [submission policy](../../docs/SATCHEL-DEPOT.md) for review and the optional
 private FTPS prototype. Do not automatically publish discovered candidates.
 

@@ -26,10 +26,10 @@ ABOUT = (
 )
 SUBMIT = (
     "Have something useful, clever or just plain fun? Submit it!\n"
-    "Open an issue at github.com/HoneyBadgerUniverseLLC/Satchel_OS.\n"
+    "FTPS is the sole submission route; ask James for access details.\n"
     "Include name, version, description, target hardware, BITE build,\n"
     "source link if available, license and special requirements.\n"
-    "Ask James for the optional private FTPS drop-off details.\n"
+    "Upload a unique ZIP with the BITE build and that information.\n"
     "Only reviewed versions and verified artifacts enter the catalog.\n"
     "Never send credentials or personal data over Telnet or Gopher.\n"
 )
@@ -74,8 +74,8 @@ def load_catalog(path):
         lines.append(f"{name}  {version}")
         if desc:
             lines.append(f"  {desc}")
-    lines.extend(("", "Read the published approved HTTPS catalog or offline media",
-                  "to install with Satchel Depot. No binaries served here."))
+    lines.extend(("", "Use on-device Satchel Depot for verified package delivery.",
+                  "No web storefront or binaries served here."))
     return "\n".join(lines) + "\n"
 
 

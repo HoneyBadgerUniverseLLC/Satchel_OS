@@ -142,3 +142,7 @@ additional read-only physical reuse checks; Navigator and Depot have not
 been flashed or tested on hardware. A separate opt-in LAN-only FTPS
 prototype passed synthetic upload and rejection qualification; no public
 deployment, catalog approval or release.
+
+James decided Telnet, Gopher and FTPS are the only human-facing Depot
+entry points. No web storefront or GitHub submission route. Certificate-
+verified HTTPS remains the on-device delivery transport behind the scenes.

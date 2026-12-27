@@ -55,7 +55,9 @@ def verify(host, telnet_port, gopher_port, index):
     assert b"private LAN" in menu
     assert b"SATCHEL DEPOT" in gopher(host, gopher_port, b"/about")
     assert b"APPROVED APPLICATIONS" in gopher(host, gopher_port, b"/catalog")
-    assert b"Only reviewed versions" in gopher(host, gopher_port, b"/submit")
+    submit = gopher(host, gopher_port, b"/submit")
+    assert b"Only reviewed versions" in submit
+    assert b"FTPS is the sole submission route" in submit and b"Open an issue" not in submit
     for selector in (b"../etc/passwd", b"/quarantine", b"/catalog\tquery", b"/nonexistent"):
         assert gopher(host, gopher_port, selector).startswith(b"3Selector not available")
     assert not gopher(host, gopher_port, b"x" * 300)
