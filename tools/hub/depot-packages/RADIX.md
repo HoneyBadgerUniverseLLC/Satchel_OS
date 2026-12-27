@@ -2,7 +2,7 @@
 
 First-party BITE application from Honey Badger Universe LLC. Converts unsigned
 32-bit values in decimal, hexadecimal and binary. GPL-3.0-only; corresponding
-source and license: [standalone-apps at v7.0.0](../../../standalone-apps).
+source and license: [standalone-apps at v7.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/v7.0.0/standalone-apps).
 The exact source commit is 4a43fd0e946e2dfa150a6cbb87d3bf940f4c151a.
 Build: from that checkout, `make -C tools/sdk APP=RADIX APP_SRC="$PWD/standalone-apps/collection.c" BUILD_DIR=/path/to/build APP_CFLAGS="-DAPP_KIND=1" bite`.
 Compiler: arm-none-eabi-gcc 16.2.0. Size 884 bytes; SHA-256
