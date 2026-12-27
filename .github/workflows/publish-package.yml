@@ -11,7 +11,8 @@ env:
 
 jobs:
   build-and-push:
-    if: github.event_name != 'release' || (!github.event.release.prerelease && github.event.release.tag_name != 'v5.0.0')
+    # Manual UF2/source release only; OCI publication requires separate qualification.
+    if: github.event_name != 'release' || (!github.event.release.prerelease && github.event.release.tag_name != 'v5.0.0' && github.event.release.tag_name != 'v7.0.0')
     runs-on: ubuntu-latest
     permissions:
       contents: read

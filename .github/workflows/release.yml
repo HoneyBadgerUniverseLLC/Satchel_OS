@@ -22,6 +22,8 @@ on:
       - '!v6.0.0'
       # Preserve exact CI and hardware-qualified Beta binaries; manual prerelease.
       - '!v7.0.0-beta.*'
+      # The final 7.0 release also retains the qualified CI UF2s.
+      - '!v7.0.0'
 
 jobs:
   release:

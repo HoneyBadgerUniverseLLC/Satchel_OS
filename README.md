@@ -1,6 +1,6 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-# Satchel/OS 7.0 — Beta
+# Satchel/OS 7.0
 
 <!-- hbu-portfolio-badges -->
 [![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS?include_prereleases)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/LICENSE)
@@ -8,13 +8,13 @@
 
 [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
-Satchel/OS 7.0 Beta is available for testing. The stable release is 6.0.0; 6.x remains maintenance-only. This is the final planned major release. Independent of ClockworkPi and Raspberry Pi. See the [7.0 roadmap](docs/SATCHEL7-IDEAS.md).
+Satchel/OS 7.0 is the final planned major release. See GitHub Releases for the available stable and prerelease packages; 6.x remains maintenance-only. Independent of ClockworkPi and Raspberry Pi. See the [7.0 roadmap](docs/SATCHEL7-IDEAS.md).
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer. You can write a BASIC program, edit notes, manage files and play games directly on the handheld. It boots into RASH (Ratel Shell), with output on both the LCD and the USB serial console.
 
-[Download 7.0 Beta](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0-beta.1) · [Download stable 6.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
+[Satchel/OS releases](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) · [Download 6.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0) · [Start here: User guide](docs/USER_GUIDE.md) · [Installation and development](docs/INSTALL.md) · [Programming guide](docs/PROGRAMMING_GUIDE.md) · [Technical guide](docs/TECHNICAL_REFERENCE.md)
 
-[Release notes and known limitations](docs/release-6.0/RELEASE-NOTES.md) · [Qualification results](docs/qualification/6.0-FILE-APPS-HARDWARE.md) · [Previous 5.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0)
+[7.0 release notes and known limitations](docs/release-7.0/FINAL-RELEASE-NOTES.md) · [7.0 qualification results](docs/release-7.0/FINAL-QUALIFICATION.md) · [Previous 5.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v5.0.0)
 
 The released 6.0 Pico 2 W firmware passed physical file/ZIP, serial transfer, records, Wi-Fi and Web, LCD and keyboard checks. Pico and Pico 2 passed build, size and UF2 checks only.
 
@@ -28,7 +28,7 @@ The released 6.0 Pico 2 W firmware passed physical file/ZIP, serial transfer, re
 - **Pico 2 W networking** — Wi-Fi, network time, HB Link and a remote shell.
 - **RP2350 media** — MP3 audio and silent SMJ video playback on Pico 2 and Pico 2 W.
 
-## New in 7.0 Beta
+## New in 7.0
 
 - HB Workbench: source-focused project browser, full-screen editing, run and single-step debugging.
 - Commander II and HB Link: verified missing-file transfers and explicit two-way synchronization; existing conflicting files are protected.
@@ -38,7 +38,7 @@ The released 6.0 Pico 2 W firmware passed physical file/ZIP, serial transfer, re
 - Power Manager: session-only display policies and battery/clock diagnostics; no CPU voltage changes or deep sleep.
 - Remote Console: locally approved, certificate-verified LAN diagnostic sessions. Read-only operations, no arbitrary remote commands.
 
-See the [7.0 hardware qualification](docs/qualification/7.0-ALPHA-HARDWARE.md) and [Beta preparation](docs/release-7.0/BETA-QUALIFICATION.md) for tested scope and limitations. The Beta is a prerelease, not the stable 7.0 release.
+See the [7.0 hardware qualification](docs/qualification/7.0-ALPHA-HARDWARE.md), [Beta tests](docs/qualification/7.0-BETA.md), and [final qualification](docs/release-7.0/FINAL-QUALIFICATION.md) for tested scope and limitations.
 
 ## New in 6.0
 
@@ -53,7 +53,7 @@ New to PicoCalc? The [user guide](docs/USER_GUIDE.md) walks through installing t
 
 Download the UF2 that matches the Raspberry Pi board inside your PicoCalc. Choose the file ending in `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`. Hold **BOOTSEL** while connecting USB, then copy the UF2 to the drive that appears. The board reboots automatically.
 
-Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. The Beta includes an optional [SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0-beta.1/Satchel-OS-7.0.0-beta.1-SD.zip).
+Satchel/OS is designed to boot without a SD card; this was not separately qualified on the released image. Use a FAT16 or FAT32 card to save files and settings. An optional SD starter pack is available with the [release downloads](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases).
 
 ## A first session
 
