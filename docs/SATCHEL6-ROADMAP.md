@@ -345,3 +345,37 @@ c3dbb5bf54a7277ee06b3ca351118e4bba60cfb34c85762911886adb62ff2777.
 This latest image requires its own hardware tests; no real personal records
 were created on the hardware card. Satchel Web and larger verified HB Link
 transfers remain planned. No 7.x development or 5.x changes.
+
+## Web and HB Link development candidate — 2026-12-26
+
+- Satchel Web adds explicit web text/feed commands (Pico 2 W only),
+  HTTPS with the existing RTC/PEM certificate requirements, an 8191-byte
+  RAM-only body limit, simple RSS/Atom titles (16 x 120 characters), and no
+  credentials, query parameters, scripts, redirect following, external
+  entities, cookies or background traffic. HTTPS now rejects non-200
+  responses and bounds header accumulation and elapsed reads.
+  This is a deliberately limited reader; full XML, HTML and compressed or
+  chunked HTTP response support are not claimed.
+- HB Link's local serial host companion streams YMODEM packets in both
+  directions (1..32 MiB upload, bounded download), checks SHA-256 and SD
+  readback for uploads, publishes verified downloads exclusively from a
+  private staging file, and offers optional independently known SHA-256
+  verification. Cancellation attempts to restore the prompt. Legacy Wi-Fi
+  relay files remain limited to 4096 bytes; its separate relay is not
+  changed.
+- Linux suspicious-string-compare warning addressed using explicit
+  memcmp != 0 at the records header check. The Alpha 4 file hardware sweep
+  completed successfully (large ZIP roundtrip, collision rejection, zero
+  handle leak).
+
+Host 14,062 checks passed; expanded HB Link regression includes 33 KiB
+sequence wrap, SHA mismatch, non-overwrite and mocked upload/readback.
+Hub and native file app tests passed. Command registry/documentation and
+format checks pass. All three Release builds and the unchanged size gate
+passed: Pico 464468/192564, Pico 2 476124/255724, Pico 2 W 905496/345664
+(text/BSS). Pico 2 W normal UF2 SHA-256:
+1a8a2132ea3ad62fdec03a847c8f3a7f0b3b118de0df0a7ddfb504251badf8bc.
+Flashed/readback verified on the physical PicoCalc; four standard smoke
+checks including sdcheck passed. Remaining network/transfer qualification,
+records safe mutation, connected GPIO, LCD and physical keyboard checks
+are open. No release, tag, 5.x or 7.x change.

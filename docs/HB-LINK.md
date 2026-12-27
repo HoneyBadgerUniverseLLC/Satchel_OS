@@ -110,3 +110,17 @@ build-tested; real PicoCalc serial capture has not yet been physically
 qualified.
 
 **Integration without dependency:** users choose whether to connect, transfer, or archive. Each component remains useful on its own.
+
+## 6.0 serial transfer update
+
+The optional host companion streams YMODEM packets in both directions up
+to 32 MiB (128-byte paced upload; 128/1024-byte download). Uploads reserve
+a new FAT file using the existing firmware receiver, hash the transmitted
+bytes and explicitly retrieve the saved file for SHA-256 and size verification.
+Downloads stage and verify on the host, then publish exclusively; existing
+files are never replaced. The optional get --sha256 HEX checks an independently
+known digest. Broken transfers send a cancellation and attempt to regain the
+shell prompt; interrupted uploads may require inspecting the new destination
+before retry. Host filesystems without hard-link support fail closed rather
+than risk a partial destination. No background transfer or automatic sync.
+The existing small trusted-LAN relay protocol is unchanged.

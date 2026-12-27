@@ -709,6 +709,9 @@ static int _http_get(const _http_url_t *url, char *response, size_t cap,
     return n;
 }
 
+/* One bounded RAM-only response, shared with the explicit web reader. */
+static char web_response[8192];
+
 void net_app_fetch(const char *arg) {
     if (!arg || !*arg) {
         sys_print("Usage: fetch <url>\n");
@@ -733,8 +736,8 @@ void net_app_fetch(const char *arg) {
     sys_print(line);
     sys_putchar('\n');
 
-    static char response[8192];
-    int n = _http_get(&url, response, sizeof response, 15000);
+    char *response = web_response;
+    int n = _http_get(&url, response, sizeof web_response, 15000);
     if (n < 0) {
         sys_print("fetch: request failed\n");
         return;
@@ -751,6 +754,107 @@ void net_app_fetch(const char *arg) {
     snprintf(line, sizeof line, "(%d bytes received)", n);
     sys_print(line);
     sys_putchar('\n');
+}
+
+
+/* Deliberately limited reader: no HTML rendering, scripts, redirects,
+ * external entities, cookies, credentials, or automatic network traffic. */
+static bool web_url(const char *arg, _http_url_t *url) {
+    if (strncmp(arg, "https://", 8) != 0 || strchr(arg, '@') ||
+        strchr(arg, '?') || strchr(arg, '#')) return false;
+    for (const char *p = arg; *p; ++p)
+        if ((unsigned char)*p <= 32 || (unsigned char)*p >= 127) return false;
+    const char *path = strchr(arg + 8, '/');
+    if (path && strlen(path) >= sizeof url->path) return false;
+    if (!_http_parse_url(arg, url) || !url->tls || url->port != 443) return false;
+    for (const char *p = url->host; *p; ++p)
+        if (!(isalnum((unsigned char)*p) || *p == '.' || *p == '-')) return false;
+    return true;
+}
+
+static void web_print_text(const char *start, const char *end, bool title) {
+    unsigned printed = 0;
+    for (const char *p = start; p < end && (!title || printed < 120); ++p) {
+        unsigned char ch = (unsigned char)*p;
+        if (title && ch == '&') {
+            static const char *const entities[] = {"&amp;", "&lt;", "&gt;", "&quot;", "&apos;"};
+            static const char decoded[] = "&<>\"'";
+            for (unsigned i = 0; i < sizeof entities / sizeof entities[0]; ++i) {
+                size_t len = strlen(entities[i]);
+                if ((size_t)(end-p) >= len && memcmp(p, entities[i], len) == 0) {
+                    ch = (unsigned char)decoded[i];
+                    p += len - 1;
+                    break;
+                }
+            }
+        }
+        if (ch == '\n' || ch == '\r' || ch == '\t') {
+            if (title) ch = ' ';
+            else if (ch == '\r') continue;
+        } else if (ch < 32 || ch >= 127) ch = '?';
+        sys_putchar((char)ch);
+        ++printed;
+    }
+}
+
+static unsigned web_titles(const char *body, bool atom) {
+    const char *entry = atom ? "<entry>" : "<item>";
+    const char *close = atom ? "</entry>" : "</item>";
+    const char *p = body;
+    unsigned count = 0;
+    for (; count < 16 && (p = strstr(p, entry)) != NULL;) {
+        const char *end = strstr(p, close);
+        if (!end) break;
+        const char *title = strstr(p, "<title>");
+        if (title && title < end) {
+            title += 7;
+            const char *last = strstr(title, "</title>");
+            if (last && last <= end) {
+                sys_print("* ");
+                web_print_text(title, last, true);
+                sys_putchar('\n');
+                ++count;
+            }
+        }
+        p = end + strlen(close);
+    }
+    return count;
+}
+
+void net_app_web(const char *arg) {
+    bool feed = arg && strncmp(arg, "feed ", 5) == 0;
+    bool plain = arg && strncmp(arg, "text ", 5) == 0;
+    _http_url_t url;
+    if ((!plain && !feed) || !web_url(arg+5, &url)) {
+        sys_print("Satchel Web: web text|feed https://HOST/PATH\n"
+                  "HTTPS only; set clock and install /CA.CRT. 8 KiB limit.\n");
+        return;
+    }
+    if (!net_is_connected()) {
+        sys_print("web: connect WiFi first\n"); return;
+    }
+    int n = _http_get(&url, web_response, sizeof web_response, 20000);
+    if (n < 0) {
+        sys_print("web: verified request failed or exceeds 8191 bytes\n"); return;
+    }
+    if (memchr(web_response, 0, (size_t)n) != NULL) {
+        sys_print("web: binary response rejected\n"); return;
+    }
+    if (plain) {
+        web_print_text(web_response, web_response+n, false);
+        sys_putchar('\n');
+    } else {
+        if (strstr(web_response, "<!DOCTYPE") || strstr(web_response, "<!ENTITY")) {
+            sys_print("web: DTD/entities unsupported\n"); return;
+        }
+        bool atom = strstr(web_response, "<feed") != NULL;
+        if (!atom && !strstr(web_response, "<rss")) {
+            sys_print("web: expected RSS or Atom feed\n"); return;
+        }
+        if (!web_titles(web_response, atom))
+            sys_print("web: no supported item titles found\n");
+    }
+    memset(web_response, 0, (size_t)n);
 }
 
 /* HB Link uses explicit private IPv4 rooms and no persistent config. */

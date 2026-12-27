@@ -306,36 +306,85 @@ def transmit(s, frame):
         if status==24:raise RuntimeError('Receiver cancelled')
     raise RuntimeError('CRC retry limit exceeded')
 
-def upload(s, path, destination, transport):
-    path=Path(path)
-    data=path.read_bytes()
-    if not data: raise ValueError('Empty transfers are unsupported by current firmware')
-    if not destination.startswith('/') or any(c.isspace() for c in destination):
-        raise ValueError('Use an absolute destination without whitespace')
-    # Receiver overwrites its target; use a fresh destination only.
-    check=command(s,'cat '+destination)
-    if b'not found' not in check.lower():
-        raise RuntimeError('Destination not confirmed absent; refusing overwrite: '+repr(check))
-    paced(s,'ymodem recv '+destination+' -p '+transport)
+# Both directions use fixed-size YMODEM packets; no whole-file RAM buffer.
+TRANSFER_MAX = 32 * 1024 * 1024
+
+def transfer_path(path):
+    # Firmware command tokens are limited to 63 bytes; avoid shell metacharacters.
+    if (not path.startswith("/") or len(path) > 63 or
+            any(not (c.isascii() and (c.isalnum() or c in "/._-")) for c in path) or
+            any(part in ("", ".", "..") for part in path[1:].split("/"))):
+        raise ValueError("Use a simple absolute file path (maximum 63 ASCII characters)")
+    return path
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def cancel_transfer(s):
     try:
-        wait_for(s,{67})
-        meta=path.name.encode()+b'\0'+str(len(data)).encode()+b'\0'
-        transmit(s,packet(0,meta.ljust(128,b'\0')))
-        wait_for(s,{67})
-        for i,start in enumerate(range(0,len(data),128),1):
-            transmit(s,packet(i,data[start:start+128]))
-        s.write(b'\x04')
-        status=wait_for(s,{6,21,24})
-        if status==21:
-            s.write(b'\x04'); status=wait_for(s,{6,24})
-        if status!=6:raise RuntimeError('Transfer cancelled')
-        wait_for(s,{67})
-        # Current Satchel/OS receiver accepts a second EOT to end its session.
-        s.write(b'\x04'); wait_for(s,{6,24})
-        return reply(s)
+        s.write(b"\x18\x18")
+        reply(s, timeout=5)
     except Exception:
-        s.write(b'\x18\x18')
+        # The next connection may need to resynchronize explicitly.
+        pass
+
+def upload(s, path, destination, transport):
+    path = Path(path)
+    transfer_path(destination)
+    size = path.stat().st_size
+    if not 1 <= size <= TRANSFER_MAX:
+        raise ValueError("Transfer must be 1..32 MiB")
+    name = destination.rsplit("/", 1)[-1].encode("ascii")
+    # Firmware also reserves an exclusive FAT entry; never rely on cat output.
+    check = command(s, "stat " + destination)
+    if b"stat: not found" not in check.lower():
+        raise RuntimeError("Destination not confirmed absent; refusing overwrite")
+    digest = hashlib.sha256()
+    paced(s, "ymodem recv " + destination + " -p " + transport)
+    try:
+        wait_for(s, {67})
+        meta = name + b"\0" + str(size).encode() + b"\0"
+        transmit(s, packet(0, meta.ljust(128, b"\0")))
+        wait_for(s, {67})
+        with path.open("rb") as f:
+            remaining = size
+            i = 1
+            while remaining:
+                chunk = f.read(min(128, remaining))
+                if len(chunk) != min(128, remaining):
+                    raise RuntimeError("Local source changed during transfer")
+                digest.update(chunk)
+                transmit(s, packet(i, chunk))
+                remaining -= len(chunk)
+                i += 1
+            if f.read(1):
+                raise RuntimeError("Local source grew during transfer")
+        s.write(b"\x04")
+        status = wait_for(s, {6,21,24})
+        if status == 21:
+            s.write(b"\x04")
+            status = wait_for(s, {6,24})
+        if status != 6:
+            raise RuntimeError("Transfer cancelled")
+        wait_for(s, {67})
+        s.write(b"\x04")
+        if wait_for(s, {6,24}) != 6:
+            raise RuntimeError("Transfer cancelled")
+        response = reply(s)
+    except BaseException:
+        cancel_transfer(s)
         raise
+    # An ACK is not proof of SD persistence: retrieve the stored bytes again.
+    with tempfile.TemporaryDirectory(prefix="hblink-readback-") as d:
+        readback = Path(d) / "readback.bin"
+        download(s, destination, readback, transport, expected_sha256=digest.hexdigest())
+        if readback.stat().st_size != size:
+            raise RuntimeError("Saved file size mismatch; inspect destination")
+    return response + ("\nHBPUT PASS: SHA256 " + digest.hexdigest() + "\n").encode()
 
 def read_exact(s,n,timeout=15):
     out=bytearray(); end=time.monotonic()+timeout
@@ -351,47 +400,96 @@ def receive_packet(s,header):
         raise ValueError("Bad packet CRC or sequence")
     return raw[0],raw[2:-2]
 
-def download(s,source,target,transport):
-    target=Path(target)
-    if target.exists(): raise FileExistsError(target)
-    if not source.startswith("/") or any(c.isspace() for c in source): raise ValueError("Use absolute path without whitespace")
-    paced(s,"ymodem send "+source+" -p "+transport)
-    time.sleep(2)
-    s.reset_input_buffer()
-    s.write(b"C")
-    try:
-        h=wait_for(s,{1,2,24})
-        if h==24:raise RuntimeError("Cancelled")
-        num,meta=receive_packet(s,h)
-        if num!=0:raise ValueError("Expected metadata")
-        fields=meta.split(b"\0",2)
-        length=int(fields[1].split()[0])
-        if length<0 or length>32*1024*1024:raise ValueError("Invalid file length")
-        s.write(b"\x06");time.sleep(.08);s.write(b"C")
-        data=bytearray();seq=1
-        while True:
-            h=wait_for(s,{1,2,4,24})
-            if h==24:raise RuntimeError("Cancelled")
-            if h==4:break
-            try:num,chunk=receive_packet(s,h)
-            except ValueError:s.write(b"\x15");continue
-            if num==seq&255:
-                data.extend(chunk[:length-len(data)]);seq+=1
-            elif num!=(seq-1)&255:
-                s.write(b"\x15");continue
+def download(s, source, target, transport, expected_sha256=None):
+    target = Path(target)
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(target)
+    transfer_path(source)
+    if expected_sha256 is not None:
+        expected_sha256 = expected_sha256.lower()
+        if len(expected_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_sha256):
+            raise ValueError("Expected SHA256 must be 64 hexadecimal digits")
+    # Finish and verify a private sibling file, then publish without overwriting.
+    with tempfile.TemporaryDirectory(prefix=".hblink-", dir=target.parent) as directory:
+        stage = Path(directory) / "payload"
+        paced(s, "ymodem send " + source + " -p " + transport)
+        time.sleep(2)
+        s.reset_input_buffer()
+        s.write(b"C")
+        try:
+            h = wait_for(s, {1,2,24})
+            if h == 24:
+                raise RuntimeError("Cancelled")
+            num, meta = receive_packet(s, h)
+            if num != 0:
+                raise ValueError("Expected metadata")
+            fields = meta.split(b"\0", 2)
+            length = int(fields[1].split()[0])
+            if not 0 <= length <= TRANSFER_MAX:
+                raise ValueError("Invalid file length")
             s.write(b"\x06")
-        if len(data)!=length:raise ValueError("Incomplete file")
-        s.write(b"\x06");time.sleep(.08);s.write(b"C")
-        h=wait_for(s,{1,2,24})
-        if h==24:raise RuntimeError("Cancelled")
-        num,meta=receive_packet(s,h)
-        if num!=0 or meta[0]!=0:raise ValueError("Expected end of batch")
-        s.write(b"\x06")
-        response=reply(s)
-        with target.open("xb") as f:f.write(data)
-        return response
-    except Exception:
-        s.write(b"\x18\x18");raise
+            time.sleep(.08)
+            s.write(b"C")
+            digest = hashlib.sha256()
+            remaining, seq, errors = length, 1, 0
+            with stage.open("xb") as f:
+                while True:
+                    h = wait_for(s, {1,2,4,24})
+                    if h == 24:
+                        raise RuntimeError("Cancelled")
+                    if h == 4:
+                        break
+                    try:
+                        num, chunk = receive_packet(s, h)
+                    except ValueError:
+                        errors += 1
+                        if errors >= 4:
+                            raise RuntimeError("CRC retry limit")
+                        s.write(b"\x15")
+                        continue
+                    if num == seq & 255:
+                        if not remaining:
+                            raise ValueError("Data exceeds declared length")
+                        chunk = chunk[:remaining]
+                        f.write(chunk)
+                        digest.update(chunk)
+                        remaining -= len(chunk)
+                        seq += 1
+                        errors = 0
+                    elif num == (seq-1) & 255:
+                        errors += 1
+                        if errors >= 4:
+                            raise RuntimeError("Duplicate packet retry limit")
+                    else:
+                        errors += 1
+                        if errors >= 4:
+                            raise RuntimeError("Sequence retry limit")
+                        s.write(b"\x15")
+                        continue
+                    s.write(b"\x06")
+                if remaining:
+                    raise ValueError("Incomplete file")
+                f.flush()
+                os.fsync(f.fileno())
+            s.write(b"\x06")
+            time.sleep(.08)
+            s.write(b"C")
+            h = wait_for(s, {1,2,24})
+            if h == 24:
+                raise RuntimeError("Cancelled")
+            num, meta = receive_packet(s, h)
+            if num != 0 or meta[0] != 0:
+                raise ValueError("Expected end of batch")
+            s.write(b"\x06")
+            response = reply(s)
+        except BaseException:
+            cancel_transfer(s)
+            raise
+        actual = digest.hexdigest()
+        if (expected_sha256 is not None and actual != expected_sha256) or file_digest(stage) != actual:
+            raise RuntimeError("SHA256 verification failed; no destination published")
+        os.link(stage, target)  # atomic exclusive publish; fail closed on unsupported FS
+    return response + ("\nHBGET PASS: SHA256 " + actual + "\n").encode()
 
 def archive_file(s,source,directory,transport):
     root=Path(directory)
@@ -402,7 +500,7 @@ def archive_file(s,source,directory,transport):
     target=bundle/name
     download(s,source,target,transport)
     manifest={"source":"Pico/OS","remote_path":source,"captured_utc":stamp,
-              "sha256":hashlib.sha256(target.read_bytes()).hexdigest(),"bytes":target.stat().st_size}
+              "sha256":file_digest(target),"bytes":target.stat().st_size}
     (bundle/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print(bundle)
     return bundle
@@ -414,7 +512,7 @@ def main():
     sub.add_parser('ports');sub.add_parser('shell');sub.add_parser('diagnose')
     c=sub.add_parser('exec');c.add_argument('command')
     u=sub.add_parser('put');u.add_argument('file');u.add_argument('destination');u.add_argument('--transport',choices=['uart0','uart1','usb'],default='usb')
-    g=sub.add_parser('get');g.add_argument('source');g.add_argument('destination');g.add_argument('--transport',default='usb',choices=['usb','uart0','uart1'])
+    g=sub.add_parser('get');g.add_argument('source');g.add_argument('destination');g.add_argument('--transport',default='usb',choices=['usb','uart0','uart1']);g.add_argument('--sha256')
     ar=sub.add_parser('archive');ar.add_argument('source');ar.add_argument('directory');ar.add_argument('--transport',default='usb',choices=['usb','uart0','uart1'])
     cap=sub.add_parser('capture');cap.add_argument('destination');cap.add_argument('--timeout',type=float,default=30.0)
     a=p.parse_args()
@@ -443,7 +541,7 @@ def main():
             except Exception as exc:
                 raise SystemExit('capture: '+str(exc))
             print(f"capture: wrote {a.destination} ({info['width']}x{info['height']})")
-        elif a.action=='get':print(download(s,a.source,a.destination,a.transport).decode(errors='replace'),end='')
+        elif a.action=='get':print(download(s,a.source,a.destination,a.transport,a.sha256).decode(errors='replace'),end='')
         elif a.action=='archive':archive_file(s,a.source,a.directory,a.transport)
         elif a.action=='put':print(upload(s,a.file,a.destination,a.transport).decode(errors='replace'),end='')
 if __name__=='__main__':main()

@@ -991,17 +991,26 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
     uint8_t chunk[512];
     size_t total = 0;
     bool body_started = false;
-    size_t matched = 0;
+    size_t matched = 0, header_len = 0;
+    static char header[2048];
     while (true) {
+        if (absolute_time_diff_us(get_absolute_time(), deadline) < 0) goto cleanup;
+        watchdog_update();
         int n = mbedtls_ssl_read(&ssl, chunk, sizeof chunk);
         if (n > 0) {
             size_t offset = 0;
             if (!body_started) {
                 while (offset < (size_t)n) {
                     uint8_t byte = chunk[offset++];
+                    if (header_len >= sizeof header - 1 || byte == 0) goto cleanup;
+                    header[header_len++] = (char)byte;
                     if (byte == (uint8_t)_HTTPS_TERM[matched]) {
                         matched++;
                         if (matched == sizeof _HTTPS_TERM - 1) {
+                            header[header_len] = '\0';
+                            if ((strncmp(header, "HTTP/1.0 200 ", 13) != 0 &&
+                                 strncmp(header, "HTTP/1.1 200 ", 13) != 0))
+                                goto cleanup;
                             body_started = true;
                             break;
                         }
@@ -1035,6 +1044,7 @@ static int _net_https_fetch_impl(const char *host, uint16_t port, const char *pa
         }
         goto cleanup;
     }
+    if (!body_started) goto cleanup;
     if (buf) buf[total] = '\0';
     result = (int)total;
     ssl_ready = true;

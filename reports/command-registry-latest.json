@@ -884,6 +884,10 @@
     "source": "shell completion"
   },
   {
+    "name": "web",
+    "source": "shell completion"
+  },
+  {
     "name": "wget",
     "source": "shell completion"
   },

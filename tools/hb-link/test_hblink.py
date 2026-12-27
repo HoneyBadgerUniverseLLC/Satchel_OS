@@ -288,11 +288,62 @@ def checks():
         assert '"bytes": 13' in manifest
 
 
+
+def transfer_checks():
+    import hashlib
+    class TransferSerial(FakeSerial):
+        @property
+        def in_waiting(self):
+            return len(self.rx)
+        def reset_input_buffer(self):
+            pass
+
+    # 33 KiB crosses the YMODEM 8-bit sequence wrap and the legacy Wi-Fi cap.
+    data = bytes(range(256)) * 132
+    digest = hashlib.sha256(data).hexdigest()
+    stream = hb.packet(0, b"TEST.BIN\0" + str(len(data)).encode() + b"\0")
+    stream += b"".join(hb.packet(i, data[pos:pos+128])
+                       for i, pos in enumerate(range(0, len(data), 128), 1))
+    stream += b"\x04" + hb.packet(0, bytes(128)) + b"\n/ > "
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / "download.bin"
+        hb.download(TransferSerial(stream), "/TEST.BIN", target, "usb", digest)
+        assert target.read_bytes() == data
+        assert hb.file_digest(target) == digest
+        refused = TransferSerial(stream)
+        expect_raises(FileExistsError, lambda: hb.download(refused, "/TEST.BIN", target, "usb"))
+        assert refused.tx == b""
+        bad = Path(directory) / "bad.bin"
+        expect_raises(RuntimeError, lambda: hb.download(TransferSerial(stream), "/TEST.BIN", bad, "usb", "0" * 64))
+        assert not bad.exists()
+        assert sorted(x.name for x in Path(directory).iterdir()) == ["download.bin"]
+        for invalid in ("/", "/../X", "/X;rm", "/X Y", "/"+ "A"*64):
+            expect_raises(ValueError, lambda: hb.transfer_path(invalid))
+        # Upload verifies the actual bytes transmitted with a second transfer.
+        sent = []
+        original = (hb.command, hb.paced, hb.wait_for, hb.transmit, hb.reply, hb.download)
+        statuses = iter((67, 67, 6, 67, 6))
+        try:
+            hb.command = lambda *_: b"stat: not found\n/ > "
+            hb.paced = lambda *args: None
+            hb.wait_for = lambda *args: next(statuses)
+            hb.transmit = lambda s, frame: sent.append(frame)
+            hb.reply = lambda *args, **kwargs: b"received\n/ > "
+            def readback(s, source, dest, transport, expected_sha256):
+                assert expected_sha256 == digest
+                dest.write_bytes(data)
+            hb.download = readback
+            assert b"HBPUT PASS" in hb.upload(TransferSerial(), target, "/TEST.BIN", "usb")
+            assert len(sent) == 265
+        finally:
+            hb.command, hb.paced, hb.wait_for, hb.transmit, hb.reply, hb.download = original
+
 if __name__ == "__main__":
     original_sleep = hb.time.sleep
     hb.time.sleep = lambda _: None
     try:
         checks()
+        transfer_checks()
     finally:
         hb.time.sleep = original_sleep
     print("PASS HB Link capture protocol, rendering, PNG, timeout, corruption, disconnect and recovery")

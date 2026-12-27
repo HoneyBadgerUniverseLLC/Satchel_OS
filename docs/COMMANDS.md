@@ -470,3 +470,17 @@ Legacy starter demos are no longer shipped; write your own Forth programs.
 | `guide [QUERY]` | Searchable offline help |
 | `diagnostics` | Live system metrics and privacy-safe report; use `diagnostics show` or `diagnostics export` |
 | `music [ABSOLUTE-SD-FOLDER]`, `mp3` | Graphical MP3 library/player (Pico 2 / Pico 2 W) |
+
+### Satchel Web (Pico 2 W)
+
+Use `web` as `web text https://HOST/PATH` or `web feed https://HOST/PATH` after connecting
+Wi-Fi, setting the RTC and installing the relevant PEM trust anchor at
+/CA.CRT. Only explicit HTTPS requests, port 443, with a simple host and path;
+no credentials, query, redirects, scripts, cookies or automatic refresh.
+The RAM-only response limit is 8191 bytes; feed mode shows up to 16 simple
+RSS item or Atom entry titles, limited to 120 display characters each. This
+is a text reader, not a general browser or full XML parser.
+
+| Command | Purpose |
+| --- | --- |
+| `web text HTTPS_URL` / `web feed HTTPS_URL` | Bounded verified HTTPS text or feed-title reader |
