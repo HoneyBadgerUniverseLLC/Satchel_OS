@@ -405,3 +405,13 @@ verification. Fixed the HB Link split DNS-arrow prompt misinterpretation.
 All targets remain within unchanged limits. Live feed/status rerun,
 manual LCD/key and full 32 MiB physical serial throughput remain
 open; see qualification evidence. No release or changes to main/5.x.
+
+#### Final Web hardware rerun
+
+PASS: NTP, DNS, verified HTTPS text, RSS and Atom titles, and non-200
+rejection following successful certificate verification. Final heap
+90,032 bytes, stack 7,668/16,384, no open handles. See exact candidate
+and trust-anchor evidence in the qualification log. Remaining release
+checks: revised CI and manual LCD/key acceptance; 32 MiB is a bounded
+protocol limit, not a physically qualified throughput claim. Positive
+GPIO sampling was explicitly deferred by the owner. No release published.
