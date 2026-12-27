@@ -866,7 +866,7 @@ static navigator_links_t _navigator_links;
 typedef enum { NAV_PLAIN, NAV_GEMTEXT, NAV_GOPHER } navigator_page_t;
 
 static void navigator_number(unsigned number) {
-    char text[12];
+    char text[16];
     snprintf(text, sizeof text, "[%u] ", number);
     ui_print(UI_ACCENT, text);
 }
