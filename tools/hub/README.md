@@ -90,3 +90,12 @@ checks the staged header against its ABI, firmware version, architecture,
 capabilities, and arena budget.
 
 Existing applications tagged `mellivora-app` continue to be discovered. New applications should use `picoos-app`.
+
+### Satchel Depot (7.0 development)
+
+Depot is the curated BITE catalogue, separate from topic-based discovery.
+`depot-approved.json` contains only maintainer-approved exact entries;
+the empty initial catalogue is intentional. The existing gallery and
+offline catalog tools work with that index. See the
+[submission policy](../../docs/SATCHEL-DEPOT.md) for review and the optional
+private FTPS prototype. Do not automatically publish discovered candidates.

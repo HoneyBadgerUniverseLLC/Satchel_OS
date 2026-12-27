@@ -122,6 +122,7 @@ void app_lock(const char *arg);
 void app_mandelbrot(const char *arg);
 void app_minesweeper(const char *arg);
 void app_mpkg(const char *arg);
+void app_depot(const char *arg);
 void app_gfxbench(const char *arg);
 void app_plot(const char *arg);
 void app_graphlab(const char *arg);

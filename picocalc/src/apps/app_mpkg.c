@@ -997,6 +997,205 @@ static void mpkg_cmd_remove(const char *name) {
     mpkg_ctx_free(ctx);
 }
 
+/* Satchel Depot: browse without networking, then explicitly choose a
+ * native package action. Preserve the existing mpkg command for scripts. */
+static bool depot_printable(const char *s) {
+    for (; *s; ++s)
+        if ((unsigned char)*s < 32 || (unsigned char)*s >= 127) return false;
+    return true;
+}
+
+static bool depot_eligible(const mpkg_package_t *pkg) {
+    return pkg->kind == MPKG_KIND_MAPP && depot_printable(pkg->name) &&
+           depot_printable(pkg->version) && depot_printable(pkg->description) &&
+           depot_printable(pkg->publisher) && depot_printable(pkg->source) &&
+           depot_printable(pkg->url);
+}
+
+static bool depot_file_absent(const char *path) {
+    fat_file_t f;
+    return fat_open(path, &f) == FAT_ERR_NOTFOUND;
+}
+
+/* Refuse ambiguous state, untracked destinations and modified installed
+ * files. The underlying mpkg staged installer still validates the digest,
+ * board/ABI and rollback. No auto-execution. */
+static bool depot_preflight(mpkg_ctx_t *ctx, const mpkg_package_t *pkg) {
+    char path[MPKG_PATH_MAX];
+    mpkg_swap_paths_t swap;
+    if (!mpkg_package_path(pkg, path, sizeof path) ||
+        !mpkg_swap_paths_init(&swap, path)) return false;
+    if (!depot_file_absent(swap.stage) || !depot_file_absent(swap.backup)) {
+        ui_error("Depot", "interrupted install; resolve with mpkg first");
+        return false;
+    }
+    const mpkg_installed_t *installed = mpkg_state_find(&ctx->state, pkg->name);
+    for (size_t i = 0; i < ctx->state.count; ++i) {
+        const mpkg_installed_t *item = &ctx->state.entries[i];
+        if (item != installed && (ci_eq(item->path, path) || ci_eq(item->name, pkg->name))) {
+            ui_error("Depot", "conflicting installed package state");
+            return false;
+        }
+    }
+    if (!installed) {
+        if (ctx->state.count >= MPKG_MAX_PACKAGES || !depot_file_absent(path)) {
+            ui_error("Depot", "state full or unmanaged destination; no changes");
+            return false;
+        }
+        return true;
+    }
+    uint8_t digest[SHA256_DIGEST_SIZE];
+    uint32_t size = 0;
+    if (installed->kind != pkg->kind || strcmp(installed->path, path) ||
+        !mpkg_hash_file(path, digest, &size) ||
+        !sha256_hex_equal(installed->sha256, digest)) {
+        ui_error("Depot", "installed destination changed; no changes");
+        return false;
+    }
+    return true;
+}
+
+static bool depot_state_read(mpkg_ctx_t *ctx) {
+    fat_file_t file;
+    fat_result_t status = fat_open(MPKG_STATE_PATH, &file);
+    if (status == FAT_ERR_NOTFOUND) return true;
+    if (status != FAT_OK || !file.size || file.size >= MPKG_TEXT_BYTES) return false;
+    char *text = malloc(MPKG_TEXT_BYTES);
+    if (!text) return false;
+    int32_t n = fat_read(&file, text, MPKG_TEXT_BYTES - 1);
+    bool ok = false;
+    if (n > 0 && (uint32_t)n == file.size) {
+        const json_value_t *root = json_parse(&ctx->arena, text, (size_t)n);
+        const json_value_t *list = json_get(root, "installed");
+        if (json_type(root) == JSON_OBJECT && json_type(list) == JSON_ARRAY) {
+            size_t count = json_count(list);
+            ok = count <= MPKG_MAX_PACKAGES &&
+                 mpkg_state_load(&ctx->state, &ctx->arena, text, (size_t)n) &&
+                 ctx->state.count == count;
+            for (size_t i = 0; ok && i < count; ++i) {
+                const mpkg_installed_t *entry = &ctx->state.entries[i];
+                uint8_t digest[SHA256_DIGEST_SIZE];
+                ok = entry->name[0] && depot_printable(entry->name) &&
+                     depot_printable(entry->version) && entry->kind != MPKG_KIND_UNKNOWN &&
+                     sha256_parse_hex(entry->sha256, digest);
+                for (size_t j = 0; ok && j < i; ++j)
+                    if (ci_eq(entry->name, ctx->state.entries[j].name) ||
+                        ci_eq(entry->path, ctx->state.entries[j].path)) ok = false;
+            }
+        }
+    }
+    free(text);
+    return ok;
+}
+
+static void depot_detail(mpkg_ctx_t *ctx, const mpkg_package_t *pkg) {
+    const mpkg_installed_t *installed = mpkg_state_find(&ctx->state, pkg->name);
+    mpkg_action_t action = mpkg_plan(&ctx->index, &ctx->state, pkg->name, NULL);
+    sys_clear();
+    ui_title(pkg->name);
+    ui_label_value("version", pkg->version);
+    ui_label_value("status", mpkg_action_name(action));
+    ui_printf(UI_TEXT, "%lu bytes\n", (unsigned long)pkg->size);
+    if (pkg->description[0]) ui_line(UI_TEXT, pkg->description);
+    if (pkg->publisher[0]) ui_label_value("publisher", pkg->publisher);
+    if (pkg->source[0]) ui_label_value("source", pkg->source);
+    ui_line(UI_MUTED, "Publisher/source self-declared. Native BITE is trusted code.");
+    char local[MPKG_PATH_MAX];
+    bool on_card = mpkg_local_artifact_path(ctx->catalog, pkg, local, sizeof local) &&
+                   mpkg_path_exists(local);
+    ui_label_value("artifact", on_card ? "local SD copy" : "HTTPS repository");
+    if (on_card) ui_label_value("compat", mpkg_bite_status_text(mpkg_validate_bite_file(local, pkg->size)));
+    if (action == MPKG_ACTION_INSTALL) ui_line(UI_ACCENT, "I Install");
+    if (action == MPKG_ACTION_UPGRADE) ui_line(UI_ACCENT, "U Update");
+    if (installed) ui_line(UI_ACCENT, "R Remove");
+    ui_line(UI_MUTED, "Esc Back");
+    int ch = sys_getchar();
+    bool install = (ch == 'i' || ch == 'I') && action == MPKG_ACTION_INSTALL;
+    bool upgrade = (ch == 'u' || ch == 'U') && action == MPKG_ACTION_UPGRADE;
+    bool remove = (ch == 'r' || ch == 'R') && installed;
+    if (!install && !upgrade && !remove) return;
+    if (depot_preflight(ctx, pkg)) {
+        if (remove) {
+            char answer[8];
+            int n = app_read_line("Remove this installed BITE? [y/N] ", answer, sizeof answer);
+            if (n == 1 && (answer[0] == 'y' || answer[0] == 'Y'))
+                (void)mpkg_remove_one(ctx, pkg->name);
+            else ui_line(UI_MUTED, "Cancelled; no changes");
+        } else {
+            mpkg_install_opts_t opts = {.force=false, .local_only=!net_is_connected(),
+                                        .assume_trust=false};
+            (void)mpkg_install_one(ctx, pkg, &opts);
+        }
+    }
+    ui_line(UI_MUTED, "Press a key to return");
+    (void)sys_getchar();
+}
+
+void app_depot(const char *arg) {
+    const char *filter = skip_ws(arg);
+    if (ci_eq(filter, "refresh")) {mpkg_cmd_update();return;}
+    if (ci_eq(filter, "installed")) {mpkg_cmd_installed();return;}
+    if (ci_eq(filter, "verify")) {mpkg_cmd_verify();return;}
+    if (ci_eq(filter, "help")) {
+        ui_title("Satchel Depot");
+        ui_line(UI_TEXT, "depot [search]   browse a selected BITE catalogue");
+        ui_line(UI_TEXT, "depot refresh    explicitly refresh via HTTPS");
+        ui_line(UI_TEXT, "depot installed  list installed packages");
+        ui_line(UI_TEXT, "depot verify     recheck installed packages");
+        ui_line(UI_MUTED, "Use mpkg repo URL or mpkg catalog PATH to select a source.");
+        return;
+    }
+    mpkg_ctx_t *ctx = mpkg_ctx_new();
+    if (!ctx) {ui_error("Depot", "out of memory");return;}
+    fat_file_t catalogue;
+    mpkg_catalog_path(ctx->catalog, sizeof ctx->catalog);
+    if (fat_open(ctx->catalog, &catalogue) != FAT_OK ||
+        !catalogue.size || catalogue.size >= MPKG_TEXT_BYTES ||
+        !mpkg_load_index(ctx) || ctx->index.rejected || !depot_state_read(ctx)) {
+        mpkg_ctx_free(ctx);
+        ui_error("Depot", "no valid catalogue or install state");
+        ui_line(UI_MUTED, "Use mpkg catalog PATH or depot refresh");
+        return;
+    }
+    char query[32];
+    snprintf(query, sizeof query, "%s", filter);
+    int selected = 0;
+    for (;;) {
+        ui_launcher_row_t rows[MPKG_MAX_PACKAGES];
+        size_t indices[MPKG_MAX_PACKAGES];
+        int count = 0;
+        for (size_t i = 0; i < ctx->index.count; ++i) {
+            const mpkg_package_t *pkg = &ctx->index.packages[i];
+            if (!depot_eligible(pkg) || !mpkg_package_matches(pkg, query, MPKG_KIND_MAPP)) continue;
+            mpkg_action_t action = mpkg_plan(&ctx->index, &ctx->state, pkg->name, NULL);
+            const char *tag = action == MPKG_ACTION_INSTALL ? "NEW" :
+                              action == MPKG_ACTION_UPGRADE ? "UPDATE" : "INST";
+            indices[count] = i;
+            rows[count++] = (ui_launcher_row_t){pkg->name, "+", tag};
+        }
+        if (!count) rows[0] = (ui_launcher_row_t){"No matching BITE apps", "", ""};
+        bool changed = false;
+        ui_launcher_t view = {.row=rows,.count=count?count:1,.query=query,.selected=selected,
+            .query_changed=&changed,.query_out=query,.query_capacity=sizeof query,.commands=true,
+            .title="Satchel Depot",.footer="Filter  Enter details  Esc back"};
+        int pick = ui_launcher(&view);
+        selected = view.selected;
+        if (changed) {selected=0;continue;}
+        if (pick < 0) break;
+        if (pick >= count) continue;
+        depot_detail(ctx, &ctx->index.packages[indices[pick]]);
+        /* Reload recorded state after modifying actions rather than using a
+           stale list. Fail closed if state is no longer readable. */
+        memset(&ctx->state, 0, sizeof ctx->state);
+        if (!depot_state_read(ctx)) {
+            ui_error("Depot", "install state unreadable; exiting");
+            break;
+        }
+    }
+    mpkg_ctx_free(ctx);
+    sys_clear();
+}
+
 void app_mpkg(const char *arg) {
     char cmd[APP_TOKEN_MAX];
     const char *rest = next_token(arg, cmd, sizeof cmd);
@@ -1032,6 +1231,11 @@ void app_mpkg(const char *arg) {
     (void)arg;
     ui_error("mpkg", "needs the Pico 2 W firmware (Wi-Fi + TLS)");
     ui_line(UI_MUTED, "  Build/flash PicoOS_*_pico2w.uf2 to install packages.");
+}
+
+void app_depot(const char *arg) {
+    (void)arg;
+    ui_error("Depot", "requires Pico 2 W firmware");
 }
 
 #endif /* PICO_CYW43_SUPPORTED */

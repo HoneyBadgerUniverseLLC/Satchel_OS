@@ -2419,8 +2419,8 @@ bool sys_output_captured(void) {
 #ifdef PICO_CYW43_SUPPORTED
 #define NET_COMMAND_LIST(X) \
     X("wifi", "net") X("ping", "net") X("ifconfig", "net") X("ntp", "net") X("dns", "net") \
-    X("fetch", "net") X("web", "net") X("wget", "net") X("radio", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
-    X("telnet", "net") X("mpkg", "net") \
+    X("fetch", "net") X("web", "net") X("navigator", "net") X("wget", "net") X("radio", "net") X("weather", "net") X("irc", "net") X("netstat", "net") \
+    X("telnet", "net") X("mpkg", "net") X("depot", "net") \
     X("hbdir", "net") X("hbcat", "net") X("commander2", "net") X("hblink", "net") X("hbget", "net") X("hbput", "net") \
     X("hblife", "net") X("hblifework", "net")
 #else
@@ -3382,7 +3382,7 @@ static bool _lazy_link_attempted;
 
 static bool _command_needs_link(const char *cmd) {
     static const char *const names[] = {
-        "ping", "ntp", "dns", "fetch", "web", "wget", "radio", "weather", "irc", "telnet",
+        "ping", "ntp", "dns", "fetch", "web", "navigator", "wget", "radio", "weather", "irc", "telnet",
         "hbdir", "hbcat", "commander2", "hbget", "hbput", "hblife", "hblifework", "hblink", "mpkg",
     };
     if (!cmd) return false;
@@ -3543,6 +3543,7 @@ static void dispatch_single_no_glob(char *line) {
     else if (!strcmp(line, "hblink"))     net_app_hblink(arg);
     else if (!strcmp(line, "fetch"))      net_app_fetch(arg);
     else if (!strcmp(line, "web"))        net_app_web(arg);
+    else if (!strcmp(line, "navigator"))  net_app_navigator(arg);
     else if (!strcmp(line, "wget"))       net_app_wget(arg);
     else if (!strcmp(line, "radio"))      media_radio_play(arg);
     else if (!strcmp(line, "weather"))    net_app_weather(arg);

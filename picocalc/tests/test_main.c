@@ -46,6 +46,7 @@ void test_hb_capture(void);
 void test_lcd_text(void);
 void test_tessera(void);
 void test_mpkg(void);
+void test_navigator(void);
 void test_mpkg_install(void);
 void test_theme_file(void);
 void test_ui_themes(void);
@@ -112,6 +113,7 @@ int main(void) {
     RUN(test_lcd_text);
     RUN(test_tessera);
     RUN(test_mpkg);
+    RUN(test_navigator);
     RUN(test_mpkg_install);
     RUN(test_theme_file);
     RUN(test_ui_themes);

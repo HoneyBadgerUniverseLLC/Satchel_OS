@@ -14,6 +14,7 @@
 #include "kbd.h"
 #include "credential_vault.h"
 #include "core/sha256.h"
+#include "core/navigator.h"
 #include "core/hblink_catalog.h"
 #include "core/hb_life.h"
 #include "core/wifi_scan_list.h"
@@ -856,6 +857,61 @@ void net_app_web(const char *arg) {
             sys_print("web: no supported item titles found\n");
     }
     memset(web_response, 0, (size_t)n);
+}
+
+/* Satchel Navigator builds on the existing verified HTTPS reader. Gopher
+ * is explicitly unencrypted; only text and menu requests are supported. */
+void net_app_navigator(const char *arg) {
+    if (arg && !strncmp(arg, "https://", 8)) {
+        char request[384];
+        int n = snprintf(request, sizeof request, "text %s", arg);
+        if (n > 0 && (size_t)n < sizeof request) net_app_web(request);
+        else sys_print("navigator: URL too long\n");
+        return;
+    }
+    navigator_gopher_t url;
+    if (!navigator_gopher_parse(arg, &url)) {
+        sys_print("Satchel Navigator: navigator https://HOST/PATH\n"
+                  "  navigator gopher://HOST[:PORT]/[0|1]SELECTOR\n"
+                  "HTTPS verified; Gopher unencrypted, text/menu only.\n"
+                  "Gemini is planned. No automatic link following.\n");
+        return;
+    }
+    if (!net_is_connected()) {sys_print("navigator: connect WiFi first\n");return;}
+    sys_print("Gopher: unencrypted connection; no credentials.\n");
+    uint32_t ip;
+    if (net_dns_resolve(url.host, &ip, 5000) != 0) {
+        sys_print("navigator: DNS failed\n");return;
+    }
+    net_tcp_t *conn = net_tcp_connect(ip, url.port, 5000);
+    if (!conn) {sys_print("navigator: connection failed\n");return;}
+    char request[sizeof url.selector + 2];
+    int len = snprintf(request, sizeof request, "%s\r\n", url.selector);
+    int end = -1;
+    size_t used = 0;
+    if (len > 0 && (size_t)len < sizeof request &&
+        net_tcp_send(conn, request, (size_t)len) == len) {
+        absolute_time_t deadline = make_timeout_time_ms(15000);
+        while (used < sizeof web_response - 1 &&
+               absolute_time_diff_us(get_absolute_time(), deadline) > 0) {
+            int n = net_tcp_recv_status(conn, web_response + used,
+                                        sizeof web_response - 1 - used, 500);
+            if (n == -2) continue;
+            if (n <= 0) break;
+            used += (size_t)n;
+            end = navigator_gopher_end(web_response, used);
+            if (end >= 0) break;
+            watchdog_update();
+        }
+    }
+    net_tcp_close(conn);
+    if (end < 0) sys_print("navigator: incomplete/invalid Gopher reply or 8 KiB limit\n");
+    else {
+        if (url.type == '1') sys_print("Gopher menu (type, label, selector, host, port):\n");
+        web_print_text(web_response, web_response + end, false);
+        sys_putchar('\n');
+    }
+    memset(web_response, 0, used);
 }
 
 /* HB Link uses explicit private IPv4 rooms and no persistent config. */

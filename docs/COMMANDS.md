@@ -196,7 +196,19 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `hblife` | `hblife HEXROWS`: compute a packed Life stripe locally from 3–10 hex-encoded bytes including two halo rows. |
 | `hblifework` | `hblifework HOST:PORT/h/ROOM`: request one bounded Life work unit over Wi-Fi and submit its computed result. |
 | `mpkg` / `packages` / `pkg`      | Package manager (see below)                  |
+| `depot [SEARCH]` | Satchel Depot: browse BITE apps on the selected catalogue; Enter for details and explicit install/update/remove. |
 | `netstat`                        | Show open sockets                            |
+
+### Satchel Depot (Pico 2 W)
+
+`depot [SEARCH]` opens the selected BITE catalogue without initiating a
+network connection. Enter opens details; I installs a new BITE, U updates
+an installed version, R removes after confirmation, Esc returns. Local
+artifacts can be installed offline. Existing BITE trust/compatibility and
+digest checks apply; modified or unmanaged files are not overwritten.
+`depot refresh` explicitly retrieves the configured HTTPS repository;
+`depot installed` and `depot verify` show installed package state and hashes.
+See [Satchel Depot](SATCHEL-DEPOT.md) for the submission policy.
 
 ### mpkg — package manager
 
@@ -487,3 +499,10 @@ is a text reader, not a general browser or full XML parser.
 | Command | Purpose |
 | --- | --- |
 | `web text HTTPS_URL` / `web feed HTTPS_URL` | Bounded verified HTTPS text or feed-title reader |
+| `navigator HTTPS_URL` | Satchel Navigator: verified HTTPS text, same limits as Satchel Web |
+| `navigator gopher://HOST[:PORT]/[0\|1]SELECTOR` | Explicit unencrypted Gopher text (0) or menu (1); bounded 8191-byte response, 15 s receive deadline, no automatic link following. |
+
+Gopher accepts printable selectors (including percent-encoded spaces);
+control characters, credentials, unsupported/binary item types, queries
+and URL fragments are refused. Menu items are displayed as text, not
+executed or automatically requested. Gemini is planned, not implemented.

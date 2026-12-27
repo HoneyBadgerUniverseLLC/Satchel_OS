@@ -110,6 +110,7 @@ static app_cmd_entry_t *app_table(size_t *out_count) {
         {"2048", app_2048},
         {"xmodem", app_xmodem}, {"theme", app_theme},
         {"mpkg", app_mpkg}, {"packages", app_mpkg}, {"pkg", app_mpkg},
+        {"depot", app_depot},
         {"hw", app_hw}, {"logger", app_logger}, {"workbench", app_hw},
         {"gpio", app_gpio}, {"pwm", app_pwm},
         {"i2cdetect", app_i2cdetect}, {"i2c", app_i2cdetect},

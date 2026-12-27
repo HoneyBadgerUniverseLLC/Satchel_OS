@@ -26,7 +26,7 @@ Do not plan an 8.0 or further major feature expansion. 6.0 has been released; de
 | Satchel Navigator | Wireless-only, lightweight text web, Gopher and Gemini client, with bounded parsing and storage; extend 6.x Satchel Web. No JavaScript or tracking. Clearly distinguish encrypted and unencrypted protocols. |
 | Task Scheduler | Local scheduled scripts, reminders, backups and data collection; permissions, bounded resource use and visible status, with no silent writes after SD errors. |
 | HB Workbench | Integrated project browser, source editor, language interpreter and debugger; preserve draft recovery and existing command-line workflows. Extend the 6.x editor. |
-| Package Center | Discover, install, update and remove BITE applications; validate package metadata, integrity and compatibility, with explicit confirmation and rollback. |
+| Satchel Depot | Discover, install, update and remove curated BITE applications; validate package metadata, integrity and compatibility, with explicit confirmation and rollback. Simple submission queue, maintainer review, optional isolated FTPS drop-off. |
 | Burrows Multitasking | Cooperative bounded background jobs and application switching; study memory/stack limits first. Do not promise preemptive multitasking, protected processes or desktop-class workloads. |
 | Power Manager | Battery monitoring and conservative, board-supported clock and power profiles; preserve stability and avoid interference with SD, timing-sensitive peripherals or networking. |
 | Remote Console | Opt-in, authenticated remote administration for wireless models, disabled by default; encrypted transport, no unauthenticated command execution or exposed credentials. |
@@ -52,7 +52,7 @@ Do not plan an 8.0 or further major feature expansion. 6.0 has been released; de
 
 1. HB Workbench: source-focused project browsing, editing, run/step; low-risk offline foundation.
 2. HB Link and Commander II: versioned interoperability and preview-only sync planning before any writes.
-3. Navigator and Package Center: bounded, explicitly invoked networking and verified packages; preserve offline use.
+3. Navigator and Satchel Depot: bounded, explicitly invoked networking and verified packages; preserve offline use.
 4. Task Scheduler and Burrows cooperative switching: bounded scheduling, explicit permissions and resource measurement.
 5. Power Manager and Remote Console: assess board support, authenticated opt-in networking, and hardware safety before implementation.
 
@@ -116,3 +116,29 @@ and v2 loopback integration passed. The previous Linux analysis
 failure (unbounded strcpy in the catalog parser) was corrected; full
 firmware analysis is gated by the next GitHub quality run.
 No 7.0 firmware flashed or release made.
+
+
+### Milestone 3 — Navigator and Satchel Depot, first increment
+
+Navigator wraps the existing verified HTTPS text reader and adds explicitly
+unencrypted Gopher text/menu requests with a strict URL parser, bounded
+selector, response limit and deadline. Gemini, link navigation and further
+protocol testing are pending; no automatic requests or credentials.
+
+James selected **Satchel Depot** as the app store name. Initial keyboard
+browser reuses the BITE package manager and Hub index, supports offline
+catalogue browsing, details, explicit install/update/remove, and protects
+unmanaged/modified destinations. [Submission and curation policy](SATCHEL-DEPOT.md)
+keeps third-party uploads separate from exact approved builds. No public
+store endpoint exists yet. Physical testing of this increment awaits CI.
+
+Local qualification (December 27): 14,142 host sanitizer checks, zero
+failures, complete quality suite, command coverage, formatting and all
+three firmware builds and unchanged size gates passed. Final flash/static
+RAM bytes: Pico 465,988/192,636; Pico 2 477,532/255,796; Pico 2 W
+921,256/345,768. Local clang-tidy was unavailable; GitHub build/quality
+and full static analysis remain gates. The previous Alpha passed three
+additional read-only physical reuse checks; Navigator and Depot have not
+been flashed or tested on hardware. A separate opt-in LAN-only FTPS
+prototype passed synthetic upload and rejection qualification; no public
+deployment, catalog approval or release.
