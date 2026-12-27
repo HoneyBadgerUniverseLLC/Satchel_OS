@@ -415,9 +415,11 @@ static int mpkg_install_one(mpkg_ctx_t *ctx, const mpkg_package_t *pkg,
     }
 
     char local_probe[MPKG_PATH_MAX];
-    bool will_copy = mpkg_local_artifact_path(ctx->catalog, pkg, local_probe, sizeof local_probe) &&
-                     mpkg_path_exists(local_probe) && strcmp(local_probe, path) != 0;
-    if (will_copy) ui_line(UI_TEXT, "Copying from the SD catalogue...");
+    bool local_present = mpkg_local_artifact_path(ctx->catalog, pkg, local_probe, sizeof local_probe) &&
+                         mpkg_path_exists(local_probe);
+    bool installed_copy = local_present && installed && ci_eq(local_probe, path);
+    if (local_present && strcmp(local_probe, path) != 0)
+        ui_line(UI_TEXT, "Copying from the SD catalogue...");
 
     mpkg_local_install_t local;
     mpkg_local_result_t local_result = mpkg_install_local_artifact(&local, pkg, ctx->catalog);
@@ -471,7 +473,10 @@ static int mpkg_install_one(mpkg_ctx_t *ctx, const mpkg_package_t *pkg,
                 ui_error("mpkg", "local copy does not match the catalogue");
                 return MPKG_INSTALL_FAILED;
             }
-            ui_line(UI_WARNING, "local copy did not verify; trying HTTPS");
+            if (installed_copy)
+                ui_line(UI_MUTED, "Installed copy differs; fetching catalogue version");
+            else
+                ui_line(UI_WARNING, "local copy did not verify; trying HTTPS");
         }
         if (opts->local_only) {
             ui_error("mpkg", "no local package next to the catalogue");
@@ -1103,7 +1108,16 @@ static void depot_detail(mpkg_ctx_t *ctx, const mpkg_package_t *pkg) {
     char local[MPKG_PATH_MAX];
     bool on_card = mpkg_local_artifact_path(ctx->catalog, pkg, local, sizeof local) &&
                    mpkg_path_exists(local);
-    ui_label_value("artifact", on_card ? "local SD copy" : "HTTPS repository");
+    char destination[MPKG_PATH_MAX];
+    bool installed_copy = on_card && installed &&
+                          mpkg_package_path(pkg, destination, sizeof destination) &&
+                          ci_eq(local, destination);
+    /* An online cache beside the installed BITE is not an offline copy of
+       the available upgrade. Do not advertise or validate the old file as
+       the new artifact. A separate offline catalogue still works unchanged. */
+    if (installed_copy && action != MPKG_ACTION_CURRENT) on_card = false;
+    ui_label_value("artifact", on_card ? (installed_copy ? "installed SD copy" :
+                                                        "local SD copy") : "HTTPS repository");
     if (on_card) ui_label_value("compat", mpkg_bite_status_text(mpkg_validate_bite_file(local, pkg->size)));
     if (action == MPKG_ACTION_INSTALL) ui_line(UI_ACCENT, "I Install");
     if (action == MPKG_ACTION_UPGRADE) ui_line(UI_ACCENT, "U Update");
