@@ -368,6 +368,7 @@ for the original line editor over serial or on the handheld.
 | Ctrl+Z | Undo the last edit. Press again to redo |
 | Ctrl+O | Switch insert and overwrite modes |
 | Ctrl+L | Toggle line numbers for this session |
+| Ctrl+T | Toggle syntax colors for this session |
 | Ctrl+D | Delete the character under the cursor |
 
 Use `settings set numbers off` or `settings set numbers on` to save the
@@ -375,7 +376,11 @@ line-number default. A star in the title marks unsaved changes. The cursor
 position is shown as line and column. Long lines scroll horizontally.
 Ctrl+R runs a copy of the buffer. Use `.bas` for BASIC, `.fth` or
 `.forth` for Forth, `.pil` or `.pilot` for HB PILOT and `.tc` for Tiny C.
-Other suffixes default to Tiny C. The editor writes the file only on save.
+Other suffixes default to Tiny C when run. Source colors in the full-screen
+editor are selected by suffix (BASIC, Tiny C/C headers, Forth or PILOT);
+other documents remain plain text. Coloring is a lightweight lexical aid,
+not a compiler/parser. Ctrl+T switches to plain colors and back. The editor
+writes the file only on save.
 
 In the line editor, `list` colors numbers, quoted strings, common keywords,
 PILOT command prefixes and comments. Run the buffer with `run basic`,

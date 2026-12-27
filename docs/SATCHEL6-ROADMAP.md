@@ -272,3 +272,28 @@ UF2 builds succeeded; command registry coverage passed. Linked
 text/BSS bytes: Pico 471308/192572, Pico 2 480516/255732, Pico 2 W
 911784/343652 (QA-enabled build). The prior historical size-regression
 gate has not been rebaselined. Physical SD/heap qualification remains open.
+
+## HB Editor milestone — 2026-12-26
+
+The LCD editor automatically uses theme-aware lexical colors for BASIC,
+Tiny C/C headers, Forth and PILOT source suffixes. Plain text remains
+uncolored. Ctrl+T toggles coloring for the session. The cursor cell cache
+includes its color so edits and horizontal scrolling cannot leave stale
+colors. The lexer has no allocations, does not change document content,
+and carries Tiny C block comments through vertical scrolling. It is not
+an exhaustive parser. Existing single-edit reversible undo/redo, search,
+atomic save and draft/session recovery remain unchanged. The cache adds
+800 bytes of dynamic memory (40 x 20 cells, one extra byte per cell).
+
+Host ASan/UBSan 13,998 checks (39 additional lexical checks), zero failures;
+format checks on clang-format 19 and 23 and portable clang-tidy 19 passed.
+All three normal firmware targets built. Flash/static RAM, in bytes:
+Pico 473308/192572; Pico 2 482668/255732; Pico 2 W 910520/343628.
+All physical budgets pass; unchanged historical size gate still reports
+Pico text/BSS and Pico 2 text regressions. No threshold changes. Exact
+normal Pico 2 W UF2 SHA-256:
+`1202f96ac032be3a26f0d729a665a4f11bab3f7ec663818c159d5f81cf6cf652`.
+It has not yet been flashed; manual LCD, key, scrolling, recovery and
+normal-image boot smoke remain pending. The earlier two QA-enabled
+file-app hardware passes do not qualify this new editor image. No changes
+to 5.x, no release, and no 7.x development.

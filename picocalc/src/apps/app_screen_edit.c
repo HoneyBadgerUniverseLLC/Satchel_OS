@@ -2,6 +2,7 @@
 #include "console.h"
 #include "apps/app_internal.h"
 #include "core/text_buffer.h"
+#include "core/editor_syntax.h"
 #include "core/workspace.h"
 #include "syscall.h"
 #include "ui/ui.h"
@@ -18,8 +19,9 @@ typedef struct {
     size_t top, left;
     bool tracking, owns, pending, exists, position_saved;
     size_t saved_pos;
-    bool numbers, crlf;
-    unsigned char cache[LCD_ROWS][LCD_COLS];
+    bool numbers, crlf, highlight;
+    syntax_lang_t language;
+    uint16_t cache[LCD_ROWS][LCD_COLS];
     char bytes[];
 } screen_t;
 
@@ -147,7 +149,7 @@ static int read_key(screen_t *s,bool editing) {
             console_editor_idle();
             const char *note=ui_notice();
             if(!*s->message && (note || had_notice))
-                row(s,LCD_ROWS-2,note?note:"^K Cut  ^U Paste  ^Z Undo  ^L Numbers",-1,0);
+                row(s,LCD_ROWS-2,note?note:"^K Cut ^U Paste ^Z Undo ^L # ^T Colors",-1,0);
             had_notice=note!=NULL;
         }
         if (s->tracking && s->pending && sys_time_ms()-since >= 5000u) return -2;
@@ -155,20 +157,28 @@ static int read_key(screen_t *s,bool editing) {
     }
 }
 
-static void row(screen_t *s, int y, const char *str, int cursor, int margin) {
+static void color_row(screen_t *s, int y, const char *str, int cursor, int margin,
+                      const uint8_t *roles) {
+    static const ui_role_t colors[] = {UI_TEXT, UI_ACCENT, UI_WARNING, UI_SUCCESS, UI_MUTED};
     size_t len = strlen(str);
     for (int x = 0; x < LCD_COLS; x++) {
         unsigned char c = (size_t)x < len ? (unsigned char)str[x] : ' ';
         if (c < 32 || c > 126) c = ' ';
         bool mark = x == cursor;
-        unsigned char code = c | (mark ? 128 : 0);
+        bool bar = y == 0 || y == LCD_ROWS-1;
+        ui_role_t role = bar ? UI_SELECT_TEXT : x < margin ? UI_MUTED :
+            roles ? colors[roles[x - margin]] : UI_TEXT;
+        uint16_t code = (uint16_t)(c | (mark ? 128 : 0) | ((unsigned)role << 8));
         if (s->cache[y][x] == code) continue;
         s->cache[y][x] = code;
-        bool bar = y == 0 || y == LCD_ROWS-1;
-        uint32_t fg = ui_color(bar ? UI_SELECT_TEXT : x < margin ? UI_MUTED : UI_TEXT);
+        uint32_t fg = ui_color(role);
         uint32_t bg = ui_color(bar ? UI_SELECT_BG : UI_BG);
         lcd_draw_cell(x, y, (char)c, mark ? bg : fg, mark ? fg : bg);
     }
+}
+
+static void row(screen_t *s, int y, const char *str, int cursor, int margin) {
+    color_row(s, y, str, cursor, margin, NULL);
 }
 
 static void paint(screen_t *s) {
@@ -186,12 +196,20 @@ static void paint(screen_t *s) {
              b->overwrite ? "OVR" : "INS", (unsigned)line+1, (unsigned)col+1);
     row(s, 0, buf, -1, 0);
     size_t p = 0;
-    for (size_t i = 0; i < s->top; ++i) p = text_end(b, p)+1;
+    bool block = false;
+    syntax_lang_t language = s->highlight ? s->language : SYN_PLAIN;
+    for (size_t i = 0; i < s->top; ++i) {
+        size_t end = text_end(b, p);
+        if (language == SYN_C) syntax_line(language, b->data + p, end - p, 0, NULL, 0, &block);
+        p = end + 1;
+    }
     for (int y = 1; y <= BODY; ++y) {
         size_t n = s->top+y-1;
         buf[0] = 0;
+        uint8_t roles[LCD_COLS] = {0};
         if (p <= b->len) {
             size_t end = text_end(b, p);
+            syntax_line(language, b->data + p, end - p, s->left, roles, width, &block);
             if (margin) snprintf(buf, sizeof buf, "%4u ", (unsigned)n+1);
             size_t take = end-p > s->left ? end-p-s->left : 0;
             if (take > width) take = width;
@@ -199,9 +217,9 @@ static void paint(screen_t *s) {
             buf[margin+take] = 0;
             p = end+1;
         }
-        row(s, y, buf, n == line ? margin+(int)(col-s->left) : -1, margin);
+        color_row(s, y, buf, n == line ? margin+(int)(col-s->left) : -1, margin, roles);
     }
-    row(s, LCD_ROWS-2, *s->message ? s->message : "^K Cut  ^U Paste  ^Z Undo  ^L Numbers", -1, 0);
+    row(s, LCD_ROWS-2, *s->message ? s->message : "^K Cut ^U Paste ^Z Undo ^L # ^T Colors", -1, 0);
     row(s, LCD_ROWS-1, " ^S Save ^R Run ^W Find ^X/Esc Exit", -1, 0);
 }
 
@@ -284,6 +302,11 @@ static void edit_loop(screen_t *s) {
         case 23: searching = true; s->find[0] = 0; copy_cstr(s->message, sizeof s->message, "Find: _"); break;
         case 7: if (!text_find(b, s->find)) copy_cstr(s->message, sizeof s->message, "No match"); break;
         case 12: s->numbers = !s->numbers; memset(s->cache, 0, sizeof s->cache); break;
+        case 20:
+            s->highlight = !s->highlight;
+            copy_cstr(s->message, sizeof s->message, s->highlight && s->language != SYN_PLAIN ?
+                      "Syntax colors on" : "Plain text colors");
+            break;
         case 15: b->overwrite = !b->overwrite; break;
         case 18: {
             if (b->len == 0) {
@@ -355,6 +378,8 @@ static void screen_open(const char *path, checkpoint_t *restore, size_t length) 
     if (!s) { ui_error("edit", "out of memory"); return; }
     app_make_abs(path, s->path, sizeof s->path);
     if (ci_eq(s->path, SESSION_PATH)) goto fail;
+    s->language = syntax_language(s->path);
+    s->highlight = true;
     s->tracking = session_enabled < 0 ? app_settings_get()->recovery : session_enabled != 0;
     text_buffer_t *b = &s->b;
     b->cap = APP_READ_MAX;
