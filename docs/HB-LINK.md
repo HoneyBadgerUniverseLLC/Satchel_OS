@@ -163,3 +163,56 @@ trusted LAN: HTTP is unencrypted; the room token limits casual discovery, not
 authentication. No file content, credentials, or automatic synchronization
 are part of this milestone. Pico and Pico 2 retain their serial HB Link
 capabilities; Wi-Fi catalog commands are Pico 2 W only.
+
+## Satchel/OS 7.0: v2 verified transfers and missing-file sync
+
+A separate, opt-in command enables **new-file-only** writes into one
+explicitly chosen host directory:
+
+    python3 tools/hb-link/hblink.py serve-sync ./share --bind 192.168.1.20
+
+Use a dedicated backed-up folder, substitute the actual private IPv4 address,
+and copy the printed room URL to the connected Pico 2 W:
+
+    commander2 192.168.1.20:8765/h/ROOM /SYNC
+
+The v2 limits are 64 regular files per folder and 32 KiB per file, including
+empty/binary files. Canonical 8.3 names, explicit flat directories, no
+recursion or symlinks, and refusal of unsupported files still apply.
+The older `serve-catalog` and v1 read-only preview keep their original
+limits and behavior; serial HB Link is unchanged.
+
+In Commander II, use the arrows to inspect the comparison. P pulls missing
+host files to SD, U pushes missing SD files to the host, S copies missing
+files in both directions. Enter/Esc leaves the preview unchanged. Review
+the totals, then press Y to confirm (any other key cancels). If a catalog
+changes while the preview is open or either destination would exceed 64
+entries, the plan is refused. CONFLICT entries (same name, different bytes)
+are never overwritten, renamed or deleted. Esc/Q/Ctrl-C stops between
+files; completed verified copies remain. Refresh the preview before
+retrying a canceled, failed, or interrupted operation.
+
+Wire v2: GET /h/ROOM/catalog/v2 yields HBLINK 2, canonical
+NAME SIZE SHA256 lines, and END. GET /h/ROOM/sync/v2/file/NAME/SHA256
+returns the exact previewed bytes, or fails if they changed.
+POST to the same digest-bound path with an explicit Content-Length and byte
+body creates a missing file only; the acknowledgement is OK SHA256 followed
+by LF. Firmware accepts complete HTTP 200 responses with a single matching
+Content-Length and validates length and SHA-256. It verifies downloads
+*before* exclusive FAT creation and hashes the saved file again. It
+rehashes upload sources before sending; on the host, bytes are checked,
+staged, flushed, read back and published using an exclusive hard link.
+Use a host filesystem that supports hard links. No deletes, replacement,
+or automatic rollback of completed copies. After a transport error, the
+peer may have successfully published the file before the acknowledgement
+was lost; inspect both folders and refresh. A host crash may leave a
+.hblink- temporary file; inspect/recover it manually before retrying.
+FAT power-loss atomicity is not promised; keep backups.
+
+HTTP is unencrypted and the room token is not strong authentication.
+Use a private, trusted LAN and non-sensitive data only. The host listens
+on loopback unless an explicit private IPv4 is supplied; stop with Ctrl+C.
+No service starts on the Pico, and no directory outside the chosen folder
+is intended to be shared. Do not edit either folder or remount/remove the
+SD card during a sync. These are bounded development limits, not claims of
+hardware qualification.

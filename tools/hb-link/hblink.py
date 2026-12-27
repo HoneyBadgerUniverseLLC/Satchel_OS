@@ -520,12 +520,16 @@ def main():
     cat=sub.add_parser('catalog');cat.add_argument('directory')
     srv=sub.add_parser('serve-catalog');srv.add_argument('directory')
     srv.add_argument('--bind',default='127.0.0.1');srv.add_argument('--listen-port',type=int,default=8765)
+    sync=sub.add_parser('serve-sync');sync.add_argument('directory')
+    sync.add_argument('--bind',default='127.0.0.1');sync.add_argument('--listen-port',type=int,default=8765)
     a=p.parse_args()
-    if a.action in ('catalog','serve-catalog'):
+    if a.action in ('catalog','serve-catalog','serve-sync'):
         import hblink_catalog
         try:
             if a.action=='catalog':
                 print(hblink_catalog.catalog(a.directory).decode('ascii'),end='')
+            elif a.action=='serve-sync':
+                hblink_catalog.serve_sync(a.directory,a.bind,a.listen_port)
             else:
                 hblink_catalog.serve(a.directory,a.bind,a.listen_port)
         except (OSError,ValueError) as exc:

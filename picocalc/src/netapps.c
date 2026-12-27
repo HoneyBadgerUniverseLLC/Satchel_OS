@@ -915,11 +915,71 @@ static void hb_digest(const void *buf,size_t len,uint8_t digest[32]) {
 #define HB_FILE_MAX 4096
 /* HTTP helper buffers headers as well as body before removing headers. */
 static uint8_t hb_file_data[HB_FILE_MAX+512];
-/* Versioned catalog and Commander II are deliberately metadata/read-only. */
+/* v2 uses a bounded, complete HTTP exchange. Legacy endpoints are unchanged. */
+static bool hb_send_wait(net_tcp_t *conn,const void *data,size_t len,absolute_time_t deadline) {
+    while (absolute_time_diff_us(get_absolute_time(),deadline)>0) {
+        if (net_tcp_send(conn,data,len)==(int)len) return true;
+        watchdog_update();
+        sleep_ms(10);
+    }
+    return false;
+}
+static int hb_http_v2(const _http_url_t *room,const char *path,const uint8_t *upload,
+                      size_t upload_len,char *response,size_t cap) {
+    uint32_t ip;
+    if (cap<2 || net_dns_resolve(room->host,&ip,5000)<0) return -1;
+    char request[512];
+    int n;
+    if (upload)
+        n=snprintf(request,sizeof request,"POST %s/%s HTTP/1.0\r\nHost: %s\r\n"
+                   "Content-Length: %lu\r\nConnection: close\r\n\r\n",room->path,path,
+                   room->host,(unsigned long)upload_len);
+    else
+        n=snprintf(request,sizeof request,"GET %s/%s HTTP/1.0\r\nHost: %s\r\n"
+                   "Connection: close\r\n\r\n",room->path,path,room->host);
+    if (n<0 || (size_t)n>=sizeof request) return -1;
+    net_tcp_t *conn=net_tcp_connect(ip,room->port,10000);
+    if (!conn) return -1;
+    int result=-1;
+    absolute_time_t deadline=make_timeout_time_ms(30000);
+    if (!hb_send_wait(conn,request,(size_t)n,deadline)) goto close;
+    for (size_t sent=0;sent<upload_len;) {
+        size_t chunk=upload_len-sent;
+        if (chunk>1024) chunk=1024;
+        if (!hb_send_wait(conn,upload+sent,chunk,deadline)) goto close;
+        sent+=chunk;
+    }
+    size_t got=0;
+    while (got<cap-1 && absolute_time_diff_us(get_absolute_time(),deadline)>0) {
+        n=net_tcp_recv_status(conn,response+got,cap-1-got,5000);
+        if (n==-2) continue;
+        if (n<0) break;
+        if (!n) {
+            size_t offset,length;
+            response[got]='\0';
+            if (hb_sync_http_body(response,got,&offset,&length)) {
+                memmove(response,response+offset,length+1);
+                result=(int)length;
+            }
+            break;
+        }
+        got+=(size_t)n;
+    }
+close:
+    net_tcp_close(conn);
+    return result;
+}
 static bool hb_catalog_remote(const char *base,hb_catalog_t *catalog) {
     _http_url_t room;
     if (!hb_room(base,&room) || !net_is_connected()) return false;
-    int got=hb_request(&room,"catalog/v1",(char *)hb_file_data,sizeof hb_file_data);
+    char *wire=malloc(HB_CATALOG_WIRE_CAP);
+    if (!wire) return false;
+    int got=hb_http_v2(&room,"catalog/v2",NULL,0,wire,HB_CATALOG_WIRE_CAP);
+    bool ok=got>0 && hb_catalog_parse_version(wire,(size_t)got,catalog,2);
+    free(wire);
+    if (ok) return true;
+    /* Old read-only servers still work, but cannot be used for sync. */
+    got=hb_request(&room,"catalog/v1",(char *)hb_file_data,sizeof hb_file_data);
     return got>0 && (size_t)got<sizeof hb_file_data-1 &&
            hb_catalog_parse((const char *)hb_file_data,(size_t)got,catalog);
 }
@@ -931,9 +991,9 @@ void net_app_hbcat(const char *arg) {
     hb_catalog_t *catalog=calloc(1,sizeof *catalog);
     if (!catalog) {sys_print("hbcat: out of memory\n");return;}
     if (!hb_catalog_remote(base,catalog)) {
-        sys_print("hbcat: invalid/unavailable v1 catalog\n");
+        sys_print("hbcat: invalid/unavailable catalog\n");
     } else {
-        ui_printf(UI_ACCENT,"HB Link v1: %u files (metadata only)\n",catalog->count);
+        ui_printf(UI_ACCENT,"HB Link v%u: %u files\n",catalog->version,catalog->count);
         for (unsigned i=0;i<catalog->count;++i)
             ui_printf(UI_TEXT,"%-12s %lu bytes\n",catalog->entries[i].name,
                       (unsigned long)catalog->entries[i].size);
@@ -956,7 +1016,28 @@ static void hb_catalog_collect(const char *short_name,const char *long_name,
         local->invalid=true;return;
     }
     hb_catalog_entry_t *entry=&local->catalog.entries[local->catalog.count++];
-    strcpy(entry->name,name);entry->size=size;
+    memcpy(entry->name,name,strlen(name)+1);entry->size=size;
+}
+static bool hb_local_path(const char *dir,const char *name,char *path,size_t cap) {
+    if (!*dir || *dir!='/') return false;
+    int n=snprintf(path,cap,"%s%s%s",dir,dir[strlen(dir)-1]=='/'?"":"/",name);
+    return n>0 && (size_t)n<cap;
+}
+static bool hb_local_hash(const char *path,uint32_t expected,uint8_t digest[32]) {
+    fat_file_t file;
+    if (fat_open(path,&file)!=FAT_OK || file.size!=expected) return false;
+    sha256_ctx_t hash;
+    sha256_init(&hash);
+    uint32_t left=file.size;
+    while (left) {
+        uint32_t chunk=left>HB_FILE_MAX?HB_FILE_MAX:left;
+        if (fat_read(&file,hb_file_data,chunk)!=(int32_t)chunk) return false;
+        sha256_update(&hash,hb_file_data,chunk);
+        left-=chunk;
+        watchdog_update();
+    }
+    sha256_final(&hash,digest);
+    return true;
 }
 static bool hb_catalog_local(const char *dir,hb_local_catalog_t *local) {
     if (*dir!='/' || fat_ls_ex(dir,hb_catalog_collect,local)!=FAT_OK || local->invalid)
@@ -964,16 +1045,39 @@ static bool hb_catalog_local(const char *dir,hb_local_catalog_t *local) {
     for (unsigned i=0;i<local->catalog.count;++i) {
         hb_catalog_entry_t *entry=&local->catalog.entries[i];
         char path[112];
-        int n=snprintf(path,sizeof path,"%s%s%s",dir,
-                       dir[strlen(dir)-1]=='/'?"":"/",entry->name);
-        fat_file_t file;
-        if (n<0 || (size_t)n>=sizeof path || fat_open(path,&file)!=FAT_OK ||
-            file.size!=entry->size ||
-            (file.size && fat_read(&file,hb_file_data,file.size)!=(int32_t)file.size))
-            return false;
-        hb_digest(hb_file_data,entry->size,entry->digest);
+        if (!hb_local_path(dir,entry->name,path,sizeof path) ||
+            !hb_local_hash(path,entry->size,entry->digest)) return false;
     }
     return true;
+}
+static bool hb_sync_file(const _http_url_t *room,const char *dir,
+                        const hb_catalog_entry_t *entry,bool pull,uint8_t *data,size_t cap) {
+    char path[112],suffix[104],hex[SHA256_HEX_SIZE],ack[512];
+    sha256_hex(entry->digest,hex);
+    int n=snprintf(suffix,sizeof suffix,"sync/v2/file/%s/%s",entry->name,hex);
+    if (n<0 || (size_t)n>=sizeof suffix || !hb_local_path(dir,entry->name,path,sizeof path)
+        || entry->size>HB_CATALOG_FILE_MAX) return false;
+    uint8_t digest[32];
+    fat_file_t file;
+    if (pull) {
+        int got=hb_http_v2(room,suffix,NULL,0,(char *)data,cap);
+        if (got<0 || (uint32_t)got!=entry->size) return false;
+        hb_digest(data,entry->size,digest);
+        if (memcmp(digest,entry->digest,sizeof digest)!=0) return false;
+        /* No disk writes before length and digest both agree; exclusive create
+           rejects files or directories that appeared after the preview. */
+        if (fat_create(path,data,entry->size)!=FAT_OK) return false;
+        return hb_local_hash(path,entry->size,digest) &&
+               memcmp(digest,entry->digest,sizeof digest)==0;
+    }
+    if (fat_open(path,&file)!=FAT_OK || file.size!=entry->size ||
+        (file.size && fat_read(&file,data,file.size)!=(int32_t)file.size)) return false;
+    hb_digest(data,entry->size,digest);
+    if (memcmp(digest,entry->digest,sizeof digest)!=0) return false;
+    int got=hb_http_v2(room,suffix,data,entry->size,ack,sizeof ack);
+    char expected[72];
+    n=snprintf(expected,sizeof expected,"OK %s\n",hex);
+    return n>0 && got==n && memcmp(ack,expected,(size_t)n)==0;
 }
 typedef struct {
     hb_local_catalog_t local;
@@ -984,23 +1088,27 @@ void net_app_commander2(const char *arg) {
     char base[96],dir[96],extra;
     if (!arg || sscanf(arg,"%95s %95s %c",base,dir,&extra)!=2 || *dir!='/') {
         sys_print("commander2 HOST:PORT/h/ROOM /DIR\n"
-                  "Preview only; flat folder, max 16 files of 4 KiB.\n");return;
+                  "Flat folder: up to 64 files of 32 KiB. Sync missing only.\n");return;
     }
     hb_preview_t *preview=calloc(1,sizeof *preview);
     if (!preview) {sys_print("Commander II: out of memory\n");return;}
-    if (!hb_catalog_remote(base,&preview->remote)) {
-        sys_print("Commander II: invalid/unavailable v1 catalog\n");goto done;
+    _http_url_t room;
+    uint32_t identity;
+    if (!hb_room(base,&room) || !hb_catalog_remote(base,&preview->remote)) {
+        sys_print("Commander II: invalid/unavailable catalog\n");goto done;
     }
-    if (!hb_catalog_local(dir,&preview->local)) {
+    if (fat_dir_identity(dir,&identity)!=FAT_OK || !hb_catalog_local(dir,&preview->local)) {
         sys_print("Commander II: local listing/read failed or unsupported file.\n"
-                  "Use a flat folder of at most 16 canonical 8.3 files, <=4 KiB each.\n");goto done;
+                  "Use a flat folder of at most 64 canonical 8.3 files, <=32 KiB each.\n");goto done;
     }
+    uint32_t generation=fat_generation();
     hb_catalog_t *local=&preview->local.catalog,*remote=&preview->remote;
+    hb_sync_plan_t plan=hb_catalog_plan(local,remote);
     unsigned rows=0;
     for (unsigned i=0;i<local->count;++i) {
         const hb_catalog_entry_t *entry=&local->entries[i];
         int j=hb_catalog_find(remote,entry->name);
-        const char *status=j<0?"LOCAL":hb_catalog_same(entry,&remote->entries[j])?"SAME":"DIFFERENT";
+        const char *status=j<0?"LOCAL":hb_catalog_same(entry,&remote->entries[j])?"SAME":"CONFLICT";
         snprintf(preview->rows[rows],sizeof preview->rows[rows],"%-12s %-12s %s",
                  entry->name,j<0?"-":remote->entries[j].name,status);
         ++rows;
@@ -1011,26 +1119,94 @@ void net_app_commander2(const char *arg) {
         snprintf(preview->rows[rows],sizeof preview->rows[rows],"%-12s %-12s REMOTE","-",name);
         ++rows;
     }
+    bool pull=false,push=false;
     if (rows) {
-        /* The shared menu puts its subtitle on the title line; give the
-           two-pane column headings their own row instead. */
         const unsigned visible=LCD_ROWS-3;
         unsigned first=0;
         ui_set_fullscreen(true);
-        ui_header("Commander II","Preview only");
+        ui_header("Commander II",remote->version==2?"Sync preview":"Preview only");
         ui_row(1,"LOCAL        REMOTE       STATUS",UI_MUTED);
-        ui_footer("Up/Down scroll  Enter/Esc exit");
+        ui_footer(remote->version==2?"P Pull U Push S Both  Esc exit":"Up/Down scroll  Enter/Esc exit");
         for (;;) {
             for (unsigned i=0;i<visible;++i)
                 ui_row((int)i+2,first+i<rows?preview->rows[first+i]:"",UI_TEXT);
             int ch=sys_getchar();
             if (ch=='q'||ch=='Q'||ch==0x1b||ch==0x18||ch==0x03||ch=='\r'||ch=='\n') break;
+            if (remote->version==2) {
+                if (ch=='p'||ch=='P') {pull=true;break;}
+                if (ch=='u'||ch=='U') {push=true;break;}
+                if (ch=='s'||ch=='S') {pull=push=true;break;}
+            }
             if ((ch=='k'||ch=='w'||ch==0x10||ch==0xb5) && first>0) --first;
-            if ((ch=='j'||ch=='s'||ch==0x0e||ch==0xb4) && first+visible<rows) ++first;
+            if ((ch=='j'||ch==0x0e||ch==0xb4) && first+visible<rows) ++first;
         }
         ui_set_fullscreen(false);
     } else sys_print("Commander II: both catalogs empty\n");
-    sys_print("Preview complete; no files changed.\n");
+    if (!pull && !push) {
+        sys_print("Preview complete; no files changed.\n");goto done;
+    }
+    if ((pull && local->count+plan.pull>HB_CATALOG_MAX) ||
+        (push && remote->count+plan.push>HB_CATALOG_MAX)) {
+        sys_print("Sync would exceed 64 entries on a destination; no files changed.\n");goto done;
+    }
+    unsigned total=(pull?plan.pull:0)+(push?plan.push:0);
+    ui_printf(UI_ACCENT,"Pull %u, push %u, skip %u conflicts.\n",
+              pull?plan.pull:0,push?plan.push:0,plan.conflicts);
+    if (!total) {sys_print("No missing files to sync.\n");goto done;}
+    sys_print("Create missing files only? Y confirms; any other key cancels.\n");
+    int ch=sys_getchar();
+    if (ch!='y' && ch!='Y') {sys_print("Cancelled; no files changed.\n");goto done;}
+    /* Re-read both inventories after confirmation. If either changed, don't
+       apply a stale plan. Compare counts and hashes independent of ordering. */
+    hb_preview_t *fresh=calloc(1,sizeof *fresh);
+    uint32_t current;
+    bool unchanged=fresh && fat_generation()==generation &&
+                   fat_dir_identity(dir,&current)==FAT_OK && current==identity &&
+                   hb_catalog_local(dir,&fresh->local) && hb_catalog_remote(base,&fresh->remote)
+                   && fresh->remote.version==2;
+    if (unchanged) {
+        hb_sync_plan_t a=hb_catalog_plan(local,&fresh->local.catalog);
+        hb_sync_plan_t b=hb_catalog_plan(remote,&fresh->remote);
+        unchanged=!(a.pull||a.push||a.conflicts||b.pull||b.push||b.conflicts);
+    }
+    free(fresh);
+    if (!unchanged) {sys_print("Catalog changed/unavailable; refresh preview. No files changed.\n");goto done;}
+    size_t cap=HB_CATALOG_FILE_MAX+1024;
+    uint8_t *data=malloc(cap);
+    if (!data) {sys_print("Sync: insufficient memory; no files changed.\n");goto done;}
+    unsigned completed=0;
+    kbd_suppress_held();
+    sys_print("Esc stops after the current file; verified copies remain.\n");
+    for (unsigned direction=0;direction<2;++direction) {
+        bool downloading=direction==0;
+        if ((downloading&&!pull)||(!downloading&&!push)) continue;
+        hb_catalog_t *source=downloading?remote:local,*dest=downloading?local:remote;
+        for (unsigned i=0;i<source->count;++i) {
+            hb_catalog_entry_t *entry=&source->entries[i];
+            if (hb_catalog_find(dest,entry->name)>=0) continue;
+            int key=getchar_timeout_us(0);
+            if (key==PICO_ERROR_TIMEOUT) key=kbd_getc();
+            if (key==0x1b || key==0x03 || key=='q' || key=='Q') {
+                ui_printf(UI_ACCENT,"Cancelled: %u/%u verified copies remain.\n",completed,total);
+                free(data);goto done;
+            }
+            if (fat_generation()!=generation ||
+                fat_dir_identity(dir,&current)!=FAT_OK || current!=identity ||
+                !hb_sync_file(&room,dir,entry,downloading,data,cap)) {
+                ui_printf(UI_ERROR,"Sync stopped at %s (%u/%u verified).\n",
+                          entry->name,completed,total);
+                sys_print("Check both folders; refresh preview before retrying.\n");
+                free(data);goto done;
+            }
+            generation=fat_generation();
+            ++completed;
+            ui_printf(UI_SUCCESS,"%s %s verified (%u/%u)\n",
+                      downloading?"Pulled":"Pushed",entry->name,completed,total);
+            watchdog_update();
+        }
+    }
+    free(data);
+    ui_printf(UI_SUCCESS,"Sync complete: %u verified, %u conflicts untouched.\n",completed,plan.conflicts);
 done:
     free(preview);
 }

@@ -92,3 +92,27 @@ catalog wire-format and loopback-only HTTP tests; formatting and portable
 static analysis passed. Workbench string-copy diagnostic corrected and tested.
 Full firmware static analysis remains a GitHub CI gate. No 7.0 hardware
 flashing or release has occurred.
+
+### Milestone 2 — verified sync increment
+
+HB Link catalog v2 and Commander II now support up to 64 files per explicit
+flat folder, 32 KiB per file. The opt-in host `serve-sync` service supports
+digest-bound GET and POST, exclusive host creation after staged readback,
+and the old v1 service is still read-only. Commander II provides P pull,
+U push, or S both with an explicit confirmation and refreshed plan; copies
+only missing files, verifies before creation and after local readback, skips
+conflicts, and stops on cancellation/error. Completed copies remain; never
+replace/delete, and refresh on lost acknowledgements. Limits, unencrypted
+trusted LAN, hard-link host requirement and FAT recovery are documented.
+Physical Pico 2 W acceptance is still required before declaring the milestone
+qualified on hardware.
+
+Local qualification (December 27): all three ARM builds and unchanged
+size limits passed (Pico 465,916 flash / 192,636 static RAM; Pico 2
+477,468 / 255,796; Pico 2 W 916,688 / 345,768 bytes).
+14,107 host sanitizer checks, zero failures; complete quality suite,
+formatting, command documentation/installer checks, portable analysis
+and v2 loopback integration passed. The previous Linux analysis
+failure (unbounded strcpy in the catalog parser) was corrected; full
+firmware analysis is gated by the next GitHub quality run.
+No 7.0 firmware flashed or release made.

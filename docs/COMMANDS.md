@@ -28,8 +28,8 @@ For the user-friendly tour, see [USER_GUIDE.md](USER_GUIDE.md).
 | `services` | Inspect SD, copy, reminder and network availability. Use services on or off to enable or disable job polling at editor input prompts. |
 | `bg ntp IPv4` | Start one five-second sync on connected Pico 2 W. `fg ntp` waits and `kill ntp` cancels. |
 | `hbdir HOST:PORT/h/ROOM PEER` | Show an incoming HB Link offer and its verification details. |
-| `hbcat HOST:PORT/h/ROOM` | List a read-only HB Link v1 catalog (Pico 2 W). |
-| `commander2 HOST:PORT/h/ROOM DIR` | Compare explicit local and remote folders by name, size and SHA-256; preview only (Pico 2 W). |
+| `hbcat HOST:PORT/h/ROOM` | List an HB Link v1 or v2 catalog (Pico 2 W). |
+| `commander2 HOST:PORT/h/ROOM DIR` | Compare by name, size and SHA-256; preview and confirm verified missing-file pull/push/sync with v2 (Pico 2 W). |
 | `startx` | Open Burrows Micro. Tab reopens recent apps. Esc returns to RASH. |
 | `bg cp SOURCE NEWFILE` | Queue one new SD file up to 16 KiB. Any write or remount invalidates the pending copy. |
 | `fg copy` | Follow the copy. Esc pauses, Ctrl-C cancels. |

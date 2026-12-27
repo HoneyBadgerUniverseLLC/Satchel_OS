@@ -1046,8 +1046,8 @@ static void cmd_help(const char *arg) {
         out_str("  hblife HEXROWS           Local packed Life stripe\n");
         out_str("  hbput HOST:PORT/h/ROOM TO ROOTFILE\n");
         out_str("  hbdir HOST:PORT/h/ROOM mac|gizmo\n");
-        out_str("  hbcat HOST:PORT/h/ROOM  List v1 catalog\n");
-        out_str("  commander2 HOST:PORT/h/ROOM /DIR  Read-only preview\n");
+        out_str("  hbcat HOST:PORT/h/ROOM  List HB Link catalog\n");
+        out_str("  commander2 HOST:PORT/h/ROOM /DIR  Verified missing-file sync\n");
         out_str("  hbget HOST:PORT/h/ROOM FROM ID SIZE SHA256 NEWNAME\n");
         out_str("  hblink HOST:PORT/h/ROOM PATH  Shared LAN applications\n");
         out_str("  fetch URL                HTTP GET to display\n");
