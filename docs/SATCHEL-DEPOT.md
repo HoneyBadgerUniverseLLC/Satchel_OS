@@ -94,3 +94,37 @@ login, exact synthetic ZIP upload, rejected plaintext control/data and
 overwrite/read/list/delete/rename/non-ZIP/active FTP, 8 MiB limit and
 post-failure service responsiveness. `test_depot_ftps.py` is opt-in
 against the private configuration. No firewall or public service change.
+
+## Retro information services
+
+An optional, read-only private LAN kiosk pairs a text-mode Telnet BBS
+with a Gopher directory. Both show About Depot, the approved applications
+loaded from the curated index at startup, and the submission instructions.
+There is no remote shell, login, upload, binary download, arbitrary file
+access, automatic approval or link following. Restart the kiosk explicitly
+to refresh the approved snapshot. These protocols are unencrypted; never
+send passwords or personal data through them. Submissions remain separate
+via the authenticated FTPS quarantine or GitHub.
+
+Start the standard-library-only prototype with explicit private IPv4
+interface and subnet (example address, not a public endpoint):
+
+```sh
+python3 tools/hub/depot_retro.py --bind 192.168.0.10 --subnet 192.168.0.0/24 \
+  --index tools/hub/depot-approved.json
+```
+
+Default nonprivileged ports: Telnet 2323, Gopher 7070. The Telnet menu takes
+1/2/3 or Q followed by Enter; Gopher offers fixed text selectors /about,
+/catalog and /submit. No firewall changes or public port forwarding.
+The prototype is a separate unprivileged application process, not an OS
+container or additional authentication boundary. Only trusted local
+networks are appropriate. It does not auto-start on reboot.
+
+Local qualification (December 27, 2026): both listeners on the selected
+private IPv4 address, Gopher root and text selectors, unknown/traversal and
+oversized selector rejection, Telnet menu and NVT option refusal, shell
+command refusal, bounded input and eight-client shared capacity, service
+recovery and unchanged approved index. Run the opt-in
+`tools/hub/test_depot_retro.py` against a private listener for the
+reproducible tests. FTPS remained separately available.

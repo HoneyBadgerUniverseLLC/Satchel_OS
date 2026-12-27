@@ -99,3 +99,8 @@ the empty initial catalogue is intentional. The existing gallery and
 offline catalog tools work with that index. See the
 [submission policy](../../docs/SATCHEL-DEPOT.md) for review and the optional
 private FTPS prototype. Do not automatically publish discovered candidates.
+
+The optional `depot_retro.py` prototype provides an unencrypted, read-only
+Telnet menu and Gopher directory on an explicitly selected private LAN
+interface. No shell, login, arbitrary files or uploads; separate FTPS
+quarantine remains the submission route. See the Depot documentation.
