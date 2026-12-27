@@ -196,3 +196,11 @@ explicit redirects, twelve-link bounds, malformed responses and stale
 link refusal. The temporarily faulted keyboard controller recovered;
 physical-key/LCD observation, repeated cold boots and full SD integrity
 remain separate gates. See the hardware qualification log. No release.
+
+### Alpha update — full SD check
+
+The same installed CI-verified Navigator candidate completed the full
+read-only SD file walk: 253 files and 13,357,646 bytes readable in
+97.80 seconds. Post-scan SD/keyboard/heap/handle checks were clean.
+Repeated physical cold boots and owner-observed input/display remain
+separate gates.
