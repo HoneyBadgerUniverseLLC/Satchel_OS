@@ -59,10 +59,22 @@ files, ambiguous install state and unresolved staged copies. Do not
 automatically run packages. The current backend limits a catalogue to
 16 packages and 8 KiB JSON; packages are at most 1 MiB.
 
-No curated public endpoint is provisioned by this development increment.
-A maintainer-reviewed index can be built with the existing Hub tools using
-only approved exact entries; never expose an automatically discovered
-index as the curated Depot catalogue.
+The 7.0 Alpha delivery backend is the raw HTTPS view of the maintainer's
+approved manifest on the 7.0 branch. Configure it once after verifying
+Wi-Fi, clock and CA trust:
+
+```text
+mpkg repo https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel_OS/develop/satchel-7.0/tools/hub/depot-approved.json
+depot refresh
+depot
+```
+
+This is machine delivery only, not a web storefront or submission route.
+The manifest starts empty; only James-approved exact entries belong in it.
+Use immutable commit-pinned HTTPS artifact URLs with exact sizes and
+SHA-256 values. The release-time delivery address will be documented
+separately; the Alpha branch address is not a release guarantee. Never
+expose an automatically discovered index as the curated Depot catalogue.
 
 
 ## Maintainer workflow
@@ -75,7 +87,8 @@ Keep the matching bytes, and build the optional offline catalogue with
 `tools/hub/offline_catalog.py`; it verifies the bytes against the index.
 No public web storefront or GitHub issue submission route. Verified HTTPS
 remains the invisible on-device package delivery transport; it is not a
-human entry point. No public delivery endpoint is deployed yet.
+human entry point. The development manifest above is the HTTPS delivery
+backend; the retro kiosks and submission drop-off remain LAN prototypes.
 
 The private FTPS prototype uses `tools/hub/depot_ftps.py` and the pinned
 dependencies in `tools/hub/depot-ftps-requirements.txt`. It requires an
