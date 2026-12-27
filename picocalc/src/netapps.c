@@ -859,6 +859,79 @@ void net_app_web(const char *arg) {
     memset(web_response, 0, (size_t)n);
 }
 
+/* Link state is RAM-only, bounded and replaced on every actual page request.
+   The shared response buffer is never kept alive by a link. */
+static navigator_links_t _navigator_links;
+
+typedef enum { NAV_PLAIN, NAV_GEMTEXT, NAV_GOPHER } navigator_page_t;
+
+static void navigator_number(unsigned number) {
+    char text[12];
+    snprintf(text, sizeof text, "[%u] ", number);
+    ui_print(UI_ACCENT, text);
+}
+
+static void navigator_show_page(const char *start, const char *end, navigator_page_t kind,
+                                const char *base) {
+    bool preformatted = false;
+    for (const char *p = start; p < end;) {
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        const char *last = nl ? nl : end;
+        if (last > p && last[-1] == '\r') --last;
+        size_t len = (size_t)(last - p);
+        int number = 0;
+        if (kind == NAV_GEMTEXT) {
+            if (len >= 3 && !memcmp(p, "```", 3)) preformatted = !preformatted;
+            else if (!preformatted)
+                number = navigator_link_gemtext(&_navigator_links, base, p, len);
+        } else if (kind == NAV_GOPHER)
+            number = navigator_link_gopher(&_navigator_links, p, len);
+        else number = navigator_link_plain(&_navigator_links, p, len);
+        if (number) navigator_number((unsigned)number);
+        web_print_text(p, last, false);
+        sys_putchar('\n');
+        p = nl ? nl + 1 : end;
+    }
+}
+
+static void navigator_list_links(void) {
+    if (!_navigator_links.count) {
+        sys_print("Navigator: no selectable links on this page\n");
+        return;
+    }
+    for (unsigned i = 0; i < _navigator_links.count; ++i) {
+        const navigator_link_t *link = &_navigator_links.entries[i];
+        navigator_number(i + 1);
+        sys_print(link->label);
+        sys_print("\n    ");
+        sys_print(link->target);
+        sys_putchar('\n');
+    }
+}
+
+static bool navigator_is_gemtext(const char *meta, size_t len) {
+    const char type[] = "text/gemini";
+    if (len < sizeof type - 1) return false;
+    for (size_t i = 0; i < sizeof type - 1; ++i)
+        if (tolower((unsigned char)meta[i]) != type[i]) return false;
+    return true; /* The complete supported media type was validated already. */
+}
+
+static void navigator_https(const char *arg) {
+    _http_url_t url;
+    if (!navigator_link_https(arg) || !web_url(arg, &url)) {
+        sys_print("Navigator: invalid HTTPS URL; no request sent\n");
+        return;
+    }
+    if (!net_is_connected()) {sys_print("web: connect WiFi first\n");return;}
+    int n = _http_get(&url, web_response, sizeof web_response, 20000);
+    if (n < 0) sys_print("web: verified request failed or exceeds 8191 bytes\n");
+    else if (memchr(web_response, 0, (size_t)n))
+        sys_print("web: binary response rejected\n");
+    else navigator_show_page(web_response, web_response + n, NAV_PLAIN, NULL);
+    memset(web_response, 0, sizeof web_response);
+}
+
 /* Gemini reuses the existing CA buffer and TLS transport. A separate
  * explicitly installed trust anchor permits private/self-signed capsules
  * without changing HTTPS trust or accepting a certificate automatically. */
@@ -917,15 +990,18 @@ static void navigator_gemini(const char *arg) {
                 sys_print("Gemini: binary response rejected\n");
             else {
                 if (body_len >= 3 && !memcmp(body, "\xef\xbb\xbf", 3)) body += 3;
-                web_print_text(body, web_response + n, false);
-                sys_putchar('\n');
+                navigator_show_page(body, web_response + n,
+                    navigator_is_gemtext(meta, reply.meta_len) ? NAV_GEMTEXT : NAV_PLAIN, url.uri);
             }
         } else if (reply.status == 11) {
             sys_print("Gemini: sensitive input unsupported; nothing sent\n");
         } else if (reply.status / 10 == 1) {
             sys_print("Gemini: input requested; enter an encoded query manually\n");
         } else if (reply.status / 10 == 3) {
-            sys_print("Gemini: redirect not followed; enter destination manually\n");
+            sys_print("Gemini: redirect not followed; choose destination explicitly\n");
+            char dest[NAVIGATOR_GEMINI_URI_MAX];
+            if (navigator_link_resolve(url.uri, meta, reply.meta_len, dest))
+                (void)navigator_link_add(&_navigator_links, dest, "Redirect destination", 20);
         } else if (reply.status / 10 == 6) {
             sys_print("Gemini: client certificates unsupported\n");
         }
@@ -933,26 +1009,11 @@ static void navigator_gemini(const char *arg) {
     memset(web_response, 0, sizeof web_response);
 }
 
-/* Satchel Navigator: verified HTTPS/Gemini and explicit unencrypted Gopher. */
-void net_app_navigator(const char *arg) {
-    if (arg && !strncmp(arg, "gemini://", 9)) {
-        navigator_gemini(arg);
-        return;
-    }
-    if (arg && !strncmp(arg, "https://", 8)) {
-        char request[384];
-        int n = snprintf(request, sizeof request, "text %s", arg);
-        if (n > 0 && (size_t)n < sizeof request) net_app_web(request);
-        else sys_print("navigator: URL too long\n");
-        return;
-    }
+/* Gopher text/menu transport; parsing never dispatches any child link. */
+static void navigator_gopher(const char *arg) {
     navigator_gopher_t url;
     if (!navigator_gopher_parse(arg, &url)) {
-        sys_print("Satchel Navigator: navigator https://HOST/PATH\n"
-                  "  navigator gopher://HOST[:PORT]/[0|1]SELECTOR\n"
-                  "  navigator gemini://HOST[:PORT]/PATH\n"
-                  "HTTPS/Gemini verified; Gopher unencrypted. Text only.\n"
-                  "Gemini trust: /GEMINI.CRT or /CA.CRT. No automatic links.\n");
+        sys_print("Navigator: invalid Gopher URL; no request sent\n");
         return;
     }
     if (!net_is_connected()) {sys_print("navigator: connect WiFi first\n");return;}
@@ -986,10 +1047,72 @@ void net_app_navigator(const char *arg) {
     if (end < 0) sys_print("navigator: incomplete/invalid Gopher reply or 8 KiB limit\n");
     else {
         if (url.type == '1') sys_print("Gopher menu (type, label, selector, host, port):\n");
-        web_print_text(web_response, web_response + end, false);
-        sys_putchar('\n');
+        navigator_show_page(web_response, web_response + end,
+                            url.type == '1' ? NAV_GOPHER : NAV_PLAIN, NULL);
     }
     memset(web_response, 0, used);
+}
+
+/* Explicit page navigation. Copy a selected destination before clearing the
+   old page: a failed request must not leave stale selectable links. */
+static void navigator_open(const char *arg) {
+    memset(&_navigator_links, 0, sizeof _navigator_links);
+    if (!strncmp(arg, "gemini://", 9)) navigator_gemini(arg);
+    else if (!strncmp(arg, "https://", 8)) navigator_https(arg);
+    else if (!strncmp(arg, "gopher://", 9)) navigator_gopher(arg);
+    else sys_print("Navigator: unsupported URL; no request sent\n");
+    if (_navigator_links.count)
+        sys_print("Navigator: navigator links (select) or navigator N; navigator list (targets)\n");
+}
+
+void net_app_navigator(const char *arg) {
+    if (!arg || !*arg) {
+        sys_print("Satchel Navigator: navigator https://HOST/PATH\n"
+                  "  navigator gopher://HOST[:PORT]/[0|1]SELECTOR\n"
+                  "  navigator gemini://HOST[:PORT]/PATH\n"
+                  "  navigator links | navigator list | navigator N\n"
+                  "HTTPS/Gemini verified; Gopher unencrypted. Text only.\n"
+                  "Gemini trust: /GEMINI.CRT or /CA.CRT. No automatic links.\n");
+        return;
+    }
+    if (!strcmp(arg, "list")) {
+        navigator_list_links();
+        return;
+    }
+    int number = navigator_link_number(arg);
+    bool menu = !strcmp(arg, "links");
+    if (menu) {
+        navigator_list_links();
+        if (!_navigator_links.count) return;
+        const char *items[NAVIGATOR_LINK_MAX];
+        for (unsigned i = 0; i < _navigator_links.count; ++i)
+            items[i] = _navigator_links.entries[i].label;
+        sys_print("Navigator: choose with Up/Down, Enter; Esc cancels\n");
+        int choice = ui_menu("Navigator links", "Select", items, (int)_navigator_links.count, 0);
+        if (choice < 0) {sys_print("Navigator: cancelled; no request sent\n");return;}
+        number = choice + 1;
+    }
+    if (menu || number || (*arg >= '0' && *arg <= '9')) {
+        if (number < 1 || (unsigned)number > _navigator_links.count) {
+            sys_print("Navigator: link number unavailable; no request sent\n");
+            return;
+        }
+        char dest[NAVIGATOR_GEMINI_URI_MAX];
+        const char *target = _navigator_links.entries[number - 1].target;
+        memcpy(dest, target, strlen(target) + 1);
+        sys_print("Navigator: open ");
+        sys_print(dest);
+        sys_putchar('\n');
+        if (menu) {
+            sys_print("Y opens this destination; any other key cancels.\n");
+            int key = sys_getchar();
+            if (key != 'y' && key != 'Y') {
+                sys_print("Navigator: cancelled; no request sent\n");
+                return;
+            }
+        }
+        navigator_open(dest);
+    } else navigator_open(arg);
 }
 
 /* HB Link uses explicit private IPv4 rooms and no persistent config. */

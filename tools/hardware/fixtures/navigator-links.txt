@@ -1,0 +1,4 @@
+SATCHEL_NAV_LINKS_OK
+https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel_OS/99d5c681245914a45097fe7d8b0f70cfd08a9b23/tools/hardware/fixtures/web.txt
+http://example.invalid/never
+https://example.invalid/query?no=1

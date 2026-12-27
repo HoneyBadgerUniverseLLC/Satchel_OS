@@ -194,3 +194,233 @@ static inline bool navigator_gemini_text_type(const char *meta, size_t len) {
     }
     return false;
 }
+
+/* Bounded, RAM-only link directory. Untrusted labels are display text, never
+   shell commands. Every destination is revalidated by its protocol reader. */
+#define NAVIGATOR_LINK_MAX 12
+#define NAVIGATOR_LABEL_MAX 40
+
+typedef struct {
+    char target[NAVIGATOR_GEMINI_URI_MAX];
+    char label[NAVIGATOR_LABEL_MAX];
+} navigator_link_t;
+
+typedef struct {
+    unsigned count;
+    navigator_link_t entries[NAVIGATOR_LINK_MAX];
+} navigator_links_t;
+
+static inline bool navigator_link_https(const char *uri) {
+    if (!uri || strncmp(uri, "https://", 8) || strchr(uri, '@') || strchr(uri, '?') ||
+        strchr(uri, '#'))
+        return false;
+    const char *p = uri + 8;
+    const char *host = p;
+    while ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') ||
+           *p == '.' || *p == '-')
+        ++p;
+    if (p == host || p - host >= 128) return false;
+    if (!strncmp(p, ":443", 4)) p += 4;
+    if (*p && *p != '/') return false;
+    if (strlen(p) >= 256) return false;
+    for (; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (c == '%') {
+            if (!p[1] || !p[2]) return false;
+            int a = navigator_hex(p[1]), b = navigator_hex(p[2]);
+            if (a < 0 || b < 0 || a * 16 + b < 32 || a * 16 + b == 127) return false;
+            p += 2;
+        } else if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                     strchr("-._~!$&'()*+,;=:/", c)))
+            return false;
+    }
+    return true;
+}
+
+static inline bool navigator_link_valid(const char *uri) {
+    if (!uri || strlen(uri) >= NAVIGATOR_GEMINI_URI_MAX) return false;
+    if (!strncmp(uri, "gemini://", 9)) {
+        navigator_gemini_t g;
+        return navigator_gemini_parse(uri, &g);
+    }
+    if (!strncmp(uri, "gopher://", 9)) {
+        navigator_gopher_t g;
+        return navigator_gopher_parse(uri, &g);
+    }
+    return navigator_link_https(uri);
+}
+
+/* Resolve a bounded Gemini URI reference without DNS or other side effects.
+   Relative paths and queries keep the original authority; network-path
+   references, fragments and other schemes are deliberately unsupported. */
+static inline bool navigator_link_resolve(const char *base, const char *ref, size_t len,
+                                          char out[NAVIGATOR_GEMINI_URI_MAX]) {
+    if (!ref || !out || !len || len >= NAVIGATOR_GEMINI_URI_MAX) return false;
+    char target[NAVIGATOR_GEMINI_URI_MAX];
+    for (size_t i = 0; i < len; ++i)
+        if ((unsigned char)ref[i] <= 32 || (unsigned char)ref[i] >= 127 || ref[i] == '#')
+            return false;
+    memcpy(target, ref, len);
+    target[len] = 0;
+    if (navigator_link_valid(target)) {
+        memcpy(out, target, len + 1);
+        return true;
+    }
+    if (!base || !strncmp(target, "//", 2)) return false;
+    /* A colon before the first slash/query is a scheme, not a relative path. */
+    size_t first = strcspn(target, "/?");
+    if (memchr(target, ':', first)) return false;
+    navigator_gemini_t g;
+    if (!navigator_gemini_parse(base, &g)) return false;
+    const char *path = strchr(g.uri + 9, '/');
+    if (!path) return false;
+    const char *query = strchr(path, '?');
+    const char *path_end = query ? query : g.uri + strlen(g.uri);
+    size_t prefix = (size_t)(path - g.uri);
+    size_t keep = prefix;
+    if (target[0] == '?') keep = (size_t)(path_end - g.uri);
+    else if (target[0] != '/') {
+        const char *last = path_end;
+        while (last > path && last[-1] != '/')
+            --last;
+        keep = (size_t)(last - g.uri);
+    }
+    if (keep + len >= NAVIGATOR_GEMINI_URI_MAX) return false;
+    memcpy(out, g.uri, keep);
+    memcpy(out + keep, target, len + 1);
+    /* Remove literal dot segments before the query. Preserve URI escapes
+       and the authority, and never climb above the origin root. */
+    char *p = out + prefix;
+    while (*p && *p != '?') {
+        if (*p != '/') return false;
+        size_t seg = strcspn(p + 1, "/?");
+        char *end = p + 1 + seg;
+        if (seg == 1 && p[1] == '.') {
+            if (*end == '/') memmove(p, end, strlen(end) + 1);
+            else
+                memmove(p + 1, end, strlen(end) + 1);
+        } else if (seg == 2 && p[1] == '.' && p[2] == '.') {
+            char *prev = p;
+            while (prev > out + prefix && *--prev != '/') {
+            }
+            if (*end == '/') memmove(prev, end, strlen(end) + 1);
+            else
+                memmove(prev + 1, end, strlen(end) + 1);
+            p = prev;
+        } else
+            p = end;
+        if (*p == '/' && !p[1]) break;
+    }
+    return navigator_link_valid(out);
+}
+
+static inline int navigator_link_add(navigator_links_t *links, const char *target,
+                                     const char *label, size_t label_len) {
+    if (!links || links->count >= NAVIGATOR_LINK_MAX || !navigator_link_valid(target)) return 0;
+    navigator_link_t *link = &links->entries[links->count];
+    memcpy(link->target, target, strlen(target) + 1);
+    if (!label || !label_len) {
+        label = target;
+        label_len = strlen(target);
+    }
+    size_t n = label_len < sizeof link->label - 1 ? label_len : sizeof link->label - 1;
+    for (size_t i = 0; i < n; ++i) {
+        unsigned char c = (unsigned char)label[i];
+        link->label[i] = c >= 32 && c < 127 ? (char)c : '?';
+    }
+    link->label[n] = 0;
+    return (int)++links->count;
+}
+
+/* A real Gemtext link line, not a substring embedded in arbitrary text. */
+static inline int navigator_link_gemtext(navigator_links_t *links, const char *base,
+                                         const char *line, size_t len) {
+    if (len < 3 || line[0] != '=' || line[1] != '>') return 0;
+    size_t start = 2;
+    while (start < len && (line[start] == ' ' || line[start] == '\t'))
+        ++start;
+    size_t end = start;
+    while (end < len && line[end] != ' ' && line[end] != '\t')
+        ++end;
+    size_t label = end;
+    while (label < len && (line[label] == ' ' || line[label] == '\t'))
+        ++label;
+    char target[NAVIGATOR_GEMINI_URI_MAX];
+    if (!navigator_link_resolve(base, line + start, end - start, target)) return 0;
+    return navigator_link_add(links, target, line + label, len - label);
+}
+
+/* Gopher 0/1 menu entry with exactly four fields. Encode selectors as URI
+   bytes rather than treating the server-provided selector as a URL. */
+static inline int navigator_link_gopher(navigator_links_t *links, const char *line, size_t len) {
+    if (len < 5 || (line[0] != '0' && line[0] != '1')) return 0;
+    const char *label = line + 1;
+    const char *end = line + len;
+    const char *tab1 = memchr(label, '\t', (size_t)(end - label));
+    if (!tab1) return 0;
+    const char *selector = tab1 + 1;
+    const char *tab2 = memchr(selector, '\t', (size_t)(end - selector));
+    if (!tab2) return 0;
+    const char *host = tab2 + 1;
+    const char *tab3 = memchr(host, '\t', (size_t)(end - host));
+    if (!tab3 || tab3 == host || tab3 - host >= 128 || end - tab3 < 2 || end - tab3 > 6) return 0;
+    for (const char *p = host; p < tab3; ++p)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') ||
+              *p == '.' || *p == '-'))
+            return 0;
+    for (const char *p = tab3 + 1; p < end; ++p)
+        if (*p < '0' || *p > '9') return 0;
+    char target[NAVIGATOR_GEMINI_URI_MAX];
+    size_t n = 0;
+    memcpy(target, "gopher://", 9);
+    n += 9;
+    memcpy(target + n, host, (size_t)(tab3 - host));
+    n += (size_t)(tab3 - host);
+    target[n++] = ':';
+    memcpy(target + n, tab3 + 1, (size_t)(end - tab3 - 1));
+    n += (size_t)(end - tab3 - 1);
+    target[n++] = '/';
+    target[n++] = line[0];
+    static const char hex[] = "0123456789ABCDEF";
+    for (const char *p = selector; p < tab2; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 32 || c >= 127) return 0;
+        bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                    strchr("-._~/", c);
+        if (n + (safe ? 1u : 3u) >= sizeof target) return 0;
+        if (safe) target[n++] = (char)c;
+        else {
+            target[n++] = '%';
+            target[n++] = hex[c >> 4];
+            target[n++] = hex[c & 15];
+        }
+    }
+    target[n] = 0;
+    return navigator_link_add(links, target, label, (size_t)(tab1 - label));
+}
+
+static inline int navigator_link_plain(navigator_links_t *links, const char *line, size_t len) {
+    while (len && (*line == ' ' || *line == '\t')) {
+        ++line;
+        --len;
+    }
+    while (len && (line[len - 1] == ' ' || line[len - 1] == '\t'))
+        --len;
+    char target[NAVIGATOR_GEMINI_URI_MAX];
+    if (!len || len >= sizeof target) return 0;
+    if (memchr(line, 0, len)) return 0;
+    memcpy(target, line, len);
+    target[len] = 0;
+    return navigator_link_add(links, target, NULL, 0);
+}
+
+/* Parse exact numbered selection, never accept a prefix or overflow. */
+static inline int navigator_link_number(const char *s) {
+    if (!s || !*s) return 0;
+    unsigned n = 0;
+    while (*s >= '0' && *s <= '9') {
+        n = n * 10u + (unsigned)(*s++ - '0');
+        if (n > NAVIGATOR_LINK_MAX) return 0;
+    }
+    return *s ? 0 : (int)n;
+}

@@ -178,8 +178,10 @@ certificate-verified TLS. The optional /GEMINI.CRT trust anchor replaces
 /CA.CRT only for Gemini; no automatic trust-on-first-use, redirects,
 credentials, or binary downloads. A complete authenticated TLS close is
 required and both status metadata and the 8 KiB response are bounded.
-Manual links and encoded non-sensitive queries are supported; clickable
-navigation remains pending. The physical Pico 2 W passed verified Gemini
+Numbered links, an arrow-key LCD menu, relative Gemtext paths, Gopher
+menu links and standalone text URLs are implemented; hardware qualification
+of the new navigation UI is pending. Encoded non-sensitive queries remain
+explicit. The physical Pico 2 W passed verified Gemini
 text retrieval, status handling, malformed/oversized response refusal and
 TLS truncation rejection. The temporary test trust anchor was verified
 and removed, and HTTPS/Gopher regressions passed. See the hardware

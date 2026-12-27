@@ -500,16 +500,16 @@ is a text reader, not a general browser or full XML parser.
 | --- | --- |
 | `web text HTTPS_URL` / `web feed HTTPS_URL` | Bounded verified HTTPS text or feed-title reader |
 | `navigator HTTPS_URL` | Satchel Navigator: verified HTTPS text, same limits as Satchel Web |
-| `navigator gopher://HOST[:PORT]/[0\|1]SELECTOR` | Explicit unencrypted Gopher text (0) or menu (1); bounded 8191-byte response, 15 s receive deadline, no automatic link following. |
+| `navigator gopher://HOST[:PORT]/[0\|1]SELECTOR` | Explicit unencrypted Gopher text (0) or menu (1); bounded 8191-byte response, 15 s receive deadline, selectable text/menu links. |
 
 Gopher accepts printable selectors (including percent-encoded spaces);
 control characters, credentials, unsupported/binary item types, queries
-and URL fragments are refused. Menu items are displayed as text, not
-executed or automatically requested.
+and URL fragments are refused. Text/menu entries (types 0/1) become
+selectable links; other menu types are display-only and never requested.
 
 | Command | Purpose |
 | --- | --- |
-| `navigator gemini://HOST[:PORT]/PATH` | Certificate-verified Gemini text and Gemtext, port 1965 by default, manual links and queries |
+| `navigator gemini://HOST[:PORT]/PATH` | Certificate-verified Gemini text and Gemtext, port 1965 by default, selectable links and manual encoded queries |
 
 Gemini uses TLS with hostname and certificate validity verification, and
 requires a set clock. It reads `/GEMINI.CRT` first if present, otherwise
@@ -518,10 +518,28 @@ that verifies the destination hostname. Obtain it through a trusted
 channel; self-signed certificates are not silently accepted. An invalid
 Gemini-specific trust file fails closed, not back to HTTPS trust. No
 automatic TOFU, redirects, client identities, sensitive input or uploads.
-Text is shown as plain, ASCII-safe text with link markup intact. Only
-text/gemini and text/plain are displayed; binary content is refused.
+Text is shown as ASCII-safe text. Gemtext link lines are numbered except
+inside fenced preformatted blocks. Only text/gemini and text/plain are
+displayed; binary content is refused.
 The local URI limit is 383 bytes, response limit 8191 bytes including
 the status line, META limit 1024 bytes, and TLS exchange deadline 20 s
 after DNS/connect. A TLS close notification is required to accept a
 complete response. Queries may be entered manually as URI-encoded text;
 unescaped controls, credentials and fragments are rejected.
+
+
+**Navigator link selection (7.0):** open a page, then use
+`navigator links` for the LCD menu (Up/Down, Enter, then Y after
+reviewing the full destination; Esc cancels). Use `navigator list` to
+print the label and full URL, or `navigator N` to follow numbered link N
+explicitly from the shell. The first 12 valid links are kept in RAM only;
+a new request replaces them, even if it fails. No links are followed on
+page load, cancellation or a redirect response. Valid redirect targets
+are selectable. Gemtext supports absolute URLs and same-origin relative
+paths, dot segments and encoded queries; network-path references and
+fragments are not supported. Gopher 0/1 entries preserve their selector,
+host and port. Plain text (HTTPS, Gemini and Gopher) recognizes standalone
+absolute supported URLs, not HTML anchors or arbitrary embedded URLs.
+Only supported HTTPS (port 443, no query), Gemini and Gopher text URLs
+are selectable; no HTTP downgrade, credentials, scripts or binaries.
+All selected destinations pass the same protocol reader verification.

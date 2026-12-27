@@ -111,4 +111,89 @@ void test_navigator(void) {
     CHECK(!navigator_gemini_text_type("text/geminix", 12));
     CHECK(!navigator_gemini_text_type("application/octet-stream", 24));
     CHECK(!navigator_gemini_text_type("text/html", 9));
+
+    navigator_links_t links = {0};
+    char target[NAVIGATOR_GEMINI_URI_MAX];
+    const char *base = "gemini://host:1966/a/b/page?old";
+    const struct {
+        const char *ref, *expected;
+    } refs[] = {
+        {"next", "gemini://host:1966/a/b/next"},
+        {"../next", "gemini://host:1966/a/next"},
+        {"./next", "gemini://host:1966/a/b/next"},
+        {"/root", "gemini://host:1966/root"},
+        {"?new%20q", "gemini://host:1966/a/b/page?new%20q"},
+        {"../../../root", "gemini://host:1966/root"},
+        {"../", "gemini://host:1966/a/"},
+        {"..", "gemini://host:1966/a/"},
+        {".", "gemini://host:1966/a/b/"},
+        {"/a/../b/./c?x=/../", "gemini://host:1966/b/c?x=/../"},
+        {"gemini://other/", "gemini://other/"},
+        {"https://example.org/docs", "https://example.org/docs"},
+        {"gopher://other/1", "gopher://other/1"},
+    };
+    for (size_t i = 0; i < sizeof refs / sizeof refs[0]; ++i) {
+        CHECK(navigator_link_resolve(base, refs[i].ref, strlen(refs[i].ref), target));
+        CHECK_STR_EQ(target, refs[i].expected);
+    }
+    const char *bad_refs[] = {"//other/",
+                              "http://host/",
+                              "javascript:run",
+                              "#frag",
+                              "a#frag",
+                              "gemini://u@host/",
+                              "gemini://host:0/",
+                              "https://host:80/",
+                              "https://host/path?q",
+                              "gopher://host/7search",
+                              "%00",
+                              "%0d%0a",
+                              "bad url",
+                              "x\\y",
+                              "gemini://host/\n"};
+    for (size_t i = 0; i < sizeof bad_refs / sizeof bad_refs[0]; ++i)
+        CHECK(!navigator_link_resolve(base, bad_refs[i], strlen(bad_refs[i]), target));
+    CHECK(!navigator_link_resolve(base, "a\0b", 3, target));
+    CHECK(!navigator_link_resolve(base, long_url, sizeof long_url - 1, target));
+    CHECK(!navigator_link_resolve(NULL, "relative", 8, target));
+    CHECK(navigator_link_https("https://host:443/a%20b"));
+    CHECK(!navigator_link_https("https://host:443evil/"));
+    CHECK(!navigator_link_https("https://host/%0a"));
+    CHECK(!navigator_link_https("https://host/%"));
+    CHECK(!navigator_link_https("https://host@evil/"));
+    const char line[] = "=> ../next A link";
+    CHECK_EQ(navigator_link_gemtext(&links, base, line, strlen(line)), 1);
+    CHECK_STR_EQ(links.entries[0].target, "gemini://host:1966/a/next");
+    CHECK_STR_EQ(links.entries[0].label, "A link");
+    const char unsafe[] = "=> /x spam\x1b[31m";
+    CHECK_EQ(navigator_link_gemtext(&links, base, unsafe, strlen(unsafe)), 2);
+    CHECK_STR_EQ(links.entries[1].label, "spam?[31m");
+    CHECK_EQ(navigator_link_gemtext(&links, base, "prefix => /x", 12), 0);
+    const char menu[] = "0A file\t/dir/a b%?#\thost\t7070";
+    CHECK_EQ(navigator_link_gopher(&links, menu, strlen(menu)), 3);
+    CHECK_STR_EQ(links.entries[2].target, "gopher://host:7070/0/dir/a%20b%25%3F%23");
+    CHECK(navigator_gopher_parse(links.entries[2].target, &u));
+    CHECK_STR_EQ(u.selector, "/dir/a b%?#");
+    const char *bad_menu[] = {"iInfo\t/\thost\t70",      "9Binary\t/\thost\t70",
+                              "0abc\t/\tuser@host\t70",  "1abc\t/\thost\t0",
+                              "1abc\t/\thost\t65536",    "1abc\t/\thost\t70\textra",
+                              "0abc\t/\nhost\thost\t70", "0abc\t/\t\t70",
+                              "0abc\t/\thost\t7x",       "0bad"};
+    for (size_t i = 0; i < sizeof bad_menu / sizeof bad_menu[0]; ++i)
+        CHECK_EQ(navigator_link_gopher(&links, bad_menu[i], strlen(bad_menu[i])), 0);
+    const char plain[] = "  https://site/path  ";
+    CHECK_EQ(navigator_link_plain(&links, plain, strlen(plain)), 4);
+    CHECK_STR_EQ(links.entries[3].target, "https://site/path");
+    CHECK_EQ(navigator_link_plain(&links, "go https://site/", 16), 0);
+    CHECK_EQ(navigator_link_plain(&links, "https://site/\0x", 15), 0);
+    for (unsigned i = links.count; i < NAVIGATOR_LINK_MAX; ++i)
+        CHECK_EQ(navigator_link_add(&links, "gemini://host/", NULL, 0), (int)i + 1);
+    CHECK_EQ(navigator_link_add(&links, "gemini://host/", NULL, 0), 0);
+    CHECK_EQ(links.count, NAVIGATOR_LINK_MAX);
+    CHECK_EQ(navigator_link_number("1"), 1);
+    CHECK_EQ(navigator_link_number("12"), 12);
+    CHECK_EQ(navigator_link_number("13"), 0);
+    CHECK_EQ(navigator_link_number("0"), 0);
+    CHECK_EQ(navigator_link_number("2x"), 0);
+    CHECK_EQ(navigator_link_number("99999999999999"), 0);
 }
