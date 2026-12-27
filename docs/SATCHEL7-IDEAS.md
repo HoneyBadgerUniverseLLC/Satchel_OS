@@ -228,8 +228,7 @@ the queue; the existing opt-in editor service hook also advances it.
 The earlier reminder, copy and NTP commands remain compatible.
 No arbitrary script dispatch, persistent schedules, unattended writes,
 background GPIO or suspended foreground app contexts in this increment.
-Those are separate scope and resource gates; hardware qualification is
-pending CI.
+Those are separate scope and resource gates.
 
 Local qualification: 14,427 ASan/UBSan host checks, zero failures;
 complete quality suite, portable clang-tidy, formatting, installer and
@@ -237,5 +236,11 @@ starter-pack checks passed. Apple Clang ASan stalled before main on this
 host; LLVM 23 succeeded with a local-only suppression for its new
 unused-but-set-global diagnostic in the unchanged Forth code. CI flags
 are unchanged. Local ARM toolchain lacks newlib headers/libraries;
-exact three-target builds, size gates and full static analysis await CI.
-No new firmware has been flashed or released.
+exact three-target builds, size gates and full static analysis subsequently
+passed in CI on `289702c`. The verified Pico 2 W artifact was flashed
+and passed USB-driven on-device queue limits, reminder controls, two
+cooperative background hashes, Burrows A/Task Manager controls, SD
+remount rejection and final diagnostics. Owner-observed Task Manager
+LCD/physical keys remain pending. See the
+[hardware qualification](qualification/7.0-ALPHA-HARDWARE.md).
+No release or tag; 6.x unchanged.
