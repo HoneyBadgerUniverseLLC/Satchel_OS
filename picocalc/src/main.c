@@ -2572,7 +2572,7 @@ static bool low_battery;
 
 static void cmd_power(const char *arg) {
     power_profile_t profile = app_power_profile();
-    if (arg && *arg && strcmp(arg, "status")) {
+    if (arg && *arg && strcmp(arg, "status") != 0) {
         if (!power_profile_parse(arg, &profile)) {
             out_str("usage: power [status|save|normal|off]\n");
             _last_exit = 1;
