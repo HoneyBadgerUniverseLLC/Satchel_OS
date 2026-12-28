@@ -1,4 +1,6 @@
-# HB Link applications
+# HB Link applications — legacy room protocols
+
+This page preserves the earlier specialized relay experiments and their documented limits. For current serial and Commander II usage on 7.0, use [HB Link](HB-LINK.md) and [workflows](WORKFLOWS.md). The older qualification statements below describe their historical candidates, not the stable 7.0 image.
 
 Satchel/OS participates in the optional local HB Link room hosted by a Mac.
 Use the relay documentation in the HB Link repository:
@@ -15,7 +17,7 @@ and a tic-tac-toe move with Gizmo/OS, observed from the Mac.
 The new hblink command is build-tested for Pico 2 W only; not flashed.
 Use only non-sensitive data on a trusted LAN. The room is ephemeral.
 
-## Native file exchange (development candidate)
+## Legacy native file exchange (historical candidate)
 
 The optional HB Link room now supports binary offers up to 4096 bytes:
 
@@ -50,7 +52,7 @@ No automatic background worker, firmware changes or external services.
 Compiled Pico 2 W candidate; 1700 host checks pass. Physical testing
 of these new commands remains pending.
 
-## Satchel/OS 4.0 Alpha
+## Legacy offer inspection and print queue
 
 Use `hbdir HOST:PORT/h/ROOM mac` or replace mac with gizmo to inspect the incoming offer. The relay shares one staged offer per directed peer pair. It does not expose a remote disk. A dropped connection leaves the prior local file untouched. Retry with the same ID, length and trusted digest after reconnecting. Use a new destination for each completed download.
 

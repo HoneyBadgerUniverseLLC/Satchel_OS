@@ -1,4 +1,4 @@
-# Satchel/OS Tutorial
+# Satchel/OS 7 Tutorial
 
 New to the handheld or installing for the first time? Begin with the
 [User guide](USER_GUIDE.md); this tutorial supplies additional exercises.
@@ -278,3 +278,11 @@ Once you are comfortable, the best next moves are:
 - explore the file browser, hex editor, and TesseraGrid
 - customize your startup workflow with settings
 - if using a Pico 2W, try the network tools for fetching data and syncing time
+
+## 17. Practice the 7.0 workflows
+
+- Open `hbwork /WORK`, edit and step a new BASIC program. See [programming](PROGRAMMING.md).
+- Use `commander` to copy between two fresh scratch folders and `zipdesk` to archive a copy, never replacing personal data.
+- Run `schedule after 30 Stretch break`, `schedule list` and `taskmgr`; clear finished tasks. Try `power save`, wake the display, then `power normal`.
+- On Pico 2 W with correctly provisioned Wi-Fi and trusted CA, use Navigator and Depot or an explicitly configured HB Link private share. Follow [7.0 workflows](WORKFLOWS.md), not arbitrary public examples.
+- Use [troubleshooting](TROUBLESHOOTING.md), [handbook](HANDBOOK.md) and the [command reference](COMMANDS.md) as your daily companion.

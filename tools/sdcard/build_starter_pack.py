@@ -21,20 +21,12 @@ import pathlib
 import sys
 import zipfile
 
+from build_documentation_pack import documentation_entries
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 STARTER = pathlib.Path(__file__).resolve().parent / "starter"
 
-# Documentation copied verbatim into docs/ on the card: (source, arcname).
-DOC_FILES = [
-    ("README.md", "docs/README.md"),
-    ("docs/USER_GUIDE.md", "docs/USER_GUIDE.md"),
-    ("docs/COMMANDS.md", "docs/COMMANDS.md"),
-    ("docs/QUICK_REFERENCE.md", "docs/QUICK_REFERENCE.md"),
-    ("docs/HARDWARE.md", "docs/HARDWARE.md"),
-    ("docs/TUTORIAL.md", "docs/TUTORIAL.md"),
-    ("docs/PROGRAMMING_GUIDE.md", "docs/PROGRAMMING_GUIDE.md"),
-    ("docs/INTERNET_RADIO.md", "docs/RADIO.md"),
-]
+# Maintain the same repository-shaped documentation as the standalone pack.
 
 FIXED_DATE = (2024, 1, 1, 0, 0, 0)
 
@@ -67,12 +59,13 @@ themes/  Palette files. Apply one with:   theme ocean
 
 bin/     Your own shell scripts.
 
-docs/    Offline copies of the user and hardware documentation.
+docs/    Offline user, command, hardware and technical handbook.
+START-HERE.md is the documentation index; keep the directory layout intact.
 
 First things to try
 -------------------
 
-    help                 list every command
+    help                 list command groups; palette searches command names
     home                 open the launcher
     tessera              graphical TesseraGrid laboratory
     theme ocean
@@ -84,13 +77,10 @@ Hardware workbench
     hw pins              GPIO ownership, free pins, peripheral placement
     term                 full-screen VT100 terminal on UART1 (GP4/GP5)
     i2cdetect            scan I2C0 (SDA GP8, SCL GP9)
-    gpio 5 high          drive a spare pin
-    pwm 5 1000 50        1 kHz square wave on GP5
+    Only attach compatible hardware to confirmed free pins; see hw pins.
     xmodem recv FILE     receive over USB (-p usb) or UART (-p uart1)
 
-From BASIC:  GPIO 5, 1     PWM 5, 1000, 50     GPIO READ 5
-              GR 160         PSET/LINE/CIRCLE   SOUND 440, 100
-From Forth:  1 5 gpio!     50 1000 5 pwm!      5 gpio@ .
+See docs/HARDWARE.md and docs/COMMANDS.md for safe hardware and language bindings.
 
 Writing your own app
 --------------------
@@ -107,14 +97,14 @@ source tree; see docs/PROGRAMMING_GUIDE.md.
 Packages (Pico 2 W only)
 ------------------------
 
-The Wi-Fi build includes mpkg:
+The Wi-Fi build includes Satchel Depot and mpkg:
 
-    mpkg repo https://example.org/index.json
-    mpkg update
-    mpkg list
-    mpkg install hello
+    depot
+    depot installed
+    depot verify
 
-Packages are SHA-256 verified before they are written to the card.
+See docs/SATCHEL-DEPOT.md to configure the approved repository and refresh.
+Packages are SHA-256 verified before they are written; installation does not launch them.
 
 Safety
 ------
@@ -150,13 +140,8 @@ def collect_starter_files() -> list[tuple[str, pathlib.Path]]:
 
 def build(out: pathlib.Path, version: str) -> int:
     files = collect_starter_files()
+    handbook = documentation_entries(version)
     docs: list[tuple[str, pathlib.Path]] = []
-    for source, arcname in DOC_FILES:
-        path = ROOT / source
-        if path.is_file():
-            docs.append((arcname, path))
-        else:
-            print(f"warning: {source} not found, skipped", file=sys.stderr)
 
     # Retain license texts with offline documentation, including original MIT grants.
     required = ["LICENSE", "LICENSE-MIT-LEGACY", "LICENSE-TESSERAGRID-MIT", "NOTICE-HB.md"]
@@ -185,14 +170,17 @@ def build(out: pathlib.Path, version: str) -> int:
         add_entry(zf, "README.TXT", readme_text(version).encode("utf-8"))
         for arcname, path in files:
             add_entry(zf, arcname, path.read_bytes())
+        for arcname, data in sorted(handbook.items()):
+            add_entry(zf, arcname, data)
         for arcname, path in docs:
-            add_entry(zf, arcname, path.read_bytes())
+            if arcname not in handbook:
+                add_entry(zf, arcname, path.read_bytes())
 
     size = out.stat().st_size
-    print(f"Wrote {out} ({size} bytes, {len(files) + len(docs) + 1} files)")
+    print(f"Wrote {out} ({size} bytes, {len(files) + len(set(handbook) | {arcname for arcname, _ in docs}) + 1} files)")
     for arcname, _ in files:
         print(f"  {arcname}")
-    for arcname, _ in docs:
+    for arcname in sorted(set(handbook) | {arcname for arcname, _ in docs}):
         print(f"  {arcname}")
     return 0
 

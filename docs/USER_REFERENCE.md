@@ -1,6 +1,8 @@
-# Satchel/OS User Reference
+# Satchel/OS 7 User Reference
 
 This reference describes the detailed operation of RASH (Ratel Shell) and the built-in apps. New users should begin with the [User guide](USER_GUIDE.md), which includes installation and practical walkthroughs.
+
+[Handbook](HANDBOOK.md) · [Quick Reference](QUICK_REFERENCE.md) · [7.0 workflows](WORKFLOWS.md)
 
 ## 1. What Satchel/OS Is
 
@@ -245,7 +247,7 @@ Use `recent clear` to empty the list or `settings set recent off` to clear
 and disable it. Use `settings set recent on` to enable it again. This option
 does not change the shell's separate command history.
 
-### Burrows Commander and ZIP Desk (6.0 development)
+### Burrows Commander and ZIP Desk
 
 Launch `commander` or `zipdesk` from RASH or Home. Commander uses Tab to
 switch panes, arrows/J/K to select, Enter to enter a directory, Backspace to
@@ -285,13 +287,12 @@ S creates a stored archive. B compresses multiple input files: enter the
 new archive path, then absolute source paths, and a single dot to finish.
 Duplicate basenames are refused. A extracts all entries into a new
 directory, including safe relative paths and empty directories. All member
-payloads are verified before output directory creation. The 6.0 development
+payloads are verified before output directory creation. The smaller, non-streaming
 codec is limited to 8 KiB uncompressed per file and a 12 KiB total archive;
 listing supports 4 MiB/512 entries. B creation uses basenames rather than
 walking directory trees. No encrypted, ZIP64, multipart, archive comments,
 data descriptors or symlink extraction. Output never overwrites existing
-files; an I/O failure can leave incomplete new output. No physical
-qualification yet.
+files; an I/O failure can leave incomplete new output. Native file and ZIP operations were physically tested on Pico 2 W; see [6.0 hardware evidence](qualification/6.0-FILE-APPS-HARDWARE.md) and [7.0 evidence](qualification/7.0-ALPHA-HARDWARE.md).
 
 For larger archives, ZIP Desk P compresses a single source file, T archives
 the contents of a directory recursively (including empty subdirectories),
@@ -879,6 +880,10 @@ ifconfig
 wifi disconnect
 ```
 
+### Satchel Navigator and Depot
+
+Pico 2 W supports explicit bounded HTTPS, Gopher and Gemini text requests. Use `navigator URL`, `navigator links`, `navigator list` or `navigator N`; no automatic link or redirect following. See [Navigator workflow](WORKFLOWS.md#7-connect-to-wi-fi-and-use-navigator-pico-2-w) and [commands](COMMANDS.md). Gopher is unencrypted; HTTPS/Gemini verify hostname/certificate and require correct time and CA trust. Depot uses the curated approved catalog, while mpkg supports other explicitly selected catalogs; see [Depot](SATCHEL-DEPOT.md). `depot refresh` retrieves the configured index; `depot` opens the browser, `depot installed` and `depot verify` inspect installed files. Install/update/remove are explicit; a BITE is never executed as an installation side effect. Use only trusted modules.
+
 ### Install packages with mpkg
 
 `mpkg` installs verified `.bite` modules, themes, and scripts from a
@@ -1026,7 +1031,7 @@ These smaller built-in commands are useful in scripts and day-to-day work:
 | Command | What it does |
 | --- | --- |
 | `echo TEXT` | Print text to the console |
-| `sleep N` | Pause for N seconds |
+| `sleep N` | Pause for N milliseconds |
 | `clock` | Show the current time |
 | `cal` | Show a calendar |
 | `id` | Show the current user identity |
@@ -1142,9 +1147,9 @@ block progress, and the desktop's recent-app list reopens apps rather
 than suspending their execution state. No new scheduler state survives
 reboot. Legacy background copy/NTP behavior remains unchanged.
 
-## More on 4.0
+## Burrows Micro
 
-At the RASH prompt type `startx`. Use B to browse files, H for the launcher, Tab for recent apps and Esc to return. The [4.0 test notes](release-4.0/RELEASE-NOTES.md) cover cooperative jobs, running editor buffers, media conversion, board compatibility, installation and rollback.
+At the RASH prompt type `startx`. Use B to browse files, H for the launcher, Tab for recent apps and Esc to return. Use F for Quick Launch and A for the task manager. See [7.0 workflows](WORKFLOWS.md) for cooperative jobs, running editor buffers, media and compatibility.
 
 ### Personal records (6.0)
 
@@ -1166,4 +1171,14 @@ is allowed. It does not claim or reconfigure pins. Use appropriate
 compatible test hardware; an unconnected input may give meaningless readings.
 Q, Esc or Ctrl+C cancels before output creation. On successful completion
 there is one exclusive file creation, with no overwrite and no retry on
-SD failure. This first milestone logs digital levels, not analog voltages.
+SD failure. This tool logs digital levels, not analog voltages.
+
+## 18. Satchel/OS 7 application and connectivity reference
+
+- **HB Workbench:** `hbwork [DIR]` browses a project. N creates without overwrite, E/Enter edits, V views, Esc/Q exits. Ctrl+R runs buffer, Ctrl+Q steps supported programs, Ctrl+S saves, Ctrl+X exits. See [programming](PROGRAMMING.md).
+- **Commander II:** `commander2 HOST:PORT/h/ROOM DIR` compares a selected flat SD directory with an explicitly served private LAN host folder. v2 supports verified missing-file pull, push and sync (64 files per folder, 32 KiB/file). P/U/S choose action, Y confirms, Esc cancels; conflicts never overwritten. HB Link's older catalog v1 stays read-only. See [HB Link](HB-LINK.md).
+- **Power Manager:** `power [status|save|normal|off]` selects temporary display idle profiles, reports battery, controller, fixed clock and dim/restore counters. Off disables display idle policies rather than powering down. No CPU voltage/frequency or radio/SD power changes. See [workflows](WORKFLOWS.md#6-power-manager).
+- **Authenticated Remote Console:** `rconsole https://HOST[:PORT]` on Pico 2 W, private LAN, dedicated /RCON.CRT and local consent plus masked one-use token. INFO, POWER, JOBS and STOP only. No device listener or remote RASH shell. See [Remote Console](SATCHEL7-REMOTE-CONSOLE.md).
+- **Native BITE:** the install path is checked using the version, ABI, architecture, capabilities, digest and size. No sandbox or code signatures. See [ABI](ABI.md) and [security policy](../SECURITY.md).
+
+The [7.0 workflows](WORKFLOWS.md) show use from installation through safe shutdown. Use the [release history](RELEASE-HISTORY.md) to distinguish physical results from build-only qualification.

@@ -54,12 +54,12 @@ def extract_doc_commands(text: str):
         if not line.startswith("| "):
             continue
         # Split into table cells; the first cell is index 1 (index 0 is empty).
-        parts = line.split("|")
+        parts = re.split(r"(?<!\\)\|", line, maxsplit=2)
         if len(parts) < 3:
             continue
         cell = parts[1]
         for seg in re.findall(r"`([^`]+)`", cell):
-            for piece in seg.split("/"):
+            for piece in re.split(r"\s+/\s+", seg):
                 piece = piece.strip()
                 if not piece:
                     continue

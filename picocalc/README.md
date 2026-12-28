@@ -1,6 +1,8 @@
-# Satchel/OS Firmware
+# Satchel/OS 7 Firmware
 
 This directory contains the active firmware implementation for Satchel/OS on PicoCalc-class hardware, supporting RP2040 (Pico), RP2350 (Pico 2), and RP2350 + CYW43 (Pico 2W) boards.
+
+See [the maintained handbook](../docs/HANDBOOK.md), [technical reference](../docs/TECHNICAL_REFERENCE.md) and [release evidence](../docs/RELEASE-HISTORY.md). The final release UF2s are immutable; 7.0 maintenance is bug fixes and documentation only.
 
 ## Firmware capabilities
 

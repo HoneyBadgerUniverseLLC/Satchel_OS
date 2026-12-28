@@ -31,6 +31,12 @@ SOURCES := \
 	$(SRC_DIR)/apps/app_games.c \
 	$(SRC_DIR)/core/expr.c \
 	$(SRC_DIR)/core/shell_parse.c \
+	$(SRC_DIR)/core/shell_vars.c \
+	$(SRC_DIR)/core/shell_alias.c \
+	$(SRC_DIR)/core/shell_config.c \
+	$(SRC_DIR)/core/shell_config_save.c \
+	$(SRC_DIR)/core/dmesg_ring.c \
+	$(SRC_DIR)/core/redir_capture.c \
 	$(SRC_DIR)/core/path_util.c \
 	$(SRC_DIR)/core/fatname.c \
 	$(SRC_DIR)/core/simple_re.c \

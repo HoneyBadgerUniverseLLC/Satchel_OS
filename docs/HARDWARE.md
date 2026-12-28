@@ -1,7 +1,7 @@
-# Hardware Reference
+# Hardware Reference — Satchel/OS 7
 
 This page documents the physical interfaces Satchel/OS uses on the
-Clockwork PicoCalc.
+Clockwork PicoCalc. See [7.0 release history](RELEASE-HISTORY.md) for qualification scope; only Pico 2 W has exact-release physical validation. Do not infer reserved/free pins from a generic Pico pinout; inspect `hw pins` on your own device before attaching hardware.
 
 ## Supported Boards
 
@@ -65,7 +65,7 @@ The SD driver bit-bangs the SPI0 pins; the configured nominal clock is
 
 | Pin  | Function                                                |
 |------|---------------------------------------------------------|
-| GP23 | Non-wireless Pico: power mode pin, driven HIGH. Pico W: CYW43 radio enable, managed by the SDK. |
+| GP23 | Non-wireless Pico: power mode pin, driven HIGH. Pico 2 W: CYW43 radio enable, managed by the SDK. |
 
 ## Power Consumption (rough, full-bright)
 

@@ -1,4 +1,4 @@
-# Satchel/OS Architecture
+# Satchel/OS 7 Architecture
 
 A single-image, bare-metal C11 firmware for the Clockwork PicoCalc. Current
 builds execute on Core 0; the Core 1 entry and synchronous request queue exist
@@ -478,3 +478,33 @@ to service it. A timeout resets the device.
 4. Document and changelog.
 5. If the app grows reusable pure logic, move it to `src/core/` and add
    host tests under `picocalc/tests/`.
+
+## Final 7.0 subsystem integration
+
+The exact released firmware is a single Core 0 bare-metal image. Shell
+and Burrows own the foreground application, not separate process address
+spaces. The new scheduler has six RAM-only entries (reminders and read-only
+hashes) serviced at explicit safe points, and its task manager reports their
+state. Reopening a recent app creates a new invocation. Session display
+profiles affect idle dim/wake; they neither scale CPU voltage/clock nor
+switch radio or SD power.
+
+HB Workbench reuses the file browser, full-screen source editor and
+interpreter dispatch. Native Commander/ZIP handle verified local copies
+and streaming ZIP; wireless Commander II uses HB Link v2 missing-file-only
+synchronization with collision refusal and independent digest readback.
+See [HB Link](HB-LINK.md) for wire limits and the plaintext LAN trust model.
+
+Navigator shares the bounded network readers; HTTPS and Gemini require
+certificate verification (Gemini uses /GEMINI.CRT if present, otherwise
+/CA.CRT), Gopher is plaintext. A 12-link RAM list is replaced per request;
+no automatic link or redirect following. Depot reuses the mpkg parser,
+state and staged install machinery; it never executes modules on install.
+The curated maintenance manifest is distinct from the legacy Hub indexer.
+Remote Console is a separate client-initiated private TLS transaction with
+/RCON.CRT, local approval and a short-lived pairing token; only bounded
+INFO, POWER, JOBS and STOP operations. No remote shell or public listener.
+
+See [technical reference](TECHNICAL_REFERENCE.md#19-70-subsystem-boundaries),
+[workflows](WORKFLOWS.md), [security policy](../SECURITY.md) and [release
+history](RELEASE-HISTORY.md) for exact qualification and maintained limits.

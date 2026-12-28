@@ -1,0 +1,50 @@
+SATCHEL/OS 7.0 QUICK CARD
+Honey Badger Universe LLC
+
+RASH
+  version        Show version
+  help           List shell commands
+  palette        Find commands
+  guide          Built-in help
+  dashboard      Status and shortcuts
+  startx         Burrows Micro desktop
+
+FILES
+  mount          Mount the SD card
+  ls             List files
+  pwd            Current directory
+  cd /           SD root
+  edit -f /NOTES.TXT
+                 Open a text file
+  commander      File manager
+  Back up before formatting,
+  deleting, or upgrading.
+
+PROGRAMMING
+  basic          BASIC
+  tinyc          Tiny C
+  forth          Forth
+  pilot          HB PILOT
+  Use the handbook for syntax,
+  supported features and examples.
+
+PICO 2 W NETWORKING
+  wifi           Wi-Fi controls
+  navigator      Text browser
+  mpkg           Package manager
+  Use only trusted BITE programs.
+  Remote Console requires local
+  approval and verified TLS.
+
+FIRMWARE
+  Choose the exact board UF2:
+  pico, pico2, or pico2w.
+  Verify SHA256SUMS before flashing.
+  Save your files first.
+
+MORE HELP
+  Read HANDBOOK.md on a computer
+  for the complete documentation.
+  Report repeatable bugs on GitHub.
+  Satchel/OS 7 is the final planned
+  major release; maintenance follows.

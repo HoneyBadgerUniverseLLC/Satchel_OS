@@ -5,6 +5,16 @@ Use it to find, install, update and remove native BITE applications.
 The existing Hub index format, offline catalogues and mpkg command remain
 compatible. No accounts or payments are needed to browse or install.
 
+[Handbook](HANDBOOK.md) · [Device walkthrough](WORKFLOWS.md#8-install-an-approved-application-with-satchel-depot-pico-2-w)
+
+Current status: the approved online catalog and private LAN Telnet, Gopher
+and FTPS services are operational; public entry hosting is not deployed.
+The first-party RADIX candidate was approved after exact byte/ABI, host
+and Pico 2 W qualification. Applications may change independently of the
+7.0 firmware. Discover apps through the retro kiosks or use the device
+client; no public web storefront. Existing manually installed files are
+not overwritten.
+
 ## Submitting an application
 
 Have something useful, clever or just plain fun that runs on Satchel/OS?
@@ -46,8 +56,9 @@ Depot is free to use and there is no submission fee. Keep submissions freely
 redistributable under their stated license. Give credit where it belongs,
 fix problems when you can, and keep it simple.
 
-## On-device client (7.0 development)
+## On-device client (7.0 stable)
 
+The package manager runs on Pico 2 W, including offline SD selection.
 Use `mpkg catalog /HUB/index.json` for an offline selection, or configure an
 approved HTTPS index with `mpkg repo URL` and explicitly run `depot refresh`
 after connecting to Wi-Fi and setting the clock and CA trust anchor.
@@ -59,8 +70,8 @@ files, ambiguous install state and unresolved staged copies. Do not
 automatically run packages. The current backend limits a catalogue to
 16 packages and 8 KiB JSON; packages are at most 1 MiB.
 
-The 7.0 Alpha delivery backend is the raw HTTPS view of the maintainer's
-approved manifest on the 7.0 branch. Configure it once after verifying
+The 7.0 stable delivery backend is the raw HTTPS view of the maintainer's
+approved manifest on the 7.0 maintenance branch. Configure it once after verifying
 Wi-Fi, clock and CA trust:
 
 ```text
@@ -70,25 +81,26 @@ depot
 ```
 
 This is machine delivery only, not a web storefront or submission route.
-The manifest starts empty; only James-approved exact entries belong in it.
+Only James-approved exact entries belong in the manifest.
 Use immutable commit-pinned HTTPS artifact URLs with exact sizes and
-SHA-256 values. The release-time delivery address will be documented
-separately; the Alpha branch address is not a release guarantee. Never
+SHA-256 values. The released 7.0 client uses this maintenance catalog URL; the catalog can
+change without modifying the released firmware. Never
 expose an automatically discovered index as the curated Depot catalogue.
 
 
 ## Maintainer workflow
 
-The curated source index is `tools/hub/depot-approved.json`. It starts
-empty. The Hub indexer may collect **candidates**, but its output is never
+The curated source index is `tools/hub/depot-approved.json`. The Hub indexer may collect **candidates**, but its output is never
 published automatically as Depot. Copy only the exact approved package
 entry (version, artifact URL, size, SHA-256 and provenance) after review.
 Keep the matching bytes, and build the optional offline catalogue with
 `tools/hub/offline_catalog.py`; it verifies the bytes against the index.
 No public web storefront or GitHub issue submission route. Verified HTTPS
 remains the invisible on-device package delivery transport; it is not a
-human entry point. The development manifest above is the HTTPS delivery
-backend; the retro kiosks and submission drop-off remain LAN prototypes.
+human entry point. The maintenance manifest above is the HTTPS delivery backend; the retro
+kiosks and submission drop-off remain private LAN services. A separate
+[public hosting plan](DEPOT-PUBLIC-HOST.md) preserves these entry rules;
+no public host or DNS has been provisioned yet.
 
 The private FTPS prototype uses `tools/hub/depot_ftps.py` and the pinned
 dependencies in `tools/hub/depot-ftps-requirements.txt`. It requires an

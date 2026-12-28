@@ -1,6 +1,6 @@
 # Satchel/OS Hub
 
-A package catalogue that runs on GitHub, with no server to operate.
+Legacy topic-based Hub tooling for producing candidate catalogues and optional private review galleries. This is not Satchel Depot and not an approved submission route. GitHub Pages is not configured for the official Depot; do not enable its public gallery as a storefront. See [the Depot policy](../../docs/SATCHEL-DEPOT.md).
 
 ```
 indexer.py         discover app repositories, read releases, emit index.json
@@ -11,7 +11,7 @@ template/          a starter repository that builds, screenshots, and releases
 test_hub.py        indexer, gallery, offline catalogue and C cross-check tests
 ```
 
-## How publishing works
+## How legacy topic-based candidate indexing works
 
 1. A developer creates a repository from [`template/`](template) and adds
    the **`picoos-app`** topic.
@@ -21,7 +21,7 @@ test_hub.py        indexer, gallery, offline catalogue and C cross-check tests
 3. Our scheduled workflow discovers the topic, indexes every release asset,
    and builds `index.json` plus a gallery. Deployment to Pages is optional.
 
-To publish, enable GitHub Pages with GitHub Actions as its source, then set
+For an independent fork (not official Depot), to publish a generic Hub enable GitHub Pages with GitHub Actions as its source, then set
 the repository Actions variable `ENABLE_PAGES` to `true`. The hub workflow
 publishes the catalogue and documentation together; the installer is at
 `/flasher/` relative to the site root.
@@ -91,11 +91,11 @@ capabilities, and arena budget.
 
 Existing applications tagged `mellivora-app` continue to be discovered. New applications should use `picoos-app`.
 
-### Satchel Depot (7.0 development)
+### Satchel Depot (7.0 stable)
 
 Depot is the curated BITE catalogue, separate from topic-based discovery.
 `depot-approved.json` contains only maintainer-approved exact entries;
-the empty initial catalogue is intentional. The existing gallery can be used for private reviewer previews only;
+the curated manifest is maintained separately from the legacy Hub. The existing gallery can be used for private reviewer previews only;
 offline catalog tools work with that index. Human-facing access is solely
 Telnet, Gopher and FTPS. HTTPS is the verified on-device delivery transport. See the
 [submission policy](../../docs/SATCHEL-DEPOT.md) for review and the optional

@@ -1,63 +1,62 @@
-# Quick Start
+# Quick Start — Satchel/OS 7.0.0
 
-This page gets a Clockwork PicoCalc running Satchel/OS. Use
-[INSTALL.md](INSTALL.md) for detailed setup and troubleshooting, or
-[USER_GUIDE.md](USER_GUIDE.md) for day-to-day usage.
+New to PicoCalc? This is the supported 7.0 installation path. You do not need
+a compiler. Read the [handbook](HANDBOOK.md) and [installation guide](INSTALL.md)
+for more detail.
 
-## 1. Choose a firmware image
+## 1. Identify your board and download
 
-Use the image that matches the Raspberry Pi board installed in the
-PicoCalc:
+The board inside the PicoCalc determines which UF2 you need.
 
-| Board | Firmware target | Stable release image |
+| Board | Released firmware | Wi-Fi |
 | --- | --- | --- |
-| Raspberry Pi Pico (RP2040) | `picocalc` | [v3.0.0 UF2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v3.0.0/PicoOS_v3.0.0_pico.uf2) |
-| Raspberry Pi Pico 2 (RP2350) | `pico2` | [v3.0.0 UF2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v3.0.0/PicoOS_v3.0.0_pico2.uf2) |
-| Raspberry Pi Pico 2 W (RP2350, Wi-Fi) | `pico2w` | [v3.0.0 UF2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v3.0.0/PicoOS_v3.0.0_pico2w.uf2) |
+| Pico (RP2040) | [SatchelOS_v7.0.0_pico.uf2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/SatchelOS_v7.0.0_pico.uf2) | No |
+| Pico 2 (RP2350) | [SatchelOS_v7.0.0_pico2.uf2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/SatchelOS_v7.0.0_pico2.uf2) | No |
+| Pico 2 W (RP2350) | [SatchelOS_v7.0.0_pico2w.uf2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/SatchelOS_v7.0.0_pico2w.uf2) | Yes |
 
-Pico 2 W is hardware-approved for 3.0.0; Pico and Pico 2 are build-tested only. Verify each image against SHA256SUMS before flashing.
+Do not use the original Pico W. Pico 2 W passed physical qualification; Pico
+and Pico 2 passed build, size and UF2 checks, not equivalent physical tests.
+Download [SHA256SUMS](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/SHA256SUMS)
+and compare the matching file hash before flashing. On macOS run
+`shasum -a 256 FILENAME.uf2`, on Linux `sha256sum FILENAME.uf2`, or on
+Windows PowerShell `Get-FileHash -Algorithm SHA256 FILENAME.uf2`.
 
-## 2. Flash the firmware
+## 2. Back up and flash
 
-1. Disconnect the PicoCalc from USB.
-2. Hold **BOOTSEL** while connecting the USB cable.
-3. Release **BOOTSEL** after the board's USB mass-storage drive appears.
-4. Copy the matching UF2 image to that drive.
-5. Wait for the board to reboot.
+1. Save work, back up the SD card off-device, and retain a known-good matching UF2.
+2. Disconnect USB; hold the Pico board's BOOTSEL button while connecting its data USB port.
+3. Release BOOTSEL when its removable drive appears.
+4. Copy only the matching checked UF2 to the drive, wait for the automatic reboot.
+5. Do not erase the entire flash. First-time Pico 2 W owners may need the
+   separate upstream CYW43 firmware partition; see [Wi-Fi provisioning](WIFI.md).
 
-Use a data-capable USB cable. The Pico 2 W image enables Wi-Fi and should
-only be used with a Pico 2 W board.
+## 3. Prepare storage and verify
 
-## 3. Start using the device
+Use a single FAT16/FAT32 SD filesystem. Formatting erases files; exFAT is not
+supported. If using the [optional SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-SD.zip),
+extract it separately and copy only desired files without overwriting personal
+data. The original 7.0 pack contains older manuals; prefer this current handbook.
 
-At the shell prompt, try:
+Power off before inserting or removing the card, or unmount first and wait
+for writes to finish. At the shell:
 
 ```text
-help
-dashboard
+version
+sysinfo
+kbdtest
 mount
 ls
-home
+dashboard
+startx
 ```
 
-Insert a FAT16- or FAT32-formatted microSD card before running `mount`.
-Storage-backed apps, shell history, settings, and files are unavailable
-until the card is mounted.
+Version should report 7.0.0. If storage is unavailable run `sdcheck` (read-only)
+and see [troubleshooting](TROUBLESHOOTING.md). Use Esc to leave Burrows.
+No card is required by design for the shell; cardless boot was not separately
+qualified on the exact release image.
 
-## Build from source
+## 4. Start working
 
-From the repository root, build the image for your board:
-
-```bash
-make picocalc   # Pico (RP2040)
-make pico2      # Pico 2 (RP2350)
-make pico2w     # Pico 2 W (RP2350 + Wi-Fi)
-```
-
-The first build fetches the pinned Pico SDK and its required submodules
-unless `PICO_SDK_PATH` points to an existing SDK checkout. Build outputs
-are written to `picocalc/build/`, `picocalc/build-pico2/`, and
-`picocalc/build-pico2w/`.
-
-See [INSTALL.md](INSTALL.md) for prerequisites, test commands, and build
-troubleshooting.
+Try [the User Guide](USER_GUIDE.md), [7.0 workflows](WORKFLOWS.md) and the
+[Quick Reference](QUICK_REFERENCE.md). See [INSTALL.md](INSTALL.md) for
+build instructions, rather than rebuilding just to install the release.

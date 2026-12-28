@@ -1,8 +1,8 @@
-# HB Link — live PicoCalc connectivity
+# HB Link — live PicoCalc connectivity on Satchel/OS 7
 
 HB Link is an optional local-first host companion for Satchel/OS. A PicoCalc remains a fully independent computer; neither HB Link nor HB Continuum is required. No account, network service, telemetry or automatic synchronization is involved.
 
-## Physical proof of concept — 29 November 2026
+## Historical physical proof of concept — 29 November 2026
 
 Hardware: Clockwork PicoCalc with Raspberry Pi Pico 2 (RP2350), Satchel/OS v2.7.0 hardware-review firmware, Mac host, USB-to-UART console at 115200 baud.
 
@@ -51,7 +51,7 @@ The archive command and end-to-end Continuum ingestion have not yet been physica
 
 ## Arcade and extensibility
 
-HB Tetris and HB Galaga are new graphical firmware applications on the development branch. Both compile for Pico 2; the existing 1,594 host checks pass. Physical gameplay is not yet verified. The existing SDK supports native relocatable .mapp executables and indexed graphics; the next milestone is delivering standalone games through HB Link, without reflashing.
+Historical development milestone: HB Tetris and HB Galaga were new graphical firmware applications. Both compile for Pico 2; the existing 1,594 host checks pass. Physical gameplay is not yet verified. The existing SDK supports native relocatable .mapp executables and indexed graphics; the next milestone is delivering standalone games through HB Link, without reflashing.
 
 ZMODEM, resumable transfers, standalone app deployment, cross-platform qualification, session logging and further integration are future work, not claims about the current release. Native modules are not sandboxed; install only trusted code.
 
@@ -125,7 +125,7 @@ before retry. Host filesystems without hard-link support fail closed rather
 than risk a partial destination. No background transfer or automatic sync.
 The existing small trusted-LAN relay protocol is unchanged.
 
-## Satchel/OS 7.0: catalog v1 and Commander II preview
+## Catalog v1 and Commander II read-only preview
 
 The existing serial/room-file tools remain compatible. This new optional host
 command publishes an immutable metadata snapshot from a directory **you explicitly
@@ -214,5 +214,7 @@ Use a private, trusted LAN and non-sensitive data only. The host listens
 on loopback unless an explicit private IPv4 is supplied; stop with Ctrl+C.
 No service starts on the Pico, and no directory outside the chosen folder
 is intended to be shared. Do not edit either folder or remount/remove the
-SD card during a sync. These are bounded development limits, not claims of
-hardware qualification.
+SD card during a sync. These are the released protocol limits, not unlimited transfer capability.
+Verified transfers and synchronization were physically tested on Pico 2 W;
+see [7.0 Alpha hardware evidence](qualification/7.0-ALPHA-HARDWARE.md)
+and [final qualification](release-7.0/FINAL-QUALIFICATION.md).

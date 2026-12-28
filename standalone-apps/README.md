@@ -1,6 +1,6 @@
-# Satchel/OS Ready-to-Go application collection
+# Satchel/OS standalone BITE application collection
 
-Launch Home or type the app's short name. All applications work offline.
+When a compatible app has been installed, launch Home or type its short name. All standalone applications work offline. They are separate native modules, not built into the 7.0 release UF2. Install only trusted, qualified builds. See [Satchel Depot](../docs/SATCHEL-DEPOT.md) and [SDK](../tools/sdk/README.md).
 
 | Application | Purpose | Controls |
 |---|---|---|
@@ -27,15 +27,14 @@ the rest of the native command set. No legacy starter demos are included.
 
 Trial qualification: the original six standalone applications compiled against the
 unmodified ABI; functional scripted host tests under ASan/UBSan passed; each
-BITE image is below the 16 KiB module arena. Physical keyboard, LCD and BITE
-loader acceptance remains required before commercial distribution.
+BITE image is below the 16 KiB module arena. Physical keyboard, LCD and BITE loader acceptance is required for approving exact new builds. RADIX 1.0.0 is separately qualified and approved for Depot; see [provenance](../tools/hub/depot-packages/RADIX.md). This does not qualify every other standalone build.
 
 ## License
 Copyright 2026 Honey Badger Universe LLC. All applications are GPL-3.0-only; see LICENSE. The external SDK and ABI retain MIT.
 
 Workshop Desk uses whole positive inputs, rounds ratios to three decimals and RPM to a whole number. Calculations are mathematical only, not operating recommendations. The 6.0 app is not hardware qualified.
 
-## 6.0 file app development
+## Legacy standalone file app prototypes
 
 Build all nine BITE modules with
 `sh standalone-apps/build-apps.sh tools/sdk /path/to/output`.
@@ -62,7 +61,7 @@ keyboard, LCD, SD and native loader qualification remains pending. No firmware
 changes are required by this milestone. Safe exclusive creation and verified
 streaming copy/extraction will require additional design and tests.
 
-## Native 6.0 file applications
+## Native firmware file applications (6.0 onward)
 
 The firmware commands `commander` and `zipdesk` (also Home launcher entries)
 now provide the writable versions. Space marks up to 32 Commander items,

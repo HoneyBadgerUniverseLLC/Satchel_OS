@@ -2,8 +2,10 @@
 
 ## Supported Versions
 
-The current `main` branch and latest published release are supported with
-security fixes. Older releases may not receive backported fixes.
+The current released major line is 7.0. Security and maintenance fixes belong
+on `develop/satchel-7.0`; the immutable 7.0.0 release tag is retained. The
+main branch is the landing page and older source, not the active 7.0 source.
+6.x remains bug-fix-only; older versions may not receive backports.
 
 ## Scope
 
@@ -24,8 +26,9 @@ memory-management unit, so there is no process isolation:
 - **Native `.bite` modules run with the same privileges as the firmware.**
   The loader's header, relocation, and size validation is defense-in-depth
   against malformed files, not a sandbox, and provides no memory isolation.
-  The home-screen launcher and `mpkg install` both execute native modules,
-  so only run applications from sources you trust. See
+  The home-screen launcher can execute native modules. `mpkg install` and
+  Depot verify and store a module without running it; subsequent launch is
+  a separate action. Only install and run applications from sources you trust. See
   [`docs/ABI.md`](docs/ABI.md) §13.
 - **BASIC, Tiny C, and Forth are interpreted**, not native. Their parsers
   bound token, line, stack, and program sizes, but they are not security
@@ -46,6 +49,24 @@ Saved networks use AES-256-GCM authenticated encryption in onboard flash, with t
 requests require a user-provided CA certificate at `/CA.CRT`, a valid device
 clock, and certificate/hostname verification. The firmware does not provide
 a certificate-validation bypass.
+
+## Satchel/OS 7 connectivity
+
+- Navigator HTTPS and Gemini require certificate/hostname verification and
+  correct time; /GEMINI.CRT if present is separate from normal /CA.CRT and
+  invalid trust does not silently fall back. Gopher and Telnet are plaintext.
+  Do not send credentials or private data through them.
+- HB Link wireless v2 verifies bytes/digests but uses unencrypted HTTP; room
+  IDs are not strong authentication. Use explicitly selected private LAN
+  shares and non-sensitive data only. No public forwarding.
+- Remote Console is a locally approved short-lived diagnostic TLS session
+  with dedicated /RCON.CRT and masked one-session token; no device listener,
+  remote RASH shell, arbitrary operations or persistent credentials.
+- Depot uses a curated approved manifest and immutable artifact URLs with
+  exact digests; no signing or sandbox. FTPS submissions are authenticated,
+  TLS-protected and quarantined, never auto-extracted, executed or published.
+  The current retro services are private LAN only; no public deployment
+  should bypass that restriction. See [Depot policy](docs/SATCHEL-DEPOT.md).
 
 ## Reporting a Vulnerability
 

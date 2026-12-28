@@ -4,9 +4,21 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
-## [Unreleased] — 7.0 development
+## [Unreleased] — 7.0 maintenance
+
+- Current handbook, corrected installation and complete offline documentation supplement.
+- First-party RADIX 1.0.0 separately qualified and approved through Satchel Depot; no firmware change.
+
+## [7.0.0] - 2026-12-27
 
 - HB Workbench source-focused project browser and single-step debugging from the full-screen editor.
+- Burrows Commander II and HB Link v2 verified missing-file transfers, larger inventories, explicit synchronization and collision protection.
+- Satchel Navigator bounded HTTPS, Gopher and Gemini text browsing with explicit keyboard link navigation.
+- Satchel Depot curated BITE package browser, explicit verified installation/update/removal and approved HTTPS delivery. Retro human-facing services remain private LAN prototypes at release.
+- Task Scheduler and Burrows cooperative activity: RAM-only reminders and read-only file hashes, pause/resume/cancel and task manager.
+- Session-only Power Manager display policies, controller/battery/fixed-clock diagnostics.
+- Authenticated Remote Console: locally approved short-lived TLS sessions, read-only diagnostics and dedicated CA, no remote shell.
+- Exact Pico 2 W image Alpha/Beta qualified; all three boards passed build/size/UF2 checks, physical results only for Pico 2 W. See [7.0 release notes](release-7.0/FINAL-RELEASE-NOTES.md) and [release history](RELEASE-HISTORY.md). Final planned major version; subsequent work is maintenance.
 
 ## [6.0.0] - 2026-12-26
 

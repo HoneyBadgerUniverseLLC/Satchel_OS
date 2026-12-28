@@ -1,9 +1,9 @@
-# Radio — Satchel/OS 5 development
+# Internet Radio — Satchel/OS 7
 
 On a Pico 2 W, enter `radio` at the shell. The 320×320 radio face opens
 without requiring Wi-Fi. Choose a station and press Enter or Space. If necessary,
 Radio attempts the saved Wi-Fi network; if unavailable, return to the shell and
-use the Wi-Fi setup commands. The Offline demo entry requires the bundled
+use the Wi-Fi setup commands. The Offline demo entry requires a compatible local
 `/MUSIC/RADIO.MP3` file, not Wi-Fi.
 
 | Key | Action |
@@ -40,5 +40,5 @@ streams using A or import your own station list. Respect provider terms and cont
 rights; the software provides a generic tuner, not a streaming service.
 The offline demo and two included music tracks are the public-domain Open Goldberg Variations recordings by Kimiko Ishizaka (CC0-1.0). See MUSIC/RADIO.TXT and licenses/MEDIA-PROVENANCE.json.
 
-The development UF2 and SD fixture must pass emulator qualification and the
+For subsequent radio changes, the candidate UF2 and SD fixture should pass emulator qualification and the
 release budget review before any new physical flash.
