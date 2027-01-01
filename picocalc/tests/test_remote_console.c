@@ -55,6 +55,9 @@ void test_remote_console(void) {
     const char *token = "0123456789abcdef0123456789abcdef";
     CHECK(rcon_token_valid(token));
     CHECK(!rcon_token_valid("0123"));
+    CHECK(!rcon_token_valid(NULL));
+    CHECK(!rcon_token_valid(""));
+    CHECK(!rcon_token_valid("0123456789abcdef0123456789abcde"));
     CHECK(!rcon_token_valid("0123456789abcdef0123456789abcdeX"));
     CHECK(!rcon_token_valid("0123456789abcdef0123456789abcdef0"));
     char request[RCON_REQUEST_MAX];

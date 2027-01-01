@@ -28,7 +28,8 @@
 #endif
 #endif
 #ifdef LIFECYCLE_ASAN
-#include <sanitizer/allocator_interface.h>
+/* GCC libasan exports this API even where the Clang header is absent. */
+extern size_t __sanitizer_get_current_allocated_bytes(void);
 #endif
 
 #define LIFECYCLE_CYCLES 25

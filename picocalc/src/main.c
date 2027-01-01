@@ -1,6 +1,13 @@
 #include "core/jobs.h"
 #include "console.h"
 #include "core/textutil.h"
+#include "core/shell_vars.h"
+#include "core/shell_alias.h"
+#include "core/shell_config.h"
+#include "core/shell_config_save.h"
+#include "core/dmesg_ring.h"
+#include "core/redir_capture.h"
+#include "core/tab_render.h"
 /*
  * main.c — Mellivora OS PicoCalc runtime
  *
@@ -129,9 +136,7 @@ static void rm_recurse(const char *path);
 static bool _lcd_ready = false;
 
 /* Forward declarations for output redirection */
-static bool   _redir_overflow;
-static bool   _redir_active;
-static void   redir_char(char c);
+static redir_capture_t _redir;
 
 static void out_char(char c) {
     if (sys_output_capture_char(c)) return;
@@ -170,54 +175,21 @@ static void out_fmt(const char *fmt, ...) {
 static char _cwd[CWD_MAX] = "/";
 static bool _fat_mounted  = false;
 
-typedef struct {
-    bool used;
-    char name[ALIAS_NAME_SZ];
-    char value[ALIAS_VALUE_SZ];
-} alias_entry_t;
-
-static alias_entry_t _aliases[ALIAS_MAX];
+static shell_vars_t _aliases;
 
 /* Shell variables — set NAME=VALUE; expanded as $NAME or ${NAME} */
-#define VAR_MAX 16
-typedef struct {
-    bool used;
-    char name[ALIAS_NAME_SZ];
-    char value[ALIAS_VALUE_SZ];
-} var_entry_t;
-static var_entry_t _vars[VAR_MAX];
+static shell_vars_t _vars;
 
 static const char *var_lookup(const char *name) {
-    for (int i = 0; i < VAR_MAX; i++) {
-        if (_vars[i].used && strcmp(_vars[i].name, name) == 0)
-            return _vars[i].value;
-    }
-    return NULL;
+    return shell_vars_lookup(&_vars, name);
 }
 
 static bool var_set(const char *name, const char *value) {
-    if (!name || !*name) return false;
-    int slot = -1, free_slot = -1;
-    for (int i = 0; i < VAR_MAX; i++) {
-        if (_vars[i].used && strcmp(_vars[i].name, name) == 0) { slot = i; break; }
-        if (!_vars[i].used && free_slot < 0) free_slot = i;
-    }
-    if (slot < 0) slot = free_slot;
-    if (slot < 0) return false;
-    _vars[slot].used = true;
-    copy_cstr(_vars[slot].name, sizeof _vars[slot].name, name);
-    copy_cstr(_vars[slot].value, sizeof _vars[slot].value, value ? value : "");
-    return true;
+    return shell_vars_set(&_vars, name, value);
 }
 
 static bool var_unset(const char *name) {
-    for (int i = 0; i < VAR_MAX; i++) {
-        if (_vars[i].used && strcmp(_vars[i].name, name) == 0) {
-            _vars[i].used = false;
-            return true;
-        }
-    }
-    return false;
+    return shell_vars_unset(&_vars, name);
 }
 
 static const char *var_lookup_cb(void *ctx, const char *name) {
@@ -471,7 +443,7 @@ static void hist_load(void) {
 static int alias_find_slot(const char *name) {
     if (!name || !*name) return -1;
     for (int i = 0; i < ALIAS_MAX; i++) {
-        if (_aliases[i].used && strcmp(_aliases[i].name, name) == 0) return i;
+        if (_aliases.entries[i].used && strcmp(_aliases.entries[i].name, name) == 0) return i;
     }
     return -1;
 }
@@ -486,18 +458,10 @@ static bool alias_valid_name(const char *name) {
 
 static bool alias_save(void) {
     if (!_fat_mounted) return false;
-
     char buf[2560];
-    int pos = 0;
-    for (int i = 0; i < ALIAS_MAX; i++) {
-        if (!_aliases[i].used) continue;
-        int wrote = snprintf(buf + pos, sizeof buf - (size_t)pos,
-                             "%s=%s\n", _aliases[i].name, _aliases[i].value);
-        if (wrote < 0 || wrote >= (int)(sizeof buf - (size_t)pos)) return false;
-        pos += wrote;
-    }
-
-    return sys_fwrite(ALIAS_FILE, buf, (uint32_t)pos) >= 0;
+    size_t len;
+    if (!shell_config_save(&_aliases, buf, sizeof buf, &len)) return false;
+    return sys_fwrite(ALIAS_FILE, buf, (uint32_t)len) >= 0;
 }
 
 static bool alias_set_entry(const char *name, const char *value, bool persist, bool verbose) {
@@ -509,7 +473,7 @@ static bool alias_set_entry(const char *name, const char *value, bool persist, b
     int slot = alias_find_slot(name);
     if (slot < 0) {
         for (int i = 0; i < ALIAS_MAX; i++) {
-            if (!_aliases[i].used) {
+            if (!_aliases.entries[i].used) {
                 slot = i;
                 break;
             }
@@ -521,20 +485,20 @@ static bool alias_set_entry(const char *name, const char *value, bool persist, b
         return false;
     }
 
-    _aliases[slot].used = true;
-    copy_cstr(_aliases[slot].name, sizeof _aliases[slot].name, name);
-    copy_cstr(_aliases[slot].value, sizeof _aliases[slot].value, value ? value : "");
+    _aliases.entries[slot].used = true;
+    copy_cstr(_aliases.entries[slot].name, sizeof _aliases.entries[slot].name, name);
+    copy_cstr(_aliases.entries[slot].value, sizeof _aliases.entries[slot].value, value ? value : "");
 
     if (persist && _fat_mounted && !alias_save() && verbose) {
         out_str("alias: warning: could not save aliases\n");
     }
 
-    if (verbose) out_fmt("alias %s='%s'\n", _aliases[slot].name, _aliases[slot].value);
+    if (verbose) out_fmt("alias %s='%s'\n", _aliases.entries[slot].name, _aliases.entries[slot].value);
     return true;
 }
 
 static void alias_load(void) {
-    memset(_aliases, 0, sizeof _aliases);
+    memset(&_aliases, 0, sizeof _aliases);
     if (!_fat_mounted) return;
 
     char buf[1024];
@@ -544,32 +508,17 @@ static void alias_load(void) {
 
     char *saveptr = NULL;
     for (char *line = strtok_r(buf, "\n", &saveptr); line; line = strtok_r(NULL, "\n", &saveptr)) {
-        trim_right(line);
-        char *s = skip_spaces(line);
-        if (!s || !*s || *s == '#') continue;
-
-        char *eq = strchr(s, '=');
-        if (!eq) continue;
-        *eq++ = '\0';
-        trim_right(s);
-        eq = skip_spaces(eq);
-        if (!eq || !*eq) continue;
-
-        size_t len = strlen(eq);
-        if (len >= 2 && ((eq[0] == '"' && eq[len - 1] == '"') || (eq[0] == '\'' && eq[len - 1] == '\''))) {
-            eq[len - 1] = '\0';
-            eq++;
-        }
-
-        (void)alias_set_entry(s, eq, false, false);
+        char *name, *value;
+        if (shell_config_parse(line, strlen(line)+1, false, &name, &value))
+            (void)alias_set_entry(name, value, false, false);
     }
 }
 
 static void alias_list(void) {
     int shown = 0;
     for (int i = 0; i < ALIAS_MAX; i++) {
-        if (!_aliases[i].used) continue;
-        out_fmt("alias %s='%s'\n", _aliases[i].name, _aliases[i].value);
+        if (!_aliases.entries[i].used) continue;
+        out_fmt("alias %s='%s'\n", _aliases.entries[i].name, _aliases.entries[i].value);
         shown++;
     }
     if (shown == 0) out_str("alias: no aliases defined\n");
@@ -580,18 +529,10 @@ static void alias_list(void) {
 /* ------------------------------------------------------------------ */
 static bool var_save(void) {
     if (!_fat_mounted) return false;
-
     char buf[2560];
-    int pos = 0;
-    for (int i = 0; i < VAR_MAX; i++) {
-        if (!_vars[i].used) continue;
-        int wrote = snprintf(buf + pos, sizeof buf - (size_t)pos,
-                             "%s=%s\n", _vars[i].name, _vars[i].value);
-        if (wrote < 0 || wrote >= (int)(sizeof buf - (size_t)pos)) return false;
-        pos += wrote;
-    }
-
-    return sys_fwrite(ENV_FILE, buf, (uint32_t)pos) >= 0;
+    size_t len;
+    if (!shell_config_save(&_vars, buf, sizeof buf, &len)) return false;
+    return sys_fwrite(ENV_FILE, buf, (uint32_t)len) >= 0;
 }
 
 static void var_load(void) {
@@ -604,59 +545,14 @@ static void var_load(void) {
 
     char *saveptr = NULL;
     for (char *line = strtok_r(buf, "\n", &saveptr); line; line = strtok_r(NULL, "\n", &saveptr)) {
-        trim_right(line);
-        char *s = skip_spaces(line);
-        if (!s || !*s || *s == '#') continue;
-
-        char *eq = strchr(s, '=');
-        if (!eq) continue;
-        *eq++ = '\0';
-        trim_right(s);
-        eq = skip_spaces(eq);
-        if (!s || !*s) continue;
-
-        size_t len = strlen(eq);
-        if (len >= 2 && ((eq[0] == '"' && eq[len - 1] == '"') || (eq[0] == '\'' && eq[len - 1] == '\''))) {
-            eq[len - 1] = '\0';
-            eq++;
-        }
-
-        (void)var_set(s, eq);
+        char *name, *value;
+        if (shell_config_parse(line, strlen(line)+1, true, &name, &value))
+            (void)var_set(name, value);
     }
 }
 
-static bool alias_expand_line(char *line, size_t line_sz) {
-    char first[ALIAS_NAME_SZ] = {0};
-    char *s = skip_spaces(line);
-    if (!s || !*s) return false;
-
-    size_t i = 0;
-    while (s[i] && s[i] != ' ' && s[i] != '\t' && i + 1 < sizeof first) {
-        first[i] = s[i];
-        i++;
-    }
-    first[i] = '\0';
-
-    int slot = alias_find_slot(first);
-    if (slot < 0) return false;
-
-    const char *rest = s + i;
-    while (*rest == ' ' || *rest == '\t') rest++;
-
-    char expanded[LINE_BUF];
-    if (*rest) snprintf(expanded, sizeof expanded, "%s %s", _aliases[slot].value, rest);
-    else copy_cstr(expanded, sizeof expanded, _aliases[slot].value);
-
-    if (strcmp(expanded, line) == 0) return false;
-    copy_cstr(line, line_sz, expanded);
-    return true;
-}
-
-/* Expand aliases with a depth limit to prevent infinite recursion. */
 static void alias_expand_safe(char *line, size_t line_sz) {
-    for (int depth = 0; depth < 8; depth++) {
-        if (!alias_expand_line(line, line_sz)) break;
-    }
+    shell_alias_expand(&_aliases, line, line_sz);
 }
 
 static bool history_expand_bang(char *line, size_t line_sz) {
@@ -746,7 +642,7 @@ static void cmd_alias(const char *arg) {
     if (!sep || !s || !*s) {
         int slot = alias_find_slot(name);
         if (slot < 0) out_str("alias: not found\n");
-        else out_fmt("alias %s='%s'\n", _aliases[slot].name, _aliases[slot].value);
+        else out_fmt("alias %s='%s'\n", _aliases.entries[slot].name, _aliases.entries[slot].value);
         return;
     }
 
@@ -777,7 +673,7 @@ static void cmd_unalias(const char *arg) {
         return;
     }
 
-    memset(&_aliases[slot], 0, sizeof _aliases[slot]);
+    memset(&_aliases.entries[slot], 0, sizeof _aliases.entries[slot]);
     if (_fat_mounted && !alias_save()) out_str("unalias: warning: could not save aliases\n");
     else out_fmt("unalias: removed %s\n", name);
 }
@@ -789,9 +685,10 @@ static void cmd_setvar(const char *arg) {
     char *s = skip_spaces(tmp);
     if (!s || !*s) {
         bool any = false;
-        for (int i = 0; i < VAR_MAX; i++) {
-            if (_vars[i].used) {
-                out_fmt("%s=%s\n", _vars[i].name, _vars[i].value);
+        for (size_t i = 0; i < SHELL_VARS_MAX; ++i) {
+            const shell_var_entry_t *entry = shell_vars_at(&_vars, i);
+            if (entry) {
+                out_fmt("%s=%s\n", entry->name, entry->value);
                 any = true;
             }
         }
@@ -1427,31 +1324,20 @@ static void cmd_date(const char *arg) {
 /* ------------------------------------------------------------------ */
 /* dmesg — kernel-style ring buffer of boot/runtime messages          */
 /* ------------------------------------------------------------------ */
-#define DMESG_LINES 32
-#define DMESG_LINE_SZ 96
-static char     _dmesg[DMESG_LINES][DMESG_LINE_SZ];
-static uint32_t _dmesg_ts[DMESG_LINES];
-static int      _dmesg_head = 0;
-static int      _dmesg_count = 0;
+static dmesg_ring_t _dmesg;
 
 static void dmesg_log(const char *msg) {
-    if (!msg) return;
-    int slot = _dmesg_head;
-    _dmesg_ts[slot] = sys_time_ms();
-    copy_cstr(_dmesg[slot], DMESG_LINE_SZ, msg);
-    _dmesg_head = (_dmesg_head + 1) % DMESG_LINES;
-    if (_dmesg_count < DMESG_LINES) _dmesg_count++;
+    if (msg) dmesg_ring_push(&_dmesg, sys_time_ms(), msg);
 }
 
 static void cmd_dmesg(const char *arg) {
     (void)arg;
-    int start = (_dmesg_head - _dmesg_count + DMESG_LINES) % DMESG_LINES;
-    for (int i = 0; i < _dmesg_count; i++) {
-        int idx = (start + i) % DMESG_LINES;
+    for (size_t i = 0; i < dmesg_ring_count(&_dmesg); i++) {
+        const dmesg_entry_t *entry = dmesg_ring_get(&_dmesg, i);
         out_fmt("[%8lu.%03lu] %s\n",
-                (unsigned long)(_dmesg_ts[idx] / 1000),
-                (unsigned long)(_dmesg_ts[idx] % 1000),
-                _dmesg[idx]);
+                (unsigned long)(entry->timestamp / 1000),
+                (unsigned long)(entry->timestamp % 1000),
+                entry->message);
     }
 }
 
@@ -2425,24 +2311,9 @@ static char *split_arg(char *line) {
 
 /* ---- Output redirection: capture out_str/out_fmt into a buffer ---- */
 
-static char  *_redir_buf   = NULL;
-static size_t _redir_pos   = 0;
-static size_t _redir_cap   = 0;
-static bool   _redir_overflow;
-static bool   _redir_active = false;
-
-static void redir_char(char c) {
-    if (_redir_active && _redir_buf && _redir_pos + 1 < _redir_cap) {
-        _redir_buf[_redir_pos++] = c;
-        _redir_buf[_redir_pos] = '\0';
-    } else if (_redir_active) {
-        _redir_overflow = true;
-    }
-}
-
 bool sys_output_capture_char(char c) {
-    if (_redir_active) {
-        redir_char(c);
+    if (_redir.active) {
+        redir_capture_char(&_redir, c);
         return true;
     }
     if (pipe_capture_active()) {
@@ -2453,7 +2324,7 @@ bool sys_output_capture_char(char c) {
 }
 
 bool sys_output_captured(void) {
-    return _redir_active || pipe_capture_active();
+    return _redir.active || pipe_capture_active();
 }
 
 /* ---- Tab completion ---- */
@@ -2693,15 +2564,9 @@ static int _tab_apply(char *line, int *idx) {
     for (int i = 0; i < *idx; i++) out_str("\b \b");
 
     char completed[LINE_BUF];
-    size_t pos = 0;
-    for (const char *q = _tab_cycle.base; *q && pos < LINE_BUF - 2; q++)
-        completed[pos++] = *q;
-    for (const char *q = _tab_cycle.matches[_tab_cycle.index];
-         *q && pos < LINE_BUF - 2; q++)
-        completed[pos++] = (char)tolower((unsigned char)*q);
-    if (pos < LINE_BUF - 1)
-        completed[pos++] = _tab_cycle.is_dir[_tab_cycle.index] ? '/' : ' ';
-    completed[pos] = '\0';
+    size_t pos = tab_render(completed, sizeof completed, _tab_cycle.base,
+                            _tab_cycle.matches[_tab_cycle.index],
+                            _tab_cycle.is_dir[_tab_cycle.index]);
 
     memcpy(line, completed, pos + 1);
     *idx = (int)pos;
@@ -3359,7 +3224,7 @@ static void cmd_which(const char *arg) {
 
         int slot = alias_find_slot(name);
         if (slot >= 0) {
-            out_fmt("%s: aliased to %s\n", name, _aliases[slot].value);
+            out_fmt("%s: aliased to %s\n", name, _aliases.entries[slot].value);
             continue;
         }
 
@@ -3531,12 +3396,7 @@ static void dispatch_single_no_glob(char *line) {
         return;
     }
     if (redirecting) {
-        _redir_buf = redir_static_buf;
-        _redir_cap = sizeof redir_static_buf;
-        _redir_pos = 0;
-        _redir_buf[0] = '\0';
-        _redir_overflow = false;
-        _redir_active = true;
+        redir_capture_begin(&_redir, redir_static_buf, sizeof redir_static_buf);
     }
 
     /* Separate command from optional argument */
@@ -3681,22 +3541,22 @@ static void dispatch_single_no_glob(char *line) {
 
     /* Finalize output redirection */
     if (redirecting) {
-        _redir_active = false;
+        _redir.active = false;
         char abs[CWD_MAX];
         resolve_abs(redir_file, abs);
-        if (_redir_overflow) {
+        if (_redir.overflow) {
             out_str("redirect: output too large, file unchanged\n");
             _last_exit = 1;
         } else {
             fat_result_t rc = (redir_append ? fat_append : fat_write_atomic)(
-                abs, (const uint8_t *)_redir_buf, (uint32_t)_redir_pos);
+                abs, (const uint8_t *)_redir.buf, (uint32_t)_redir.pos);
             if (rc != FAT_OK) {
                 out_fmt("redirect: %s failed (FAT %d)\n", abs, (int)rc);
                 _last_exit = 1;
             }
         }
-        _redir_buf = NULL;
-        _redir_pos = 0;
+        _redir.buf = NULL;
+        _redir.pos = 0;
     }
 }
 

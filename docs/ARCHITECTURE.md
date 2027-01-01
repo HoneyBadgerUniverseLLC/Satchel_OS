@@ -1,5 +1,7 @@
 # Satchel/OS 7 Architecture
 
+See [the 7.0 core refactoring plan](CORE-REFACTOR-7.md) for incremental changes and qualification gates.
+
 A single-image, bare-metal C11 firmware for the Clockwork PicoCalc. Current
 builds execute on Core 0; the Core 1 entry and synchronous request queue exist
 but Core 1 is not launched yet (`sysinfo` reports `Core 1: disabled`). RP2350
@@ -46,6 +48,7 @@ shell loop:
 | File           | Purpose                                                       |
 |----------------|---------------------------------------------------------------|
 | `main.c`       | Shell, command dispatch, REPL, persistence, completion        |
+| `core/shell_vars.c/.h` | Caller-owned bounded shell variable table; RASH owns persistence |
 | `apps.c/.h`    | App registry: name table, startup hooks, dispatch              |
 | `apps/app_*.c` | App implementations grouped by settings, editor, tools, games, and other features |
 | `apps/app_util.c` | Shared formatting, option parsing, file/path, calendar helpers |

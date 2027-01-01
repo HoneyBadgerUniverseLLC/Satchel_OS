@@ -6,8 +6,8 @@
 
 static void set_station(radio_station_t *s, const char *name, const char *url, bool favorite) {
     memset(s, 0, sizeof *s);
-    snprintf(s->name, sizeof s->name, "%s", name);
-    snprintf(s->url, sizeof s->url, "%s", url);
+    snprintf(s->name, sizeof s->name, "%.*s", (int)sizeof s->name - 1, name);
+    snprintf(s->url, sizeof s->url, "%.*s", (int)sizeof s->url - 1, url);
     s->favorite = favorite;
 }
 
@@ -67,8 +67,8 @@ void test_radio_library_policy(void) {
     l.station[0].name[sizeof l.station[0].name - 1] = 0;
     CHECK(radio_station_valid(&l.station[0]));
 
-    const char crlf[] = "RADIO1\t55\t1\r\n1\tLocal test\thttp://example.invalid:8000/live.mp3\r\n";
-    CHECK(radio_decode(&r, (char *)crlf, sizeof crlf - 1));
+    char crlf[] = "RADIO1\t55\t1\r\n1\tLocal test\thttp://example.invalid:8000/live.mp3\r\n";
+    CHECK(radio_decode(&r, crlf, sizeof crlf - 1));
     CHECK_EQ(r.volume, 55);
     CHECK_EQ(r.selected, 1);
     CHECK_EQ(r.count, 1);

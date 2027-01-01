@@ -72,6 +72,13 @@ set(PICOOS_SOURCES
     src/apps/fs.c
     src/core/expr.c
     src/core/shell_parse.c
+    src/core/shell_vars.c
+    src/core/shell_alias.c
+    src/core/shell_config.c
+    src/core/shell_config_save.c
+    src/core/dmesg_ring.c
+    src/core/redir_capture.c
+    src/core/tab_render.c
     src/core/path_util.c
     src/core/fatname.c
     src/core/simple_re.c

@@ -73,7 +73,8 @@ static void paint_cursor(const uint8_t *canvas, int x, int y, int size, bool sho
     }
 }
 static void paint_ui(unsigned ink, int size, bool drawing, bool eraser, int x, int y) {
-    char line[40];
+    /* Room for three full-width signed integers, even before clipping. */
+    char line[56];
     lcd_fill_rect(0,0,LCD_WIDTH,30,LCD_BLACK);
     lcd_draw_str(0,0,"PAINT | arrows move | SPACE pen",LCD_WHITE,LCD_BLACK);
     snprintf(line,sizeof line,"%dpx %s %s  X:%d Y:%d",size,eraser?"ERASE":"COLOR",drawing?"DOWN":"UP",x,y);

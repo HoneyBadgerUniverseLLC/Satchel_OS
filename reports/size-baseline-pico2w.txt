@@ -1,2 +1,2 @@
-flash(text+data)	data(already included)	ram(bss+data)	dec	hex	filename
- 923316	0	352664	1275980	13784c	7.0-alpha/12cfa26/CI-52144966127
+   text	   data	    bss	    dec	    hex	filename
+ 945648	      0	 352664	 1298312	 13cf88	7.0/e9d5dc6/Arm-GNU-14.3.Rel1/pico2w/PicoOS.elf

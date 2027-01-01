@@ -27,7 +27,8 @@ static inline void radio_factory(radio_library_t *l) {
     l->volume = 70;
 }
 static inline int radio_encode(const radio_library_t *l, char *out, size_t cap) {
-    if (l->count > RADIO_CAP || l->selected > l->count || l->volume > 100) return -1;
+    if (!out || cap < sizeof "RADIO1\t0\t0\n" || l->count > RADIO_CAP ||
+        l->selected > l->count || l->volume > 100) return -1;
     int n = snprintf(out, cap, "RADIO1\t%u\t%u\n", l->volume, l->selected);
     if (n < 0 || (size_t)n >= cap) return -1;
     size_t off = n;

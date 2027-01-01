@@ -95,9 +95,12 @@ static inline bool rcon_hex(char c) {
 
 static inline bool rcon_token_valid(const char *token) {
     if (!token) return false;
-    for (size_t i = 0; i < RCON_TOKEN_LEN; ++i)
-        if (!rcon_hex(token[i])) return false;
-    return token[RCON_TOKEN_LEN] == '\0';
+    size_t n = 0;
+    for (; *token; ++token) {
+        if (n == RCON_TOKEN_LEN || !rcon_hex(*token)) return false;
+        ++n;
+    }
+    return n == RCON_TOKEN_LEN;
 }
 
 /* Report generated locally, never taken from an arbitrary shell command.

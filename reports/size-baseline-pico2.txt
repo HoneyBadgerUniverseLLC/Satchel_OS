@@ -1,2 +1,2 @@
    text	   data	    bss	    dec	    hex	filename
- 454852	      0	 255296	 710148	  ad604	v5.0.0/pico2/PicoOS.elf
+ 483268	      0	 257596	 740864	 b4e00	7.0/e9d5dc6/Arm-GNU-14.3.Rel1/pico2/PicoOS.elf

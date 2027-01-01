@@ -238,12 +238,14 @@ static inline bool navigator_link_https(const char *uri) {
 }
 
 static inline bool navigator_link_valid(const char *uri) {
-    if (!uri || strlen(uri) >= NAVIGATOR_GEMINI_URI_MAX) return false;
-    if (!strncmp(uri, "gemini://", 9)) {
+    if (!uri) return false;
+    size_t len = strlen(uri);
+    if (len >= NAVIGATOR_GEMINI_URI_MAX) return false;
+    if (len >= 9 && memcmp(uri, "gemini://", 9) == 0) {
         navigator_gemini_t g;
         return navigator_gemini_parse(uri, &g);
     }
-    if (!strncmp(uri, "gopher://", 9)) {
+    if (len >= 9 && memcmp(uri, "gopher://", 9) == 0) {
         navigator_gopher_t g;
         return navigator_gopher_parse(uri, &g);
     }
