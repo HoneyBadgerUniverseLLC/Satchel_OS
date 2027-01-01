@@ -1513,8 +1513,10 @@ void app_basic_source(char *file_buf) {
 void app_basic(const char *arg) {
     const char *path = skip_ws(arg);
     if (*path) {
-        char file_buf[APP_READ_MAX + 1];
-        int n = read_text_file(path, file_buf, sizeof file_buf, "basic");
+        /* One-shot source execution owns the shared file scratch. Avoid
+           placing the RP2350 8 KiB source buffer on a nested RASH stack. */
+        char *file_buf = (char *)g_app_io_buf;
+        int n = read_text_file(path, file_buf, sizeof g_app_io_buf, "basic");
         if (n < 0) return;
 
         app_basic_source(file_buf);
@@ -2007,8 +2009,10 @@ void app_tinyc(const char *arg) {
     g_tinyc_env.stop = false;
 
     if (*path) {
-        char file_buf[APP_READ_MAX + 1];
-        int n = read_text_file(path, file_buf, sizeof file_buf, "tcc");
+        /* One-shot source execution owns the shared file scratch. Avoid
+           placing the RP2350 8 KiB source buffer on a nested RASH stack. */
+        char *file_buf = (char *)g_app_io_buf;
+        int n = read_text_file(path, file_buf, sizeof g_app_io_buf, "tcc");
         if (n < 0) return;
         app_tinyc_source(file_buf);
         return;

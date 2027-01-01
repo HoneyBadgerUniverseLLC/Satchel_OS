@@ -253,16 +253,22 @@ bool shell_run_command(const char *cmdline) {
 
 int load_file_bytes(const char *path, uint8_t *buf, size_t cap, uint32_t *out_len,
                     const char *label) {
-    (void)label;
     if (!buf || cap == 0 || !out_len) return -1;
     char abs[APP_TOKEN_MAX];
     path_make_abs(_sys_cwd, path, abs, sizeof abs);
     fat_file_t file;
-    if (fat_open(abs, &file) != FAT_OK || file.size >= cap) return -1;
+    if (fat_open(abs, &file) != FAT_OK) return -1;
+    /* Match the real reader: cap bytes are allowed, excluding any
+       terminator the caller reserves. */
+    if (file.size > cap) {
+        sys_print(label);
+        sys_print(": file too large for current buffer\n");
+        return -1;
+    }
     int32_t n = fat_read(&file, buf, file.size);
     if (n < 0 || (uint32_t)n != file.size) return -1;
     *out_len = (uint32_t)n;
-    return 0;
+    return n;
 }
 
 uint8_t kbd_backlight(void) {

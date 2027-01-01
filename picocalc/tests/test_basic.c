@@ -51,6 +51,16 @@ void test_basic(void) {
     CHECK(printed("49"));
     CHECK(!printed("BASIC:"));
 
+    /* BASIC and Tiny C share the one-shot file scratch, not the stack.
+       Sequential file execution must not retain stale source or corrupt it. */
+    reset_card();
+    CHECK(put_file("/A.BAS", "10 PRINT 71\n20 END\n"));
+    CHECK(put_file("/B.TC", "print(83);\n"));
+    app_basic("/A.BAS");
+    app_tinyc("/B.TC");
+    app_basic("/A.BAS");
+    CHECK_STR_EQ(mock_apps_output(), "71\n\x1b[2J\x1b[H83\n71\n\x1b[2J\x1b[H");
+
     /* Every bundled program must run without a diagnostic. */
     static const struct {
         const char *name;

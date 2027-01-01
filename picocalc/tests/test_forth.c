@@ -74,4 +74,36 @@ void test_forth(void) {
     /* An unknown word is reported instead of being ignored. */
     run_forth("bogus");
     CHECK(printed("bogus ?"));
+
+    /* File source shares the scratch buffer, but each run owns its dictionary. */
+    reset_card();
+    CHECK(put_file("/A.FTH", ": temp 77 ; temp ."));
+    CHECK(put_file("/B.FTH", "temp"));
+    app_forth("/A.FTH");
+    app_forth("/B.FTH");
+    CHECK_STR_EQ(mock_apps_output(), "77 temp ?\n");
+
+    /* Leave room for the NUL exactly at the full source size. */
+    char large[APP_READ_MAX + 2];
+    memset(large, ' ', sizeof large);
+    memcpy(large + APP_READ_MAX - 4, "31 .", 4);
+    large[APP_READ_MAX] = '\0';
+    run_forth(large);
+    CHECK(printed("31 "));
+    large[APP_READ_MAX] = ' ';
+    large[APP_READ_MAX + 1] = '\0';
+    run_forth(large);
+    CHECK(printed("file too large"));
+
+    run_forth(": broken 2");
+    CHECK(printed("invalid or oversized definition"));
+
+    /* Exercise heap cleanup for interactive bye and Ctrl-C. */
+    mock_apps_reset();
+    for (const char *p = "bye\n"; *p; ++p) mock_apps_push_key(*p);
+    app_forth("");
+    CHECK(printed("Forth interpreter"));
+    mock_apps_push_key(3);
+    app_forth("");
+    CHECK(mock_apps_pending_keys() == 0);
 }

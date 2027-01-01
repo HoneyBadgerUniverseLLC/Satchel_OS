@@ -854,7 +854,9 @@ static void _forth_exec_body(const char *body,
 void app_forth_source(char *source) {
     int32_t stack[FORTH_STACK_SZ];
     int sp = 0;
-    forth_word_t dict[FORTH_DICT_SZ];
+    /* A 5 KiB dictionary must not consume the nested shell stack. */
+    forth_word_t *dict = malloc(FORTH_DICT_SZ * sizeof *dict);
+    if (!dict) { print_line("forth: not enough RAM for dictionary"); return; }
     int nwords = 0;
     char *cursor = (char *)source;
     unsigned row=1;
@@ -912,7 +914,7 @@ void app_forth_source(char *source) {
             }
             if (!closed || body_len >= sizeof body || !name[0]) {
                 print_line("forth: invalid or oversized definition");
-                return;
+                goto cleanup;
             }
             if (nwords < FORTH_DICT_SZ) {
                 memcpy(dict[nwords].name, name, strlen(name) + 1);
@@ -921,7 +923,7 @@ void app_forth_source(char *source) {
                 nwords++;
             } else {
                 print_line("forth: dictionary full");
-                return;
+                goto cleanup;
             }
             continue;
         }
@@ -930,15 +932,17 @@ void app_forth_source(char *source) {
         /* One present per source word: a loop of words is an animation. */
         _forth_gfx_flush();
     }
+cleanup:
     _forth_gfx_flush();
     _forth_gfx_exit();
     audio_stop();
+    free(dict);
 }
 
 static void _forth_run_file(const char *path) {
-    uint8_t source[APP_READ_MAX + 1];
+    uint8_t *source = g_app_io_buf;
     uint32_t length = 0;
-    if (load_file_bytes(path, source, sizeof source, &length, "forth") < 0) return;
+    if (load_file_bytes(path, source, sizeof g_app_io_buf - 1, &length, "forth") < 0) return;
     source[length] = '\0';
 
     app_forth_source((char *)source);
@@ -952,7 +956,9 @@ void app_forth(const char *arg) {
     }
     int32_t stack[FORTH_STACK_SZ];
     int sp = 0;
-    forth_word_t dict[FORTH_DICT_SZ];
+    /* A 5 KiB dictionary must not consume the nested shell stack. */
+    forth_word_t *dict = malloc(FORTH_DICT_SZ * sizeof *dict);
+    if (!dict) { print_line("forth: not enough RAM for dictionary"); return; }
     int nwords = 0;
 
     sys_clear();
@@ -968,7 +974,7 @@ void app_forth(const char *arg) {
             if ((ch == 0x08 || ch == 0x7F) && li > 0) {
                 li--; sys_print("\b \b"); continue;
             }
-            if (ch == 0x03) { sys_clear(); return; }
+            if (ch == 0x03) { sys_clear(); goto cleanup; }
             if (isprint((unsigned char)ch) && li < (int)sizeof line - 1) {
                 line[li++] = (char)ch;
                 sys_putchar((char)ch);
@@ -1012,7 +1018,7 @@ void app_forth(const char *arg) {
                 continue;
             }
 
-            if (strcmp(word, "bye") == 0) { sys_clear(); return; }
+            if (strcmp(word, "bye") == 0) { sys_clear(); goto cleanup; }
             if (strcmp(word, ":") == 0) {
                 defining = true;
                 def_bpos = 0;
@@ -1105,7 +1111,9 @@ void app_forth(const char *arg) {
         if (defining) print_line("  compiled");
         _forth_gfx_flush();
     }
+cleanup:
     _forth_gfx_exit();
     audio_stop();
+    free(dict);
 }
 
