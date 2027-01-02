@@ -1,6 +1,6 @@
 # Satchel/OS BITE Application ABI
 
-**BITE — Badger Instruction Transfer Executable.** Satchel/OS 3.0 prefers the `.bite` suffix. Legacy `.mapp` files remain recognized; the binary magic remains `MAPP`, and the ABI, format versions and package index kind `mapp` are unchanged. A suffix change does not repair incompatible legacy binaries. Physical compatibility remains a release qualification gate.
+**BITE — Badger Instruction Transfer Executable.** Satchel/OS 7.0 uses the `.bite` suffix for native applications. Legacy `.mapp` filenames remain recognized for compatibility; the binary magic remains `MAPP`, and the package-index kind remains `mapp`. A suffix change does not repair incompatible legacy binaries. Physical compatibility remains a release qualification gate.
 
 This document is the normative contract for native `.bite` applications. It
 is written directly from the verified implementation. The executable
@@ -43,13 +43,13 @@ binary compatibility guarantees.
 
 ## 3. Version policy
 
-Three version numbers are deliberately distinct. Do not conflate them.
+Three version numbers are deliberately distinct. Do not conflate them. The current golden firmware is Satchel/OS 7.0.1. The historical `main` branch retains older firmware metadata; use `develop/satchel-7.0` or tag `v7.0.1` for the current firmware source. The ABI and BITE values below are checked against `picocalc/src/mapp.h` and `tools/sdk/mapp_pack.py`. The current golden firmware release is Satchel/OS 7.0.1. The repository's historical `main` branch retains legacy firmware metadata; use `develop/satchel-7.0` or tag `v7.0.1` for the current firmware source and version. The ABI and BITE format values below are cross-checked against `picocalc/src/mapp.h` and `tools/sdk/mapp_pack.py`.
 
 | Name | Where | Meaning | Current |
 | --- | --- | --- | --- |
-| Firmware version | `VERSION` (semver), `MAPP_FW_*` build defines | The Satchel/OS release. | `2.9.1` |
+| Firmware version | `VERSION` (semver), `MAPP_FW_*` build defines | The Satchel/OS release. | `7.0.1` (golden release) |
 | File format version | header `version` | The `.bite` container layout. | `2` |
-| ABI version | header `abi_version`, API `version`, `MAPP_API_VERSION` | The import-table revision. | `3` |
+| ABI version | header `abi_version`, API `version`, `MAPP_API_VERSION` | The import-table revision. | `3` (current) |
 
 - **Firmware version** is `MAJOR.MINOR.PATCH`, compared numerically as the
   packed value `(major << 16) | (minor << 8) | patch`.

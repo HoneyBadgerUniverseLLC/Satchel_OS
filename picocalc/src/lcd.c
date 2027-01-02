@@ -2,7 +2,7 @@
  * lcd.c — ILI9488 driver for Clockwork PicoCalc
  *
  * Derived from the Clockwork reference driver (lcdspi) and adapted for
- * the Mellivora PicoCalc port.  All hardware constants are in picocalc_hw.h.
+ * the Satchel/OS PicoCalc port.  All hardware constants are in picocalc_hw.h.
  *
  * Chip: ILI9488 (320 × 320, 24-bit BGR, SPI1)
  */

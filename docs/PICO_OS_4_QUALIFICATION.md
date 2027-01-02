@@ -1,5 +1,8 @@
 # Pico/OS 4.0 qualification record
 
+
+> **Historical qualification record:** This document applies only to Pico/OS 4.0 and is not evidence for Satchel/OS 7.0.1.
+
 This record accompanies [PICO_OS_4_MASTER_PLAN.md](PICO_OS_4_MASTER_PLAN.md)
 and the running log in [release-4.0/STATUS.md](release-4.0/STATUS.md).
 

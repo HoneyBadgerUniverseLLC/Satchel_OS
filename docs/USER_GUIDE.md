@@ -1,5 +1,8 @@
 # Satchel/OS 4.0 User Guide
 
+
+> **Current release notice:** This file contains legacy 4.x-era instructions and historical feature notes. For Satchel/OS 7.0.1, use the [current 7.0 Handbook](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/HANDBOOK.md), [installation guide](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/INSTALL.md), and [command reference](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/COMMANDS.md). Do not use the 4.0.0 installation filenames or release links below for a current installation.
+
 This is a guide for someone who has just unpacked a Clockwork PicoCalc
 and wants to use it as a small computer. No programming experience, Linux
 knowledge or build tools are required to follow the first few sections.
@@ -66,7 +69,7 @@ file merely because its name looks similar.
 
 1. Save any work in RAM, back up the card to your computer, and keep a copy
    of the firmware you are replacing. Flashing changes the board's firmware.
-2. Open the [4.0.0 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v4.0.0).
+2. Open the [4.0.0 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/releases/tag/v4.0.0).
    Download the one UF2 file that matches your board, plus `SHA256SUMS`.
    Compare the SHA-256 of the downloaded file with its named entry in the
    manifest before copying it. On macOS, use `shasum -a 256 FILENAME.uf2`;
@@ -480,7 +483,7 @@ Wi-Fi passwords or private document contents in a public issue.
   hardware evidence and known limitations.
 - [Installation and development setup](INSTALL.md): build firmware from source.
 
-## Satchel/OS 5 workstation tools
+## Workstation tools (introduced in Satchel/OS 5; retained in 7.0)
 
 Open Control Center (`control`, also `prefs`) to adjust themes, brightness, sound and preferences; Wi-Fi actions are immediate and require Pico 2 W. Save and close commits preferences; Cancel discards unsaved edits.
 
@@ -488,7 +491,7 @@ Open Control Center (`control`, also `prefs`) to adjust themes, brightness, soun
 
 Press F in Burrows Micro or enter `quick` in RASH to open Quick Launch. Choose 1-6 to open a pin, P to pin, U to remove, R to view recent built-ins. Pins are in QUICK.TXT and never implicitly evicted. `guide` provides searchable help pages. `diagnostics export` writes a new DIAGnnnn.TXT report without overwriting earlier reports or including names, network IDs, passwords or document contents.
 
-### Satchel/OS 5 bench-test corrections
+### Workstation-tool behavior notes
 
 The setup wizard now offers a persistent time-zone list. Control Center also
 lets you change the time zone and save it. For example, the shell accepts

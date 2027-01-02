@@ -1,3 +1,6 @@
+<!-- ARCHIVAL: Satchel/OS 4.0 master prompt. Not current guidance. -->
+> **Archived prompt:** This prompt is preserved for historical Satchel/OS 4.0 work only. Do not use it for current development. Follow the repository-root `AGENTS.md` and current `develop/satchel-7.0` source line.
+
 ---
 description: Build and qualify Satchel/OS 4.0, the final feature release
 agent: agent

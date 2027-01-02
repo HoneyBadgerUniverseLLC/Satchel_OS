@@ -1,4 +1,6 @@
-# Music (Satchel/OS 5)
+# Music
+
+Feature introduced in Satchel/OS 5 and retained in the 7.0.1 product line.
 On Pico 2 or Pico 2 W, enter music (or mp3) at the shell.
 Music scans /MUSIC for MP3 files; copy your own MP3s onto the SD card using a
 computer. Long filenames are displayed up to 32 characters. The player handles

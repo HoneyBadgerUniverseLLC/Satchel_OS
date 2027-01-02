@@ -20,7 +20,7 @@ Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer fo
 
 Satchel is a complete, local-first PicoCalc platform. Alongside the operating system, this repository is the home for the application ABI and SDK, BITE packaging tools, curated Satchel Depot, desktop Store, first-party applications, third-party developer guidance and qualification evidence.
 
-See the [Satchel Ecosystem 1.0 plan](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/integration/satchel-ecosystem-1.0/docs/SATCHEL-ECOSYSTEM-1.0.md) for the architecture, developer workflow, Store requirements and application-library roadmap. The planned library spans productivity, documents, calculators, education, programming, science, engineering, creativity, media, utilities, puzzles, arcade and strategy games.
+See the [Satchel Ecosystem 1.0 integration plan](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/integration/satchel-ecosystem-1.0/docs/SATCHEL-ECOSYSTEM-1.0.md) for the architecture, developer workflow, Store requirements and application-library roadmap. The planned library spans productivity, documents, calculators, education, programming, science, engineering, creativity, media, utilities, puzzles, arcade and strategy games.
 
 ## Developer resources
 
