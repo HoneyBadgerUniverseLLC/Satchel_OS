@@ -23,8 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          apps=(applications/community/*/)
-          if [ ${#apps[@]} -eq 0 ]; then echo 'No community app directories found'; exit 1; fi
+          apps=(applications/community/[!.]*/)
+          if [ ${#apps[@]} -eq 0 ]; then echo 'No submitted community apps in this change; template-only changes need no package build.'; exit 0; fi
           for dir in "${apps[@]}"; do
             [ -f "$dir/app.json" ] || { echo "Missing $dir/app.json"; exit 1; }
             [ -f "$dir/main.c" ] || { echo "Missing $dir/main.c"; exit 1; }
