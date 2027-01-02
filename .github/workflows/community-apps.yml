@@ -1,0 +1,52 @@
+name: Community application validation
+
+on:
+  pull_request:
+    paths:
+      - 'applications/community/**'
+      - '.github/workflows/community-apps.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Satchel SDK toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y make gcc-arm-none-eabi libnewlib-arm-none-eabi python3
+      - name: Validate community app metadata and source
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apps=(applications/community/*/)
+          if [ ${#apps[@]} -eq 0 ]; then echo 'No community app directories found'; exit 1; fi
+          for dir in "${apps[@]}"; do
+            [ -f "$dir/app.json" ] || { echo "Missing $dir/app.json"; exit 1; }
+            [ -f "$dir/main.c" ] || { echo "Missing $dir/main.c"; exit 1; }
+            [ -f "$dir/README.md" ] || { echo "Missing $dir/README.md"; exit 1; }
+            python3 - "$dir/app.json" <<'PY'
+          import json, re, sys
+          d=json.load(open(sys.argv[1]))
+          for k in ('id','name','version','description','genre','license','publisher','supported_boards','abi_version','capabilities_used'):
+              if k not in d: raise SystemExit(f'missing metadata field: {k}')
+          if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,31}', d['id']): raise SystemExit('invalid app id')
+          if not re.fullmatch(r'(MIT|Apache-2.0|BSD-2-Clause|BSD-3-Clause|GPL-3.0-only|GPL-3.0-or-later|MPL-2.0)', d['license']): raise SystemExit('license must use an approved SPDX identifier')
+          PY
+            grep -Eq 'SPDX-License-Identifier:' "$dir/main.c" || { echo "Missing SPDX identifier in $dir/main.c"; exit 1; }
+            echo "Metadata/source shape OK: $dir"
+          done
+      - name: Build each community application candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in applications/community/*/; do
+            [ -d "$dir" ] || continue
+            id=$(basename "$dir")
+            name=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["name"])' "$dir/app.json")
+            make -C tools/sdk APP="${id^^}" APP_SRC="$PWD/$dir/main.c" BUILD_DIR="$RUNNER_TEMP/satchel-community/$id" APP_NAME="$name" bite
+          done

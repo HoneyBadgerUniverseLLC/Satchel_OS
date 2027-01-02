@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "title": "In qualification",
+  "note": "These applications have buildable source or BITE candidates. They are not yet approved for installation or download. Each requires maintainer review and applicable physical PicoCalc qualification.",
+  "applications": [
+    {"name":"UnitDesk","category":"Calculators","description":"Everyday unit conversion across common measurements.","status":"Host candidate"},
+    {"name":"DateDesk","category":"Productivity","description":"Date arithmetic, calendar calculations and time utilities.","status":"Host candidate"},
+    {"name":"Resistor Desk","category":"Science & Electronics","description":"Resistor color-code and electronics reference utility.","status":"Host candidate"},
+    {"name":"Focus","category":"Productivity","description":"A compact focus timer for work sessions and breaks.","status":"Host candidate"},
+    {"name":"Courier","category":"Games","description":"A small keyboard-friendly puzzle and arcade game.","status":"Host candidate"},
+    {"name":"Workshop Desk","category":"Engineering","description":"Engineering and workshop calculation helpers.","status":"Prototype candidate"},
+    {"name":"Commander","category":"Files & Utilities","description":"A keyboard-driven file utility with preview-first operations.","status":"Host candidate"},
+    {"name":"ZIP Desk","category":"Files & Utilities","description":"Inspect and work with ZIP archives on the PicoCalc.","status":"Host candidate"},
+    {"name":"ASCII Chart","category":"Programming & Reference","description":"Paged decimal, hexadecimal and character reference.","status":"New candidate"},
+    {"name":"Morse Trainer","category":"Education & Audio","description":"Practice and transmit letters and digits as audible Morse code.","status":"New candidate"},
+    {"name":"Typing Tutor","category":"Education","description":"Short keyboard lessons with immediate accuracy feedback.","status":"New candidate"}
+  ]
+}

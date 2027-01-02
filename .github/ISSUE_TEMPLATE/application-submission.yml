@@ -1,0 +1,75 @@
+name: Submit a Satchel application
+description: Propose an application for Satchel Depot review
+labels: ["application-submission", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for contributing! This form starts a review conversation; it does not upload, approve, or publish an application. Follow the [developer submission guide](https://honeybadgeruniverse.com/Satchel-for-PicoCalc/submit.html) to submit source and reproducible build instructions by pull request.
+  - type: input
+    id: app_name
+    attributes:
+      label: Application name
+      placeholder: My PicoCalc app
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: genre
+    attributes:
+      label: Genre
+      options:
+        - Productivity
+        - Calculators and reference
+        - Games and puzzles
+        - Education and programming
+        - Science and engineering
+        - Graphics and creativity
+        - Files and utilities
+        - Networking
+        - Hardware diagnostics
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: source_pr
+    attributes:
+      label: Source pull request
+      description: Link to the pull request containing source and build instructions.
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: SPDX license identifier
+      placeholder: MIT or GPL-3.0-only
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What does it do?
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: Capabilities and side effects
+      description: Describe SD writes, network access, audio, data storage and any required permissions.
+    validations:
+      required: true
+  - type: checkboxes
+    id: attestations
+    attributes:
+      label: Submission checks
+      options:
+        - label: I have the right to distribute all submitted code and assets.
+          required: true
+        - label: I understand native BITE applications run with firmware privileges and are not sandboxed.
+          required: true
