@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const CATALOG_URL = 'https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/main/tools/hub/depot-approved.json';
+  const CATALOG_URL = 'https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/integration/satchel-ecosystem-1.0/tools/hub/depot-approved.json';
   const $ = (id) => document.getElementById(id);
   const state = { packages: [], category: 'All', query: '' };
   const icons = { RADIX: '⌗', default: '▦' };
