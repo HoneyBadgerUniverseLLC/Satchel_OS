@@ -1,7 +1,9 @@
 y---
-description: Resume Satchel/OS 4 development from the latest verified milestone
+description: Archived Satchel/OS 4 development handoff; not for current work
 agent: agent
 ---
+
+ARCHIVAL PROMPT — do not use for current Satchel work. Current development targets the Satchel/OS 7.0.1 maintenance branch and the Satchel ecosystem integration branch. Use the current project instructions instead. Historical details below are retained only as an old handoff.
 
 Use the current Satchel-4-Ultimate checkout only. Read the workspace
 instructions and pico-4-master prompt. Check git status and the latest
