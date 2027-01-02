@@ -34,6 +34,10 @@ Copyright 2026 Honey Badger Universe LLC. All applications are GPL-3.0-only; see
 
 Workshop Desk uses whole positive inputs, rounds ratios to three decimals and RPM to a whole number. Calculations are mathematical only, not operating recommendations. The 6.0 app is not hardware qualified.
 
+## Additional first-party application candidates
+
+The separate `applications/first-party/` tree currently contains ASCII Chart (developer/reference utility), Morse Trainer (education/audio) and Typing Tutor (education/accessibility). Both build as BITE modules against the existing ABI and have host behavior tests. Their packages are generated into `build/depot-candidates/` with exact size and SHA-256 metadata. They are **not Depot-approved** and still require physical PicoCalc qualification, including audio verification for Morse Trainer.
+
 ## Legacy standalone file app prototypes
 
 Build all nine BITE modules with

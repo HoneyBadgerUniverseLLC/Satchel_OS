@@ -75,6 +75,16 @@ The following is a prioritized product backlog, not a claim that these programs 
 | Hardware and diagnostics | System Monitor, Battery Notebook, GPIO Lab, SD Card Check, Keyboard Tester, Display Test | Read-only by default; destructive diagnostics separately gated |
 | Accessibility and learning | Typing Tutor, Keyboard Trainer, Flash Cards, Math Drills, Language Cards, Morse Practice | Large readable text and simple navigation |
 
+### First additional candidate batch (January 2, 2027)
+
+Three original first-party applications have been added outside the stable firmware:
+
+- **ASCII Chart** — paged decimal/hex/character reference for developers.
+- **Morse Trainer** — converts entered letters and digits to audible Morse using the optional audio capability; refuses transmission when the capability is unavailable.
+- **Typing Tutor** — short keyboard practice lessons with exact-match scoring.
+
+All three compile as BITE modules. Host behavior tests pass. Candidate packages and SHA-256 metadata are generated under the ignored `build/depot-candidates/` directory. They are explicitly not approved Depot packages; physical PicoCalc keyboard/display/audio tests remain outstanding. The approved `tools/hub/depot-approved.json` is unchanged.
+
 ### Library growth targets
 
 1. Round out the existing first-party utility and productivity collection.
