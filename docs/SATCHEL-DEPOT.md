@@ -75,7 +75,7 @@ approved manifest on the 7.0 maintenance branch. Configure it once after verifyi
 Wi-Fi, clock and CA trust:
 
 ```text
-mpkg repo https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel_OS/develop/satchel-7.0/tools/hub/depot-approved.json
+mpkg repo https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/develop/satchel-7.0/tools/hub/depot-approved.json
 depot refresh
 depot
 ```

@@ -345,8 +345,7 @@ static uint8_t fake_xchg(void *ctx, uint8_t out) {
         return 0xFF;
     }
     if (c->write_stage == 3) {
-        uint16_t got = (uint16_t)(((uint16_t)c->write_buf[512] << 8) |
-                                  c->write_buf[513]);
+        uint16_t got = (uint16_t)(((uint16_t)c->write_buf[512] << 8) | c->write_buf[513]);
         if (c->crc_enabled && got != fake_crc16(c->write_buf, 512)) {
             c->write_crc_errors++;
             c->write_stage = 0;
