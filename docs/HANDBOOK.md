@@ -1,6 +1,8 @@
 # Satchel/OS 7 Handbook
 
-**Version 7.0.1 • Clockwork PicoCalc • Maintenance release January 1, 2027**
+**Version 7.0.1 • Clockwork PicoCalc • Current golden release January 1, 2027**
+
+[Golden release record and checksums](release-7.0/7.0.1-GOLDEN.md).
 
 Satchel/OS is a small, complete working environment for the PicoCalc: RASH,
 the Burrows Micro desktop, local files and applications, programming,

@@ -2,14 +2,18 @@
 
 [Handbook](HANDBOOK.md) · [Changelog](CHANGELOG.md)
 
-## Current stable release
+## Current stable and golden release
 
 Satchel/OS **7.0.1** (January 1, 2027) is the maintenance release of the final major version. It corrects SD SPI CRC negotiation and bounds nested interpreter stack use. The exact version-stamped Pico 2 W UF2 passed the emulator and physical persistence smoke qualification.
 
+- [Golden release designation and exact checksums](release-7.0/7.0.1-GOLDEN.md)
 - [Official 7.0.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1)
+
 - [Maintenance release notes](release-7.0/7.0.1-RELEASE-NOTES.md)
 - [Qualification](release-7.0/7.0.1-QUALIFICATION.md)
 - [Build and corresponding source](release-7.0/7.0.1-BUILD-SOURCE.md)
+
+Designated the current golden baseline by the owner on January 1, 2027. The original 7.0.0 and all earlier golden releases remain intact.
 
 ## Original 7.0.0 golden release
 
