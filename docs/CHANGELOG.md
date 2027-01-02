@@ -4,7 +4,11 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
-## [Unreleased] — 7.0 maintenance
+## [7.0.1] — maintenance
+
+- Negotiate SD SPI CRC before card initialization, retaining strict received-sector CRC checks.
+- Bound nested shell interpreter stack use and qualify the 7.0 core portability refactor.
+- See [7.0.1 maintenance notes](release-7.0/7.0.1-RELEASE-NOTES.md) for the exact release testing scope.
 
 - Current handbook, corrected installation and complete offline documentation supplement.
 - First-party RADIX 1.0.0 separately qualified and approved through Satchel Depot; no firmware change.

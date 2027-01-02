@@ -1,24 +1,26 @@
 ![Satchel/OS](hb-classic-banner.svg)
 
-# Satchel/OS 7.0.0
+# Satchel/OS 7.0.1
 
 <!-- hbu-portfolio-badges -->
 [![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel_OS)](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/LICENSE)
 <!-- /hbu-portfolio-badges -->
 
-Released December 27, 2026. Satchel/OS 7.0 is the final planned major release; future work is maintenance and bug fixes. An independent open-source project from Honey Badger Universe LLC, not affiliated with ClockworkPi or Raspberry Pi.
+Maintenance release 7.0.1. Satchel/OS 7.0 is the final planned major release; future work is maintenance and bug fixes. An independent open-source project from Honey Badger Universe LLC, not affiliated with ClockworkPi or Raspberry Pi.
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer for writing, programming, organizing files and getting things done. It boots into RASH (Ratel Shell); type `startx` for the keyboard-operated Burrows Micro desktop.
 
-**[Download Satchel/OS 7.0.0](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0)** · [User guide](docs/USER_GUIDE.md) · [Installation](docs/INSTALL.md) · [Command reference](docs/COMMANDS.md) · [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
+**[Download Satchel/OS 7.0.1](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1)** · [User guide](docs/USER_GUIDE.md) · [Installation](docs/INSTALL.md) · [Command reference](docs/COMMANDS.md) · [Project Wiki](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/wiki)
 
-[7.0 release notes](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-RELEASE-NOTES.md) · [Qualification](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) · [Build source](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-BUILD-SOURCE.md) · [Previous 6.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0)
+[Original 7.0.0 release notes](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-RELEASE-NOTES.md) · [Qualification](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) · [Build source](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-BUILD-SOURCE.md) · [Previous 6.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v6.0.0)
+
+[7.0.1 maintenance notes](docs/release-7.0/7.0.1-RELEASE-NOTES.md) · [7.0.1 build and source](docs/release-7.0/7.0.1-BUILD-SOURCE.md)
 
 ## Start here
 
 [**Satchel/OS 7 Handbook**](docs/HANDBOOK.md) is the current user and technical documentation, including the correct firmware download links, practical 7.0 workflows, command reference and recovery guide. Original release records remain pinned to v7.0.0.
 
-[Offline documentation ZIP](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip) · [SHA-256 checksum](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip.sha256).
+[Offline documentation ZIP](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/Satchel-OS-7.0.1-Documentation.zip) · [SHA-256 checksum](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/Satchel-OS-7.0.1-Documentation.zip.sha256).
 
 ## What's included
 
@@ -40,14 +42,14 @@ The retro services are currently LAN-only; no public endpoint is advertised. See
 
 1. Follow the [Quick Start](docs/INSTRUCTIONS.md). Back up your files and choose the UF2 for your board: `_pico.uf2`, `_pico2.uf2` or `_pico2w.uf2`.
 2. Verify the published SHA256SUMS, hold BOOTSEL while connecting USB and copy the matching image.
-3. Use a FAT16 or FAT32 SD card for persistent data. The optional [7.0 SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-SD.zip) can be copied without overwriting personal files. Prefer the current handbook rather than the historical manuals bundled in that ZIP.
+3. Use a FAT16 or FAT32 SD card for persistent data. The optional [7.0 SD starter pack](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/Satchel-OS-7.0.1-SD.zip) can be copied without overwriting personal files. The pack includes the current handbook and historical records.
 4. Try `help`, `dashboard`, `edit -f /NOTES.TXT` or `startx`. First-time Pico 2 W owners may require [Wi-Fi provisioning](docs/WIFI.md).
 
-Pico 2 W passed physical qualification, cold boot, file integrity and network testing. Pico and Pico 2 passed build and size checks only. All five firmware/quality CI jobs passed, plus the local regression suite and additional parser stress tests. See the [qualification record](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) for the scope and limitations.
+The original v7.0.0 and SD-correction candidate passed Pico 2 W physical qualification; see the 7.0.1 qualification notes for the exact release rebuild scope. Pico and Pico 2 passed build and size checks only. The original v7.0.0 CI passed all five firmware/quality jobs. The 7.0.1 rebuild has separate qualification evidence. See the [qualification record](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/v7.0.0/docs/release-7.0/FINAL-QUALIFICATION.md) for the scope and limitations.
 
 ## Source and maintenance
 
-The [v7.0.0 tag](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/v7.0.0) is the matching released source; firmware downloads and corresponding source/toolchain archives are on the [release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0). The [7.0 branch](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/develop/satchel-7.0) is the maintenance line for this release. Earlier versions are retained. The main landing page links here; the published v7.0.0 tag is the exact release source.
+The original [v7.0.0 tag](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/v7.0.0) is preserved as the matching original release source. The 7.0.1 firmware, source, and corresponding-source archives will be maintained separately at the [7.0.1 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1). The [7.0 branch](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/develop/satchel-7.0) is the maintenance line for this release. Earlier versions are retained. The main landing page links here; the published v7.0.0 tag remains the exact original release source.
 
 For development and contributor guidance see the [technical reference](docs/TECHNICAL_REFERENCE.md) and [contributor guide](docs/CONTRIBUTING.md).
 

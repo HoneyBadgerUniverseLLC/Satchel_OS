@@ -1,12 +1,12 @@
 # Satchel/OS 7 Handbook
 
-**Version 7.0.0 • Clockwork PicoCalc • Released December 27, 2026**
+**Version 7.0.1 • Clockwork PicoCalc • Maintenance release**
 
 Satchel/OS is a small, complete working environment for the PicoCalc: RASH,
 the Burrows Micro desktop, local files and applications, programming,
 personal organization and optional connectivity. This handbook is the
-maintained documentation for the final major release. The released firmware,
-source tag and original qualification evidence remain unchanged.
+maintained documentation for the final major release. The original v7.0.0 firmware,
+source tag and qualification evidence remain unchanged.
 
 ## Start here
 
@@ -27,9 +27,9 @@ source tag and original qualification evidence remain unchanged.
 
 | Raspberry Pi board inside PicoCalc | Firmware | Wi-Fi | 7.0 qualification |
 | --- | --- | --- | --- |
-| Pico (RP2040) | `SatchelOS_v7.0.0_pico.uf2` | No | Build, size and UF2 checks |
-| Pico 2 (RP2350) | `SatchelOS_v7.0.0_pico2.uf2` | No | Build, size and UF2 checks |
-| Pico 2 W (RP2350 + CYW43) | `SatchelOS_v7.0.0_pico2w.uf2` | Yes | Physical PicoCalc qualification plus build checks |
+| Pico (RP2040) | `SatchelOS_v7.0.1_pico.uf2` | No | Build, size and UF2 checks |
+| Pico 2 (RP2350) | `SatchelOS_v7.0.1_pico2.uf2` | No | Build, size and UF2 checks |
+| Pico 2 W (RP2350 + CYW43) | `SatchelOS_v7.0.1_pico2w.uf2` | Yes | Physical PicoCalc qualification plus build checks |
 
 Pico W is not a supported release target. RP2350 includes MP3 and silent SMJ
 video playback; Wi-Fi, the Navigator, online Depot, wireless HB Link and
@@ -46,11 +46,11 @@ USB cable also provides a serial console.
 
 ## Downloads and maintenance
 
-[Offline documentation ZIP](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip) · [SHA-256 checksum](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip.sha256)
+[Offline documentation ZIP](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/Satchel-OS-7.0.1-Documentation.zip) · [SHA-256 checksum](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/Satchel-OS-7.0.1-Documentation.zip.sha256)
 
 - [Pocket quick card](QUICK-CARD.TXT) — short plain-text reference for the device. Read the longer Markdown manuals on a computer; the built-in reader is intentionally limited.
 
-- [Official 7.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0) — three matching UF2s, SHA256SUMS, SD starter pack and corresponding source archives.
+- [Official 7.0.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1) — three matching UF2s, SHA256SUMS, SD starter pack and corresponding source archives.
 - [7.0 maintenance branch](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/tree/develop/satchel-7.0) — current manuals and bug fixes only.
 - [Original final qualification](release-7.0/FINAL-QUALIFICATION.md) — immutable release-time scope and results.
 - [Security policy](../SECURITY.md) — trusted code and transport boundaries.

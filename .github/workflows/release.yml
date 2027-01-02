@@ -24,6 +24,8 @@ on:
       - '!v7.0.0-beta.*'
       # The final 7.0 release also retains the qualified CI UF2s.
       - '!v7.0.0'
+      # 7.0.1 is manually packaged to preserve its qualified version-stamped UF2s.
+      - '!v7.0.1'
 
 jobs:
   release:

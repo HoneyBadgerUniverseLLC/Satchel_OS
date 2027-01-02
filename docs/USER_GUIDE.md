@@ -56,7 +56,7 @@ the firmware and card are ready.
 
 ## 1. Install Satchel/OS
 
-If Satchel/OS 7.0.0 is already installed, skip to section 2.
+If Satchel/OS 7.0.1 is already installed, skip to section 2.
 
 You need the PicoCalc with a supported Raspberry Pi board, a data-capable
 USB cable, and a computer to copy the firmware. An SD card is needed for
@@ -65,16 +65,16 @@ before downloading anything.
 
 | Board inside the PicoCalc | Released firmware file | Wi-Fi |
 | --- | --- | --- |
-| Raspberry Pi Pico (RP2040) | `SatchelOS_v7.0.0_pico.uf2` | No |
-| Raspberry Pi Pico 2 (RP2350) | `SatchelOS_v7.0.0_pico2.uf2` | No |
-| Raspberry Pi Pico 2 W (RP2350) | `SatchelOS_v7.0.0_pico2w.uf2` | Yes |
+| Raspberry Pi Pico (RP2040) | `SatchelOS_v7.0.1_pico.uf2` | No |
+| Raspberry Pi Pico 2 (RP2350) | `SatchelOS_v7.0.1_pico2.uf2` | No |
+| Raspberry Pi Pico 2 W (RP2350) | `SatchelOS_v7.0.1_pico2w.uf2` | Yes |
 
 The original Pico W is not one of these three targets. Do not choose a
 file merely because its name looks similar.
 
 1. Save any work in RAM, back up the card to your computer, and keep a copy
    of the firmware you are replacing. Flashing changes the board's firmware.
-2. Open the [7.0.0 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0).
+2. Open the [7.0.1 release page](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1).
    Download the one UF2 file that matches your board, plus `SHA256SUMS`.
    Compare the SHA-256 of the downloaded file with its named entry in the
    manifest before copying it. On macOS, use `shasum -a 256 FILENAME.uf2`;
@@ -87,12 +87,11 @@ file merely because its name looks similar.
    board restarts automatically. Do not erase the entire flash.
 5. Prepare an SD card with a single FAT16 or FAT32 filesystem.
    **Formatting erases files**, so back it up first. exFAT is not supported.
-   The optional `Satchel-OS-7.0.0-SD.zip` contains starter files; its original bundled
-    manuals are historical. Extract the pack
+   The optional `Satchel-OS-7.0.1-SD.zip` contains starter files and current documentation. Extract the pack
    separately on your computer and copy only the files you want, without
    replacing your own files. Safely eject the card from the computer.
 6. With power off, insert the card and start the PicoCalc. At the shell,
-   type `version` and press Enter. It should identify version 7.0.0.
+   type `version` and press Enter. It should identify version 7.0.1.
    Enter `mount` and then `ls` to check storage. The card may already have
    mounted automatically.
 

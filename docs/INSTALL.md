@@ -18,7 +18,7 @@ exact 7.0 release), but required for filesystem commands and persistent app data
 Pico 2 W has physical qualification; the other two targets have build/size/UF2
 checks only. Pico W is not supported.
 
-Download the matching UF2 and SHA256SUMS from the [7.0.0 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0). For exact published filenames and hash commands, use [Quick Start](INSTRUCTIONS.md).
+Download the matching UF2 and SHA256SUMS from the [7.0.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1). For exact published filenames and hash commands, use [Quick Start](INSTRUCTIONS.md).
 
 ## Build prerequisites
 
@@ -119,7 +119,7 @@ ls
 dashboard
 ```
 
-`version` should report 7.0.0, the firmware build date and project URL. If no SD card is
+`version` should report 7.0.1, the firmware build date and project URL. If no SD card is
 present, storage-backed features remain unavailable, but the shell and
 built-in tools can still be used.
 

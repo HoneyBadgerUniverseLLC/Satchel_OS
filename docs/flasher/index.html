@@ -132,7 +132,7 @@
     </svg>
     <div>
       <h1>Satchel/OS Installer</h1>
-      <p class="sub">Prepare the released 7.0.0 firmware and optional SD starter pack.</p>
+      <p class="sub">Prepare the released 7.0.1 firmware and optional SD starter pack.</p>
     </div>
   </header>
 
@@ -165,7 +165,7 @@
     <h2 id="s2"><span class="num">2</span>Pick the firmware</h2>
     <p class="help">
       Download a UF2 from
-      <a id="releaseLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0" rel="noopener">GitHub Releases</a>,
+      <a id="releaseLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1" rel="noopener">GitHub Releases</a>,
       then drop the matching _pico.uf2, _pico2.uf2 or _pico2w.uf2 file here. The file is inspected locally and never uploaded.
     </p>
     <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="dropHelp">
@@ -183,7 +183,7 @@
     <p class="status" id="fileStatus" role="status">Waiting for a firmware file.</p>
     <details>
       <summary>Verify against a published checksum before flashing</summary>
-      <p>Paste the digest for your exact UF2 from the release's <a href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/SHA256SUMS"><code>SHA256SUMS</code></a>. Do not flash if it differs. This comparison is manual; the copy button does not enforce it.</p>
+      <p>Paste the digest for your exact UF2 from the release's <a href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/SHA256SUMS"><code>SHA256SUMS</code></a>. Do not flash if it differs. This comparison is manual; the copy button does not enforce it.</p>
       <div class="row">
         <input type="text" id="expectSha" placeholder="64 hex characters" aria-label="Expected SHA-256" style="flex:1 1 320px">
         <button id="checkSha">Compare</button>
@@ -230,11 +230,11 @@
   <section class="card" aria-labelledby="s4">
     <h2 id="s4"><span class="num">4</span>Prepare the SD card</h2>
     <p class="help">
-      The original 7.0.0 starter pack includes themes, earlier manuals and license notices. Extract it separately and copy chosen files to a FAT16/FAT32 card without overwriting existing data. For current manuals download the separate documentation pack.
+      The 7.0.1 starter pack includes themes, current manuals and license notices. Extract it separately and copy chosen files to a FAT16/FAT32 card without overwriting existing data. For current manuals download the separate documentation pack.
     </p>
     <div class="row">
-      <a class="btn" id="packLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.0" rel="noopener">Release assets and starter pack</a>
-      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.0/Satchel-OS-7.0.0-Documentation.zip" rel="noopener">Current offline documentation</a>
+      <a class="btn" id="packLink" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1" rel="noopener">Release assets and starter pack</a>
+      <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v7.0.1/Satchel-OS-7.0.1-Documentation.zip" rel="noopener">Current offline documentation</a>
       <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/HARDWARE.md" rel="noopener">Hardware reference</a>
       <a class="btn" href="https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/USER_GUIDE.md" rel="noopener">User guide</a>
     </div>
@@ -567,8 +567,8 @@
   }
 
   const repo = "HoneyBadgerUniverseLLC/Satchel_OS";
-  $("releaseLink").href = `https://github.com/${repo}/releases/tag/v7.0.0`;
-  $("packLink").href = `https://github.com/${repo}/releases/tag/v7.0.0`;
+  $("releaseLink").href = `https://github.com/${repo}/releases/tag/v7.0.1`;
+  $("packLink").href = `https://github.com/${repo}/releases/tag/v7.0.1`;
 })();
 </script>
 </body>
