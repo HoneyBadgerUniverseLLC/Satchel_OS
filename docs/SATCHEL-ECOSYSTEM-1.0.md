@@ -85,6 +85,28 @@ Three original first-party applications have been added outside the stable firmw
 
 All three compile as BITE modules. Host behavior tests pass. Candidate packages and SHA-256 metadata are generated under the ignored `build/depot-candidates/` directory. They are explicitly not approved Depot packages; physical PicoCalc keyboard/display/audio tests remain outstanding. The approved `tools/hub/depot-approved.json` is unchanged.
 
+### Second first-party candidate batch (January 2, 2027)
+
+Four more native BITE candidates now build against the existing ABI:
+
+- **Sudoku** — beginner puzzle with row/column/box conflict checking and protected clues.
+- **Reversi** — two-player-versus-simple-computer strategy game with legal flip detection and pass handling.
+- **NoteStack** — in-memory session notes; deliberately does not write user files in this prototype.
+- **Flashcards** — computing-basics question/answer review with flip and next/previous navigation.
+
+All four compile into the 16 KiB application arena and pass BITE header/size/digest checks. Their interactive flows still need physical PicoCalc verification and dedicated behavior tests; they are not approved Depot downloads. The reproducible candidate inventory now contains 16 packages (the nine original standalone apps plus seven first-party additions), with RADIX the only exact approved artifact.
+
+### Second first-party candidate batch (January 2, 2027)
+
+Four more native BITE candidates now build against the existing ABI:
+
+- **Sudoku** — beginner puzzle with row/column/box conflict checking and protected clues.
+- **Reversi** — strategy game with legal move checking and a simple computer opponent.
+- **NoteStack** — in-memory session notes; deliberately does not write user files in this prototype.
+- **Flashcards** — computing-basics review with flip and next/previous navigation.
+
+All four compile into the 16 KiB application arena and pass BITE header/size/digest checks. Their interactive flows still need physical PicoCalc verification and dedicated behavior tests; they are not approved Depot downloads. The reproducible candidate inventory now contains 16 packages (nine original standalone apps plus seven first-party additions), with RADIX the only exact approved artifact.
+
 ### Library growth targets
 
 1. Round out the existing first-party utility and productivity collection.

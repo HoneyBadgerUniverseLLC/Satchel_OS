@@ -11,6 +11,10 @@ sh "$ROOT/standalone-apps/build-apps.sh" "$SDK" "$OUT"
 make -C "$SDK" APP=ASCII_CHART APP_SRC="$ROOT/applications/first-party/ascii-chart.c" BUILD_DIR="$OUT" APP_NAME="ASCII Chart" bite
 make -C "$SDK" APP=MORSE_TRAINER APP_SRC="$ROOT/applications/first-party/morse-trainer.c" BUILD_DIR="$OUT" APP_NAME="Morse Trainer" bite
 make -C "$SDK" APP=TYPING_TUTOR APP_SRC="$ROOT/applications/first-party/typing-tutor.c" BUILD_DIR="$OUT" APP_NAME="Typing Tutor" bite
+make -C "$SDK" APP=SUDOKU APP_SRC="$ROOT/applications/first-party/sudoku.c" BUILD_DIR="$OUT" APP_NAME="Sudoku" bite
+make -C "$SDK" APP=REVERSI APP_SRC="$ROOT/applications/first-party/reversi.c" BUILD_DIR="$OUT" APP_NAME="Reversi" bite
+make -C "$SDK" APP=NOTESTACK APP_SRC="$ROOT/applications/first-party/notestack.c" BUILD_DIR="$OUT" APP_NAME="NoteStack" bite
+make -C "$SDK" APP=FLASHCARDS APP_SRC="$ROOT/applications/first-party/flashcards.c" BUILD_DIR="$OUT" APP_NAME="Flashcards" APP_CFLAGS="-fno-jump-tables" bite
 python3 - "$ROOT" "$OUT" <<'PY'
 import hashlib, json, pathlib, sys
 root, out = map(pathlib.Path, sys.argv[1:])
@@ -30,8 +34,12 @@ apps = [
     ("ASCII_CHART", "Reference / Developer Tools", ["display", "keyboard"]),
     ("MORSE_TRAINER", "Education / Audio", ["display", "keyboard", "audio", "timer"]),
     ("TYPING_TUTOR", "Education / Accessibility", ["display", "keyboard"]),
+    ("SUDOKU", "Games / Logic Puzzles", ["display", "keyboard"]),
+    ("REVERSI", "Games / Strategy", ["display", "keyboard"]),
+    ("NOTESTACK", "Productivity / Notes", ["display", "keyboard"]),
+    ("FLASHCARDS", "Education / Study", ["display", "keyboard"]),
 ]
-display_names = {"RADIX":"RADIX", "UNITDESK":"UnitDesk", "DATEDESK":"DateDesk", "RESISTOR":"Resistor Desk", "FOCUS":"Focus", "COURIER":"Courier", "WORKSHOP":"Workshop Desk", "COMMANDR":"Commander", "ZIPDESK":"ZIP Desk", "ASCII_CHART":"ASCII Chart", "MORSE_TRAINER":"Morse Trainer", "TYPING_TUTOR":"Typing Tutor"}
+display_names = {"RADIX":"RADIX", "UNITDESK":"UnitDesk", "DATEDESK":"DateDesk", "RESISTOR":"Resistor Desk", "FOCUS":"Focus", "COURIER":"Courier", "WORKSHOP":"Workshop Desk", "COMMANDR":"Commander", "ZIPDESK":"ZIP Desk", "ASCII_CHART":"ASCII Chart", "MORSE_TRAINER":"Morse Trainer", "TYPING_TUTOR":"Typing Tutor", "SUDOKU":"Sudoku", "REVERSI":"Reversi", "NOTESTACK":"NoteStack", "FLASHCARDS":"Flashcards"}
 for app, genre, caps in apps:
     artifact = out / (app + ".bite")
     data = artifact.read_bytes()
