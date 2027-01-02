@@ -1,10 +1,14 @@
 <!-- SPDX-License-Identifier: MIT
      SPDX-FileCopyrightText: 2026 Honey Badger Universe LLC -->
-# Satchel/OS application SDK
+# Satchel/OS 7 application SDK
+
+**Current target:** Satchel/OS 7.0.x (golden release 7.0.1), public application ABI **v3**, BITE package format **v2**. The ABI version and package-format version are independent of the operating-system release number. The SDK is not an SDK for Satchel/OS 5.
+
+This SDK is maintained with the Satchel for PicoCalc project. Use the `develop/satchel-7.0` maintenance branch for the current 7.0 firmware/ABI contract; the repository default branch retains historical firmware source.
 
 The first-party SDK files identified by MIT SPDX headers, including the public ABI header at `picocalc/src/mapp.h`, are offered under the MIT terms in `tools/sdk/LICENSE`. Satchel/OS firmware and its loader implementation remain GPL-3.0-only. Third-party code retains its original license; the SDK license does not grant rights to third-party material or imply that every application is independent of the GPL.
 
-Build the included sample in seconds with an ARM GNU toolchain and Python 3:
+Build the included sample in seconds with an ARM GNU toolchain and Python 3. On macOS, install the ARM GNU embedded toolchain (for example, `brew install --cask gcc-arm-embedded`) and Python 3. On Debian/Ubuntu, install `gcc-arm-none-eabi`, `libnewlib-arm-none-eabi`, `make` and `python3`.
 
 ```sh
 make -C tools/sdk
@@ -13,7 +17,7 @@ make -C tools/sdk
 `make` builds every sample (`hello`, `plasma`, and the three ABI probes);
 `make APP=plasma` builds just one. Any `.bite` can be copied to `/apps/` on
 the FAT32 microSD card and appears in the launcher. Build your own standalone
-C app by placing `name.c` here and running `make APP=name`.
+C app by placing `name.c` here and running `make APP=name`. For an application source file elsewhere in the repository, use `APP_SRC=/absolute/path/to/app.c`, `APP_NAME="Display Name"` and `BUILD_DIR=/absolute/path/to/output`. The SDK Makefile accepts additional compiler options through `APP_CFLAGS` (for example, `APP_CFLAGS=-fno-jump-tables` for code that needs to avoid Thumb jump tables).
 
 Include `mapp.h`, define `mapp_main(const mapp_api_t *, int32_t, char **)`, and
 use only the API table for firmware services. The target is freestanding and
@@ -33,8 +37,7 @@ native installs also require explicit confirmation (`--trust` for scripts).
 The package digest verifies the file matches the index; it does not
 authenticate the publisher.
 
-The ABI is append-only. Accept a loader at or above your build's minimum and
-test for the calls you use:
+The ABI is append-only. The current header defines ABI v3; BITE format v2 is a separate file-container revision. Accept a loader at or above your build's minimum and test for the calls you use:
 
 ```c
 if (!api || api->version < MAPP_API_VERSION_MIN) return -1;
@@ -51,7 +54,7 @@ timers, and network availability/DNS/HTTP GET where the board supports Wi-Fi.
 `blit` with a transparent index, `palette`, `invalidate`, `present`), and
 non-blocking `audio_tone`/`audio_stop`.
 
-**v3** adds a 4-voice mixer: `audio_note(wave, freq, duration_ms, volume,
+**ABI v3** adds a 4-voice mixer: `audio_note(wave, freq, duration_ms, volume,
 attack_ms, release_ms, voice)` with `MAPP_WAVE_SQUARE/TRIANGLE/NOISE` and
 `audio_voice_stop(voice)`. Test `MAPP_CAP_AUDIO_MIXER` before using it.
 
@@ -132,3 +135,15 @@ REM @app-name: My BASIC app
 ```
 
 BITE (Badger Instruction Transfer Executable) is the preferred suffix. The binary magic remains MAPP. Use `make APP=hello mapp` for a legacy filename.
+
+## Version and compatibility summary
+
+| Item | Current value | Meaning |
+|---|---:|---|
+| Satchel/OS | 7.0.1 | Current golden firmware release |
+| Application ABI | 3 | Runtime API table version (`MAPP_API_VERSION`) |
+| BITE container | 2 | 128-byte package header (`MAPP_FORMAT_VERSION`) |
+| Minimum application arena | 16 KiB | Native BITE image plus BSS budget |
+| Target | Cortex-M0+ Thumb | PicoCalc RP2040/RP2350 class hardware |
+
+Do not confuse the historical root `VERSION` value on the repository default branch with the 7.0 maintenance branch. The default branch intentionally retains older firmware source; the release tag and `develop/satchel-7.0` branch carry the 7.0 product.
