@@ -19,7 +19,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/SatchelStore_SatchelStor
 cp "$BIN" "$APP/Contents/MacOS/SatchelStore"
 cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 cp -R "$RESOURCE"/. "$APP/Contents/Resources/SatchelStore_SatchelStore.bundle/"
-codesign --force --sign - --timestamp=none "$APP"
+IDENTITY=${SATCHEL_CODESIGN_IDENTITY:--}
+if [ "$IDENTITY" = "-" ]; then
+  codesign --force --sign - --timestamp=none "$APP"
+else
+  codesign --force --sign "$IDENTITY" --options runtime --timestamp "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 ARCHS=$(lipo -archs "$APP/Contents/MacOS/SatchelStore")
 echo "$ARCHS" | grep -qw arm64
@@ -28,4 +33,8 @@ echo "$ARCHS" | grep -qw x86_64
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Satchel-Store-macOS-universal.zip"
 shasum -a 256 "$OUT/Satchel-Store-macOS-universal.zip" > "$OUT/Satchel-Store-macOS-universal.zip.sha256"
 echo "Universal development build ready: $OUT/Satchel-Store-macOS-universal.zip"
-echo "This is ad-hoc signed; it is not Developer ID signed or notarized."
+if [ "$IDENTITY" = "-" ]; then
+  echo "This is ad-hoc signed; it is not Developer ID signed or notarized."
+else
+  echo "Signed with Developer ID identity: $IDENTITY. Notarization is still required before public distribution."
+fi

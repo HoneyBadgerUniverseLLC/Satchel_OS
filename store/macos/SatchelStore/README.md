@@ -25,9 +25,11 @@ xcrun swift test
 ./build-app.sh
 open ".build/Satchel Store.app"
 ./build-universal.sh
+SATCHEL_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./build-universal.sh
+SATCHEL_NOTARY_PROFILE="SatchelNotary" ./notarize.sh
 ```
 
-Open `Package.swift` directly in Xcode to edit and debug the SwiftUI application. `build-app.sh` assembles an Apple Silicon local `.app` bundle. `build-universal.sh` builds and packages an arm64 + x86_64 universal `.app` ZIP and SHA-256 file. Both are ad-hoc signed for development only; neither is Developer ID signed or notarized, so the ZIP is a test build, not a public end-user release.
+Open `Package.swift` directly in Xcode to edit and debug the SwiftUI application. `build-app.sh` assembles an Apple Silicon local `.app` bundle. `build-universal.sh` builds and packages an arm64 + x86_64 universal `.app` ZIP and SHA-256 file. With no `SATCHEL_CODESIGN_IDENTITY`, the universal ZIP is ad-hoc signed and suitable only for testing. Set it to a Developer ID Application identity to sign with hardened runtime and a secure timestamp. After configuring an `xcrun notarytool` Keychain profile, `notarize.sh` submits, waits for Apple's result, staples the ticket, verifies Gatekeeper acceptance, and regenerates the ZIP and SHA-256. Do not distribute until notarization and Gatekeeper assessment succeed.
 
 ## Next milestones
 
