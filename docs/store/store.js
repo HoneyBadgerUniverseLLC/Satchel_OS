@@ -51,5 +51,14 @@
   $('refresh').addEventListener('click',loadCatalog);
   $('close-dialog').addEventListener('click',()=>$('details').close());
   $('details').addEventListener('click',e=>{if(e.target===$('details'))$('details').close();});
+  async function loadUpcoming() {
+    try {
+      const response = await fetch('upcoming.json', {cache:'no-store'});
+      if (!response.ok) throw new Error('queue unavailable');
+      const data = await response.json();
+      $('upcoming-grid').innerHTML = data.applications.map(app => `<article class="upcoming-card"><div class="upcoming-top"><span>${esc(app.category)}</span><span class="candidate-status">${esc(app.status)}</span></div><h3>${esc(app.name)}</h3><p>${esc(app.description)}</p></article>`).join('');
+    } catch (_) { $('upcoming-grid').innerHTML = '<p class="muted">The development queue is temporarily unavailable.</p>'; }
+  }
   loadCatalog();
+  loadUpcoming();
 })();

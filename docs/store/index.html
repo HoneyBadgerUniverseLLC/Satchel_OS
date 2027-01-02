@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="Satchel Store home"><span class="brand-mark">S</span><span>Satchel <b>Store</b><small>for PicoCalc</small></span></a>
-    <nav><a href="#catalog">Explore apps</a><a href="#about">About Satchel</a><a href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc">Source & SDK ↗</a></nav>
+    <nav><a href="#catalog">Explore apps</a><a href="#upcoming">Coming soon</a><a href="submit.html">Submit an app ↗</a><a href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc">Source & SDK ↗</a></nav>
   </header>
   <main>
     <section class="hero">
@@ -23,8 +23,10 @@
       <div class="tools"><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search applications…" autocomplete="off"></label><div class="filters" id="filters" aria-label="Filter by category"><button class="active" data-category="All">All apps</button><button data-category="Calculators">Calculators</button><button data-category="Productivity">Productivity</button><button data-category="Games">Games</button><button data-category="Utilities">Utilities</button></div><button id="refresh" class="refresh" title="Refresh catalog">↻ <span>Refresh</span></button></div>
       <div id="grid" class="grid" aria-live="polite"><div class="loading-card">Connecting to Satchel Depot…</div></div>
       <p id="empty" class="empty" hidden>No applications match that search. Try another term or category.</p>
+      <div class="developer-cta"><div><b>Made something for Satchel?</b><span>We welcome community-built applications, games and tools.</span></div><a href="submit.html">Developer submissions guide →</a></div>
     </section>
-    <section class="about" id="about"><div><p class="eyebrow">OPEN BY DESIGN</p><h2>Built for the<br>little computer<br>that could.</h2></div><div class="about-copy"><p>Satchel is a local-first, open-source platform for the PicoCalc. The operating system, application interface, SDK and package tools are developed together so independent authors can build and share useful software.</p><div class="principles"><span>Open formats</span><span>Verified packages</span><span>Offline friendly</span><span>No telemetry</span></div><a href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc">Explore the complete project on GitHub ↗</a></div></section>
+    <section class="upcoming" id="upcoming"><div class="section-head"><div><p class="eyebrow">ON THE WORKBENCH</p><h2>More apps in the works.</h2><p class="muted">These have source or build candidates, but are not yet approved for download.</p></div><span class="catalog-meta">Qualification queue</span></div><div id="upcoming-grid" class="upcoming-grid"><p class="muted">Loading development queue…</p></div></section>
+    <section class="about" id="about"><div><p class="eyebrow">OPEN BY DESIGN</p><h2>Built for the<br>little computer<br>that could.</h2></div><div class="about-copy"><p>Satchel is a local-first, open-source platform for the PicoCalc. The operating system, application interface, SDK and package tools are developed together so independent authors can build and share useful software.</p><div class="principles"><span>Open formats</span><span>Verified packages</span><span>Offline friendly</span><span>No telemetry</span></div><a href="submit.html">Build and submit your own application ↗</a><br><br><a href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc">Explore the complete project on GitHub ↗</a></div></section>
   </main>
   <footer><a class="brand footer-brand" href="./"><span class="brand-mark">S</span><span>Satchel <b>Store</b></span></a><span>Satchel/OS 7.0.1 · Honey Badger Universe LLC</span><span>Open source · Local first</span></footer>
   <dialog id="details"><button class="close" id="close-dialog" aria-label="Close">×</button><div id="detail-content"></div></dialog>

@@ -1,0 +1,14 @@
+{
+  "id": "replace-with-lowercase-app-id",
+  "name": "My Satchel App",
+  "version": "0.1.0",
+  "description": "A concise description of what this application does.",
+  "genre": "Utilities",
+  "license": "MIT",
+  "publisher": "Your name or project",
+  "supported_boards": ["Pico 2 W"],
+  "abi_version": 3,
+  "capabilities_used": ["display", "keyboard"],
+  "network_access": false,
+  "writes_user_data": false
+}
