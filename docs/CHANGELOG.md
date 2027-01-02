@@ -4,7 +4,7 @@ All notable changes to **Satchel/OS** are documented here.
 
 The format follows Keep a Changelog and Semantic Versioning.
 
-## [7.0.1] — maintenance
+## [7.0.1] - 2027-01-01
 
 - Negotiate SD SPI CRC before card initialization, retaining strict received-sector CRC checks.
 - Bound nested shell interpreter stack use and qualify the 7.0 core portability refactor.

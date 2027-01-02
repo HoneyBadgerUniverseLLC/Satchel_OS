@@ -4,6 +4,15 @@
 
 ## Current stable release
 
+Satchel/OS **7.0.1** (January 1, 2027) is the maintenance release of the final major version. It corrects SD SPI CRC negotiation and bounds nested interpreter stack use. The exact version-stamped Pico 2 W UF2 passed the emulator and physical persistence smoke qualification.
+
+- [Official 7.0.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v7.0.1)
+- [Maintenance release notes](release-7.0/7.0.1-RELEASE-NOTES.md)
+- [Qualification](release-7.0/7.0.1-QUALIFICATION.md)
+- [Build and corresponding source](release-7.0/7.0.1-BUILD-SOURCE.md)
+
+## Original 7.0.0 golden release
+
 Satchel/OS **7.0.0 was published December 27, 2026**,
 after the exact Pico 2 W candidate passed Alpha and Beta qualification.
 The owner confirmed physical dim/wake, LCD and keyboard checks, and a
