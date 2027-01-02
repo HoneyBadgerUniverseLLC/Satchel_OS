@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "Satchel Depot",
+  "packages": [
+    {
+      "name": "RADIX",
+      "version": "1.0.0",
+      "kind": "mapp",
+      "file": "RADIX.bite",
+      "url": "https://raw.githubusercontent.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/7ef589c495183fc85f9be8e3738c2035cd6f1cde/tools/hub/depot-packages/RADIX.bite",
+      "size": 884,
+      "sha256": "08cbe3caf0c821f05bb02e67f535a85a240e9b1f835db6af7da19ae9f38cc631",
+      "description": "32-bit decimal, hexadecimal and binary conversion",
+      "publisher": "Honey Badger Universe LLC",
+      "source": "https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/tree/v7.0.0/standalone-apps"
+    }
+  ]
+}

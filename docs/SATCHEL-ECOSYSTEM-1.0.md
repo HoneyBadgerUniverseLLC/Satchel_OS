@@ -12,7 +12,7 @@ The current stable foundation is Satchel/OS 7.0.1. Its firmware, tag, release as
 | Application ABI | Stable, append-only native application contract | `picocalc/src/mapp.h`, `docs/ABI.md` |
 | Satchel SDK | External build environment, examples, ABI probes and BITE packer | `tools/sdk/` |
 | Satchel Depot | Curated, versioned application catalog and verified package delivery | `tools/hub/depot-approved.json`, `docs/SATCHEL-DEPOT.md` |
-| Satchel Store | Native macOS desktop client for catalog browsing, package preparation and Depot administration | To be consolidated here after locating and auditing the existing Xcode project; no replacement prototype is to be invented |
+| Satchel Store | Native macOS SwiftUI desktop client for catalog browsing, verified downloads, BITE inspection and SDK builds | Implemented preview 0.1.0 at `store/macos/SatchelStore/`; Swift package, tests and local `.app` build |
 | Developer tools | Build, lint, inspect, validate, package and test applications | `tools/`, `standalone-apps/`, CI workflows |
 | Applications | First-party and approved third-party BITE programs | `standalone-apps/` and `tools/hub/depot-packages/` |
 | Qualification | Reproducible host, emulator and physical-device evidence | `tools/quality/`, `tools/hardware/`, `docs/qualification/` |
@@ -128,7 +128,7 @@ The macOS Store is a desktop client and maintainer workbench, not a replacement 
 - Keep credentials in macOS Keychain; never store secrets in repository files or logs.
 - Support Intel/Apple Silicon only where the actual Xcode project and CI validate it; do not claim compatibility without builds.
 
-Before adding `store/macos/`, locate and audit the existing Xcode project, preserve its design and history, identify its actual backend and tests, then migrate it into this repository using a reviewed branch. Do not create a duplicate Store application if the existing project is elsewhere.
+The original Satchel Store Xcode project was not found on the Studio, LightSide, Neptune backup or in the related GitHub repositories. The earlier claim that a runnable Xcode project already existed was unsupported. Satchel Store 0.1.0 has therefore been created as a new native SwiftUI application in `store/macos/SatchelStore/`, using the actual approved Depot manifest and the existing SDK CLI. It opens directly in Xcode via `Package.swift`. The existing PicoWare Publisher Companion remains a separate product and was not repurposed.
 
 ## SDK and developer experience requirements
 
@@ -179,6 +179,18 @@ Before adding `store/macos/`, locate and audit the existing Xcode project, prese
 - Build the next small batches from the genre slate: productivity, calculators/reference, games, education/programming, creative tools, document/data tools and hardware diagnostics.
 - Keep source, licenses, tests and evidence alongside every app.
 - Submit exact artifacts for maintainer approval; update the curated manifest only after approval.
+
+### Satchel Store 0.1.0 implementation status (January 2, 2027)
+
+- Native SwiftUI macOS application, minimum deployment target macOS 13.
+- Three-column catalog browser with category selection, search and application details.
+- Bundled offline catalog plus HTTPS refresh from the Satchel ecosystem development branch.
+- HTTPS package downloads, exact size and SHA-256 verification, BITE v1/v2 structural validation and 16 KiB arena check.
+- Verified packages saved under `~/Downloads/Satchel Depot/`; conflicting files are never overwritten.
+- Developer Tools panel can select the repository checkout and a C source file, then invoke the existing `tools/satchel build` workflow.
+- No PicoCalc SD writes, installation, package submission, catalog approval, signing or publishing in this preview.
+- Four Swift unit tests pass. Local release `.app` bundle builds, passes ad-hoc signature verification and launches on the Mac Studio. RADIX 1.0.0 live download was independently checked: 884 bytes and exact approved SHA-256.
+- Distribution signing/notarization, universal Intel/Apple Silicon builds, more catalog entries, project creation and any device-install workflow remain future milestones.
 
 ## Guardrails and release boundaries
 

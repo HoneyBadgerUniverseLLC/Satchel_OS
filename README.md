@@ -38,6 +38,8 @@ Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer fo
 
 See the [Satchel Ecosystem 1.0 plan](docs/SATCHEL-ECOSYSTEM-1.0.md) for the architecture, SDK and Store requirements, application-library roadmap, contribution rules and qualification gates. The goal is a broad collection of useful and entertaining PicoCalc applications across productivity, education, programming, science, engineering, creativity, documents, utilities, puzzles, arcade and strategy games.
 
+The new native macOS [Satchel Store preview](store/macos/SatchelStore/README.md) browses the approved Depot catalog, verifies downloads and provides an SDK build panel. Open `store/macos/SatchelStore/Package.swift` in Xcode to work on it.
+
 ## Satchel Depot
 
 Depot is the curated BITE application repository. The on-device browser verifies package digests and compatibility before installation; upgrades and removal are explicit. The human-facing entry points are Telnet, Gopher and authenticated FTPS submission. Verified HTTPS is the on-device delivery mechanism, not a web storefront.
