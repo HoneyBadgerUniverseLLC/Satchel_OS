@@ -74,7 +74,7 @@ def repository_entries(root: Path) -> tuple[dict[str, bytes], set[str]]:
     entries = {}
     paths = set()
     excluded = {".git", "build", ".venv", "__pycache__", "pico-sdk"}
-    for directory in ("docs", "licenses", "standalone-apps", "picocalc", "tools", ".github"):
+    for directory in ("docs", "licenses", "standalone-apps", "picocalc", "tools", "store", ".github"):
         base = root / directory
         for p in base.rglob("*"):
             rel = p.relative_to(root)
