@@ -137,6 +137,8 @@ Before adding `store/macos/`, locate and audit the existing Xcode project, prese
 - `satchel new`, `satchel build`, `satchel test`, `satchel inspect`, `satchel package` and `satchel validate` command workflow (CLI names provisional).
 - Examples covering text UI, file I/O, graphics, audio, input, cooperative yield and optional network capabilities.
 - ABI probe apps and compatibility matrix generated from the actual header/loader contract.
+- The current BITE packer emits a zero required-capabilities mask by design; apps must check optional API pointers and runtime capability bits before use. Candidate metadata records capabilities used, not loader-enforced requirements.
+- Repository helper `tools/satchel` provides `new`, `build`, `inspect`, `validate` and `test` commands without flashing firmware or publishing packages.
 - Reproducible BITE package metadata and deterministic builds where toolchain permits.
 - Host simulation/mocks for most application logic; physical testing remains mandatory for release approval.
 - No unsupported API promises, sandbox claims or automatic firmware modification.

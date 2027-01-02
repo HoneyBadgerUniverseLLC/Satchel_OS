@@ -47,7 +47,8 @@ for app, genre, caps in apps:
                   "abi_version": 3, "target_arch": "Cortex-M0+ Thumb",
                   "supported_boards": ["Pico", "Pico 2", "Pico 2 W"],
                   "source": "applications/first-party/" if app in ("ASCII_CHART", "MORSE_TRAINER", "TYPING_TUTOR") else "standalone-apps/",
-                  "license": "GPL-3.0-only", "required_capabilities": caps,
+                  "license": "GPL-3.0-only", "capabilities_used": caps,
+                  "optional_capabilities": ["audio"] if app == "MORSE_TRAINER" else [],
                   "status": "approved exact artifact" if exact_approved else "candidate; physical qualification pending",
                   "depot_approved": exact_approved,
                   "physical_qualification": "passed; exact bytes match approved Depot artifact" if exact_approved else "pending"})

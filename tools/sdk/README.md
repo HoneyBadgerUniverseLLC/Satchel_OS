@@ -59,6 +59,26 @@ attack_ms, release_ms, voice)` with `MAPP_WAVE_SQUARE/TRIANGLE/NOISE` and
 beeps on v2 loaders. `gfxbench` on the device reports the real panel
 throughput.
 
+## Satchel command-line helper
+
+The repository-level `tools/satchel` helper provides a small developer workflow:
+
+```sh
+./tools/satchel new MyApp applications/community/MyApp
+./tools/satchel build MyApp applications/community/MyApp/main.c
+./tools/satchel inspect build/apps/MYAPP.bite
+./tools/satchel validate build/depot-candidates/candidate-index.json
+./tools/satchel test
+```
+
+`new` creates a non-overwriting starter project. `build` invokes this SDK and
+prints the package metadata. `inspect` validates the BITE header, file length,
+entry point and 16 KiB arena budget. `validate` verifies a candidate index and
+its package bytes; it requires `not_for_device_install: true` and never
+publishes or approves packages. `test` runs the host application and Hub
+suites. Use `/usr/bin/clang` on macOS when the active compiler has sanitizer
+runtime issues. The helper does not flash hardware or modify firmware.
+
 ## ABI qualification apps
 
 The SDK also builds the applications the ABI contract requires:
