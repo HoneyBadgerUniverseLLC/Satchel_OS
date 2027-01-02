@@ -29,7 +29,7 @@ memory-management unit, so there is no process isolation:
   The home-screen launcher can execute native modules. `mpkg install` and
   Depot verify and store a module without running it; subsequent launch is
   a separate action. Only install and run applications from sources you trust. See
-  [`docs/ABI.md`](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/ABI.md) §13.
+  [`docs/ABI.md`](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/ABI.md) §13.
 - **BASIC, Tiny C, and Forth are interpreted**, not native. Their parsers
   bound token, line, stack, and program sizes, but they are not security
   boundaries: a misbehaving program can still exhaust the shared memory it
@@ -66,12 +66,12 @@ a certificate-validation bypass.
   exact digests; no signing or sandbox. FTPS submissions are authenticated,
   TLS-protected and quarantined, never auto-extracted, executed or published.
   The current retro services are private LAN only; no public deployment
-  should bypass that restriction. See [Depot policy](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/develop/satchel-7.0/docs/SATCHEL-DEPOT.md).
+  should bypass that restriction. See [Depot policy](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/SATCHEL-DEPOT.md).
 
 ## Reporting a Vulnerability
 
 Please use
-[GitHub private vulnerability reporting](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/security/advisories/new)
+[GitHub private vulnerability reporting](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/security/advisories/new)
 instead of opening a public issue. Include:
 
 - a clear description of the issue

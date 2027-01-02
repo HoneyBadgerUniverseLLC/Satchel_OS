@@ -8,7 +8,7 @@ assignees: ''
 
 ## Description
 
-A clear description of the bug. For vulnerabilities, use [private reporting](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/security/advisories/new) instead of posting publicly.
+A clear description of the bug. For vulnerabilities, use [private reporting](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/security/advisories/new) instead of posting publicly.
 
 ## Hardware
 

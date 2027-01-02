@@ -8,7 +8,7 @@
 [![Quality](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/actions/workflows/quality.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/actions/workflows/quality.yml) [![Build](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/actions/workflows/build.yml/badge.svg?branch=develop%2Fsatchel-7.0)](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/actions/workflows/build.yml) [![Release](https://img.shields.io/github/v/release/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc)](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/releases) [![License](https://img.shields.io/github/license/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc)](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/v7.0.0/LICENSE)
 <!-- /hbu-portfolio-badges -->
 
-**Current golden release: 7.0.1 (January 1, 2027).** Satchel/OS 7.0 is the final planned major release; future work is maintenance and bug fixes. An independent open-source project from Honey Badger Universe LLC, not affiliated with ClockworkPi or Raspberry Pi.
+**Current golden release: 7.0.1 (January 1, 2027).** The root `VERSION` on historical `main` still reads 5.0.0 for legacy release compatibility; it is not the current product version. See [version source of truth](VERSION-README.md). Satchel/OS 7.0 is the final planned major release; future work is maintenance and bug fixes. An independent open-source project from Honey Badger Universe LLC, not affiliated with ClockworkPi or Raspberry Pi.
 
 Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer for writing, programming, organizing files and getting things done. It boots into RASH (Ratel Shell); type `startx` for the keyboard-operated Burrows Micro desktop.
 
@@ -21,6 +21,12 @@ Satchel/OS turns the Clockwork PicoCalc into a small, self-contained computer fo
 Satchel is a complete, local-first PicoCalc platform. Alongside the operating system, this repository is the home for the application ABI and SDK, BITE packaging tools, curated Satchel Depot, desktop Store, first-party applications, third-party developer guidance and qualification evidence.
 
 See the [Satchel Ecosystem 1.0 plan](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/integration/satchel-ecosystem-1.0/docs/SATCHEL-ECOSYSTEM-1.0.md) for the architecture, developer workflow, Store requirements and application-library roadmap. The planned library spans productivity, documents, calculators, education, programming, science, engineering, creativity, media, utilities, puzzles, arcade and strategy games.
+
+## Developer resources
+
+- [Satchel 7 application SDK](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/tools/sdk/README.md) — targets OS 7.0.x, ABI v3 and BITE format v2.
+- [Public Satchel Store](https://honeybadgeruniverse.com/Satchel-for-PicoCalc/) and [community app submission guide](https://honeybadgeruniverse.com/Satchel-for-PicoCalc/submit.html).
+- [Satchel ecosystem integration plan](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/integration/satchel-ecosystem-1.0/docs/SATCHEL-ECOSYSTEM-1.0.md).
 
 ## Start here
 

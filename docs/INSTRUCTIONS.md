@@ -1,63 +1,31 @@
-# Quick Start
+# Satchel/OS 7.0.1 Quick Start
 
-This page gets a Clockwork PicoCalc running Satchel/OS. Use
-[INSTALL.md](INSTALL.md) for detailed setup and troubleshooting, or
-[USER_GUIDE.md](USER_GUIDE.md) for day-to-day usage.
+This page gets a ClockworkPi PicoCalc running the current Satchel/OS golden release. Use the [7.0 Handbook](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/HANDBOOK.md) and [7.0 installation guide](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/docs/INSTALL.md) for the complete current instructions.
 
-## 1. Choose a firmware image
+## Choose the firmware
 
-Use the image that matches the Raspberry Pi board installed in the
-PicoCalc:
+Download the exact image for the board installed in your PicoCalc from the [Satchel/OS 7.0.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/releases/tag/v7.0.1):
 
-| Board | Firmware target | Stable release image |
-| --- | --- | --- |
-| Raspberry Pi Pico (RP2040) | `picocalc` | [v3.0.0 UF2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v3.0.0/PicoOS_v3.0.0_pico.uf2) |
-| Raspberry Pi Pico 2 (RP2350) | `pico2` | [v3.0.0 UF2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v3.0.0/PicoOS_v3.0.0_pico2.uf2) |
-| Raspberry Pi Pico 2 W (RP2350, Wi-Fi) | `pico2w` | [v3.0.0 UF2](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/download/v3.0.0/PicoOS_v3.0.0_pico2w.uf2) |
+| Board | MCU | Image |
+|---|---|---|
+| Raspberry Pi Pico | RP2040 | `SatchelOS_v7.0.1_pico.uf2` (see release assets) |
+| Raspberry Pi Pico 2 | RP2350 | `SatchelOS_v7.0.1_pico2.uf2` (see release assets) |
+| Raspberry Pi Pico 2 W | RP2350 + Wi-Fi | `SatchelOS_v7.0.1_pico2w.uf2` (see release assets) |
 
-Pico 2 W is hardware-approved for 3.0.0; Pico and Pico 2 are build-tested only. Verify each image against SHA256SUMS before flashing.
+Verify the image against the release `SHA256SUMS` before flashing. The Pico 2 W golden image has physical qualification evidence; Pico and Pico 2 are build/size qualified only. See the release qualification record for details.
 
-## 2. Flash the firmware
+## Flash the firmware
 
 1. Disconnect the PicoCalc from USB.
-2. Hold **BOOTSEL** while connecting the USB cable.
-3. Release **BOOTSEL** after the board's USB mass-storage drive appears.
+2. Hold **BOOTSEL** while reconnecting the USB cable.
+3. Release BOOTSEL when the USB mass-storage drive appears.
 4. Copy the matching UF2 image to that drive.
 5. Wait for the board to reboot.
 
-Use a data-capable USB cable. The Pico 2 W image enables Wi-Fi and should
-only be used with a Pico 2 W board.
+Use a data-capable USB cable. Never flash an image built for a different board. Firmware updates do not intentionally erase the microSD card; back up important files before updating.
 
-## 3. Start using the device
+## Start using Satchel
 
-At the shell prompt, try:
+At the shell prompt, try `help`, `dashboard`, `mount`, `ls` and `home`. Insert a FAT16- or FAT32-formatted microSD card before using storage-backed features.
 
-```text
-help
-dashboard
-mount
-ls
-home
-```
-
-Insert a FAT16- or FAT32-formatted microSD card before running `mount`.
-Storage-backed apps, shell history, settings, and files are unavailable
-until the card is mounted.
-
-## Build from source
-
-From the repository root, build the image for your board:
-
-```bash
-make picocalc   # Pico (RP2040)
-make pico2      # Pico 2 (RP2350)
-make pico2w     # Pico 2 W (RP2350 + Wi-Fi)
-```
-
-The first build fetches the pinned Pico SDK and its required submodules
-unless `PICO_SDK_PATH` points to an existing SDK checkout. Build outputs
-are written to `picocalc/build/`, `picocalc/build-pico2/`, and
-`picocalc/build-pico2w/`.
-
-See [INSTALL.md](INSTALL.md) for prerequisites, test commands, and build
-troubleshooting.
+For SDK application development, use the [Satchel 7 SDK guide](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/develop/satchel-7.0/tools/sdk/README.md). SDK ABI v3 and BITE format v2 are not operating-system version numbers.

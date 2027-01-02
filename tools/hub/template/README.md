@@ -7,7 +7,7 @@ the package manager can find.
 ## Build and try it
 
 ```sh
-git clone https://github.com/HoneyBadgerUniverseLLC/Satchel_OS.git PicoOS
+git clone https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc.git PicoOS
 make PICOOS=PicoOS sim     # see it run here
 make PICOOS=PicoOS         # build/myapp.bite
 ```
@@ -23,7 +23,7 @@ appears in the launcher.
 | `src/myapp.c` | The app itself - start with `mapp_main` |
 
 The ABI reference, including the graphics and audio calls this template
-uses, is [`tools/sdk/README.md`](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/blob/main/tools/sdk/README.md)
+uses, is [`tools/sdk/README.md`](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/blob/main/tools/sdk/README.md)
 in the Satchel/OS repository.
 
 ## Publish
