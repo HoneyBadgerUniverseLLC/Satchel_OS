@@ -1031,7 +1031,7 @@ void app_mpkg(const char *arg) {
 void app_mpkg(const char *arg) {
     (void)arg;
     ui_error("mpkg", "needs the Pico 2 W firmware (Wi-Fi + TLS)");
-    ui_line(UI_MUTED, "  Build/flash PicoOS_*_pico2w.uf2 to install packages.");
+    ui_line(UI_MUTED, "  Install Satchel/OS 7.0.1 Pico 2 W firmware to use Depot packages.");
 }
 
 #endif /* PICO_CYW43_SUPPORTED */

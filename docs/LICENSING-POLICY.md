@@ -1,6 +1,6 @@
-# Satchel/OS 5 onward: licensing policy
+# Satchel/OS licensing policy (introduced in 5.0)
 
-Satchel/OS 5 licensing and attribution reference.
+Licensing and attribution policy introduced with Satchel/OS 5 and still applicable to the 7.0.1 source tree, subject to each component's specific notices and historical grants.
 
 - OS core, firmware and loader implementation: GPL-3.0-only.
 - MIT is an additional permission only for the explicitly marked first-party SDK files, not a replacement of historical grants. The allowlist is tools/sdk/{abi_cap_probe.c,abi_import_probe.c,abi_layout_probe.c,app.ld,hello.c,Makefile,mapp_pack.py,plasma.c,probe_util.h,README.md} and picocalc/src/mapp.h. Historical terms are not revoked.

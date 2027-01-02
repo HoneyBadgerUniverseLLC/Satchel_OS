@@ -1,5 +1,8 @@
 # Satchel/OS 5 development roadmap
 
+
+> **Historical roadmap:** This document records Satchel/OS 5 planning. The current golden release is 7.0.1; current work follows `AGENTS.md` and the ecosystem integration plan.
+
 Satchel is a self-contained PicoCalc workstation, not a second PicoWare.
 Keep RASH, Burrows Micro, BITE and legacy MAPP compatibility, BASIC, Tiny C,
 Forth, HB PILOT, existing documents, and the cooperative runtime. Preserve

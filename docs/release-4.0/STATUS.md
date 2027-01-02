@@ -2,7 +2,7 @@
 
 ## Worktree and baseline
 
-- Repository: `HoneyBadgerUniverseLLC/Satchel_OS`
+- Repository: `HoneyBadgerUniverseLLC/Satchel-for-PicoCalc`
 - Worktree: `/Users/daddy/Developer/Satchel-4-Ultimate` (the only worktree modified)
 - Branch: `development/pico-4.0.0`
 - Starting commit: `69b48de` ("Plan Satchel/OS 4.0 Ultimate from the verified

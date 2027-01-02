@@ -2,10 +2,10 @@
 #include "console.h"
 #include "core/textutil.h"
 /*
- * main.c — Mellivora OS PicoCalc runtime
+ * main.c — Satchel/OS PicoCalc runtime
  *
  * Bootstraps all PicoCalc hardware, then enters PicoLair — a shell loop
- * that mirrors the Mellivora HB Lair command set as closely as the
+ * that provides the PicoCalc RASH shell command set as closely as the
  * RP2040 platform allows.
  *
  * Hardware driven here:

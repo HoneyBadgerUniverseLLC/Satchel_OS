@@ -1,3 +1,6 @@
+<!-- ARCHIVAL: Satchel/OS 4.0 worktree instructions. Not current guidance. -->
+> **Archived instructions:** These instructions apply only to the historical Satchel/OS 4.0 development worktree. For current Satchel work, follow the repository-root `AGENTS.md`, which targets Satchel/OS 7.0.1 and the current SDK/ABI/Depot ecosystem.
+
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Satchel/OS 4.0
 

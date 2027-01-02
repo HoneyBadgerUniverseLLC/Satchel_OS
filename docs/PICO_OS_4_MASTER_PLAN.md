@@ -1,5 +1,8 @@
 # Satchel/OS 4.0 Ultimate — master plan
 
+
+> **Historical archive:** This plan records the Pico/OS 4 development effort. It is not the current roadmap. Current product documentation is on `develop/satchel-7.0`.
+
 This plan follows the definitive 4.0 directive. It supersedes the earlier
 internal milestone labels; the running evidence log remains
 [STATUS.md](release-4.0/STATUS.md) and the qualification record is
@@ -7,7 +10,7 @@ internal milestone labels; the running evidence log remains
 
 ## Authority and scope
 
-- Repository: `HoneyBadgerUniverseLLC/Satchel_OS`
+- Repository: `HoneyBadgerUniverseLLC/Satchel-for-PicoCalc`
 - Branch: `development/pico-4.0.0`
 - Target: 4.0.0, the final major feature release
 - License: GPL-3.0-only with the existing historical grants preserved
@@ -59,7 +62,7 @@ estimates, not runtime allocations available to a decoder.
 | Pico 2 | 444,476 | 246,976 | 272,280 | Build only |
 | Pico 2 W | 1,076,028 | 334,712 | 183,376 | Flash verified, serial checks |
 
-The [3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/releases/tag/v3.2.1)
+The [3.2.1 release](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/releases/tag/v3.2.1)
 records the exact tested image. After flashing, three CMD55 timeouts left
 the card unmounted. Manual mount and a small RAM–SD–RAM text copy passed.
 One warm reboot mounted on the first attempt. Repeated keyboard diagnostics
@@ -206,7 +209,7 @@ acceptance tests. Record actual outcomes separately.
 
 ### Satchel Media — RP2350
 
-Track [issue #11](https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/issues/11).
+Track [issue #11](https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/issues/11).
 Prototype after 3.5 and integrate the same transport controls into RASH,
 the browser and Burrows Micro by 3.8. Keep the RP2040 build fully usable
 without the decoders.

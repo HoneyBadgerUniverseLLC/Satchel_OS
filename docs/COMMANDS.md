@@ -454,7 +454,7 @@ Legacy starter demos are no longer shipped; write your own Forth programs.
 | `recent` | Choose a recent document, list paths, reopen by number or clear the list |
 | `settings` / `set` | Global settings app (theme, brightness, etc.)            |
 
-### Satchel/OS 5 workstation tools
+### Workstation tools (introduced in Satchel/OS 5; retained in 7.0)
 
 | Command | Purpose |
 |---|---|

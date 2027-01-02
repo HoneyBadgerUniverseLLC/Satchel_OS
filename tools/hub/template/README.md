@@ -1,3 +1,7 @@
+# Legacy Hub app template (pre-7.0)
+
+> This template is retained for existing projects that use the earlier Hub `PICOOS` workflow. For new Satchel/OS 7.0.x applications, use [`applications/community/.template`](../../../applications/community/.template/) and the [current developer submission guide](https://honeybadgeruniverse.com/Satchel-for-PicoCalc/submit.html). The current SDK targets ABI v3 and BITE format v2.
+
 # An app for Satchel/OS on the PicoCalc
 
 This repository is a ready-to-use Satchel/OS app: it builds an installable

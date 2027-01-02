@@ -33,7 +33,7 @@ byte. Pico 2 W image ends at 0x10109400 exclusive, below the reserved range.
   portable and 24 firmware translation units.
 - Simulator, mdev and Hub checks.
 - Base commit CI quality and static analysis passed:
-  <https://github.com/HoneyBadgerUniverseLLC/Satchel_OS/actions/runs/49807153520>.
+  <https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/actions/runs/49807153520>.
 
 ## Physical Pico 2 W
 

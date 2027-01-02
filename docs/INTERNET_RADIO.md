@@ -1,4 +1,6 @@
-# Radio — Satchel/OS 5 development
+# Radio — historical Satchel/OS 5 implementation notes
+
+This document records the original feature implementation. For current firmware usage and compatibility, consult the 7.0 Handbook.
 
 On a Pico 2 W, enter `radio` at the shell. The 320×320 radio face opens
 without requiring Wi-Fi. Choose a station and press Enter or Space. If necessary,
