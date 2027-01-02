@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse and download verified applications for Satchel/OS on the PicoCalc.">
+  <meta name="theme-color" content="#17251f">
+  <title>Satchel Store — Apps for PicoCalc</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Satchel Store home"><span class="brand-mark">S</span><span>Satchel <b>Store</b><small>for PicoCalc</small></span></a>
+    <nav><a href="#catalog">Explore apps</a><a href="#about">About Satchel</a><a href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc">Source & SDK ↗</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="hero-copy"><p class="eyebrow">THE SOFTWARE HOME FOR PICOCALC</p><h1>Small computer.<br><em>Big possibilities.</em></h1><p class="lede">Discover useful tools, clever utilities and games for Satchel/OS. Browse the catalog, inspect each package and download verified applications.</p><div class="hero-actions"><a class="primary" href="#catalog">Browse applications <span>↓</span></a><a class="secondary" href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc/tree/develop/satchel-7.0/tools/sdk">Developer SDK ↗</a></div></div>
+      <div class="hero-device" aria-hidden="true"><div class="device"><div class="screen"><div class="screen-title">SATCHEL DEPOT</div><div class="screen-app"><span>▦</span><b>RADIX</b><small>Calculator</small></div><div class="screen-lines"><i></i><i></i><i></i></div><div class="screen-foot">READY · 7.0.1</div></div><div class="keyboard"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+    </section>
+    <section class="catalog" id="catalog">
+      <div class="section-head"><div><p class="eyebrow">THE DEPOT</p><h2>Find your next app.</h2><p class="muted">Every approved download is checked against its published size and SHA-256 digest.</p></div><div class="catalog-meta"><span id="catalog-status" class="status"><i></i> Loading catalog</span><span id="app-count">— applications</span></div></div>
+      <div class="tools"><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search applications…" autocomplete="off"></label><div class="filters" id="filters" aria-label="Filter by category"><button class="active" data-category="All">All apps</button><button data-category="Calculators">Calculators</button><button data-category="Productivity">Productivity</button><button data-category="Games">Games</button><button data-category="Utilities">Utilities</button></div><button id="refresh" class="refresh" title="Refresh catalog">↻ <span>Refresh</span></button></div>
+      <div id="grid" class="grid" aria-live="polite"><div class="loading-card">Connecting to Satchel Depot…</div></div>
+      <p id="empty" class="empty" hidden>No applications match that search. Try another term or category.</p>
+    </section>
+    <section class="about" id="about"><div><p class="eyebrow">OPEN BY DESIGN</p><h2>Built for the<br>little computer<br>that could.</h2></div><div class="about-copy"><p>Satchel is a local-first, open-source platform for the PicoCalc. The operating system, application interface, SDK and package tools are developed together so independent authors can build and share useful software.</p><div class="principles"><span>Open formats</span><span>Verified packages</span><span>Offline friendly</span><span>No telemetry</span></div><a href="https://github.com/HoneyBadgerUniverseLLC/Satchel-for-PicoCalc">Explore the complete project on GitHub ↗</a></div></section>
+  </main>
+  <footer><a class="brand footer-brand" href="./"><span class="brand-mark">S</span><span>Satchel <b>Store</b></span></a><span>Satchel/OS 7.0.1 · Honey Badger Universe LLC</span><span>Open source · Local first</span></footer>
+  <dialog id="details"><button class="close" id="close-dialog" aria-label="Close">×</button><div id="detail-content"></div></dialog>
+  <script src="store.js" defer></script>
+</body>
+</html>
