@@ -190,7 +190,8 @@ The original Satchel Store Xcode project was not found on the Studio, LightSide,
 - Developer Tools panel can select the repository checkout and a C source file, then invoke the existing `tools/satchel build` workflow.
 - No PicoCalc SD writes, installation, package submission, catalog approval, signing or publishing in this preview.
 - Four Swift unit tests pass. Local release `.app` bundle builds, passes ad-hoc signature verification and launches on the Mac Studio. RADIX 1.0.0 live download was independently checked: 884 bytes and exact approved SHA-256.
-- Distribution signing/notarization, universal Intel/Apple Silicon builds, more catalog entries, project creation and any device-install workflow remain future milestones.
+- Universal arm64 + x86_64 build script and macOS CI workflow are now implemented; local dual-architecture compilation is verified.
+- Developer ID signing/notarization, public end-user installer, more catalog entries, project creation and any device-install workflow remain future milestones.
 
 ## Guardrails and release boundaries
 

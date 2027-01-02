@@ -24,9 +24,10 @@ Requires Xcode 27.3 or later and macOS 13+. From this directory:
 xcrun swift test
 ./build-app.sh
 open ".build/Satchel Store.app"
+./build-universal.sh
 ```
 
-Open `Package.swift` directly in Xcode to edit and debug the SwiftUI application. `build-app.sh` assembles a local unsigned `.app` bundle for development; it is ad-hoc signed for local launch only and is not notarized or ready for distribution.
+Open `Package.swift` directly in Xcode to edit and debug the SwiftUI application. `build-app.sh` assembles an Apple Silicon local `.app` bundle. `build-universal.sh` builds and packages an arm64 + x86_64 universal `.app` ZIP and SHA-256 file. Both are ad-hoc signed for development only; neither is Developer ID signed or notarized, so the ZIP is a test build, not a public end-user release.
 
 ## Next milestones
 

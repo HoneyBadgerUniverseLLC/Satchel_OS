@@ -1,0 +1,38 @@
+name: Satchel Store macOS
+
+on:
+  pull_request:
+    paths:
+      - 'store/macos/**'
+      - '.github/workflows/satchel-store-macos.yml'
+  push:
+    branches: [main, develop/satchel-7.0]
+    paths:
+      - 'store/macos/**'
+      - '.github/workflows/satchel-store-macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Swift tests
+        working-directory: store/macos/SatchelStore
+        run: xcrun swift test
+      - name: Build universal macOS app
+        working-directory: store/macos/SatchelStore
+        run: ./build-universal.sh "$RUNNER_TEMP/satchel-store-dist"
+      - name: Verify universal architectures
+        run: lipo -archs "$RUNNER_TEMP/satchel-store-dist/Satchel Store.app/Contents/MacOS/SatchelStore" | grep -q 'arm64' && lipo -archs "$RUNNER_TEMP/satchel-store-dist/Satchel Store.app/Contents/MacOS/SatchelStore" | grep -q 'x86_64'
+      - name: Upload development build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: satchel-store-macos-universal
+          path: |
+            ${{ runner.temp }}/satchel-store-dist/Satchel-Store-macOS-universal.zip
+            ${{ runner.temp }}/satchel-store-dist/Satchel-Store-macOS-universal.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
