@@ -16,6 +16,7 @@
 #define CMD24 (0x40 | 24)  /* WRITE_SINGLE */
 #define CMD55 (0x40 | 55)  /* APP_CMD */
 #define CMD58 (0x40 | 58)  /* READ_OCR */
+#define CMD59 (0x40 | 59)  /* CRC_ON_OFF */
 #define ACMD41 (0x40 | 41) /* APP_SEND_OP_COND */
 
 /* R1 response bits */
@@ -221,6 +222,41 @@ static sd_result_t _identify_card(sd_state_t *s, bool inserted, bool *is_v2_out)
     return SD_OK;
 }
 
+/* SPI mode starts with CRC disabled. Request CRC before ACMD41/CMD1
+ * (SD Physical Layer Simplified Spec., section 7.2.2). Some legacy cards
+ * and emulators explicitly report CMD59 unsupported; keep verifying
+ * every received block CRC even on that compatibility path. */
+static sd_result_t _enable_crc(sd_state_t *s) {
+    if (_card_removed_during_init(s)) {
+        s->stage = "card removed";
+        return SD_NOCARD;
+    }
+    s->stage = "CMD59";
+    if (!_select(s)) {
+        s->stage = "CMD59 busy";
+        return SD_TIMEOUT;
+    }
+    sd_cmd_result_t res = _cmd(s, CMD59, 1);
+    _deselect(s);
+    if (_card_removed_during_init(s)) {
+        s->stage = "card removed";
+        return SD_NOCARD;
+    }
+    if (!res.sent) {
+        s->stage = "CMD59 busy";
+        return SD_TIMEOUT;
+    }
+    if (res.r1 == 0 || res.r1 == R1_IDLE ||
+        res.r1 == R1_ILLEGAL_CMD || res.r1 == (R1_IDLE | R1_ILLEGAL_CMD))
+        return SD_OK;
+    if (res.r1 == 0xFF) {
+        s->stage = "CMD59 no reply";
+        return SD_TIMEOUT;
+    }
+    s->stage = "CMD59 rejected";
+    return SD_ERROR;
+}
+
 static sd_result_t _wait_app_ready(sd_state_t *s, bool is_v2, uint32_t start_us, unsigned *reinits,
                                    bool *need_reinit) {
     bool legacy = false;
@@ -346,6 +382,8 @@ sd_result_t sd_core_init(sd_state_t *s, const sd_io_t *io) {
     for (;;) {
         result = _identify_card(s, inserted_hint, &is_v2);
         if (result != SD_OK) return result;
+        result = _enable_crc(s);
+        if (result != SD_OK) return result;
         bool need_reinit = false;
         result = _wait_app_ready(s, is_v2, start, &reinits, &need_reinit);
         if (result == SD_OK) break;
@@ -462,6 +500,7 @@ sd_result_t sd_core_read_block(sd_state_t *s, uint32_t lba, uint8_t *buf) {
         uint16_t received_crc = (uint16_t)((crc_hi << 8) | crc_lo);
         uint16_t computed_crc = _crc16(buf, 512);
         if (received_crc != computed_crc) {
+            s->stage = "read CRC";
             s->inited = false;
             continue;
         }

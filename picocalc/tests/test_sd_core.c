@@ -31,6 +31,10 @@ typedef struct {
     bool busy_after_cmd8;
     uint32_t busy_after_cmd8_polls;
     int read_bad_crc;
+    bool read_zero_crc_when_off;
+    bool cmd59_unsupported;
+    bool cmd59_no_reply;
+    bool cmd59_reject;
     bool read_no_token;
     int write_busy_polls;
     uint32_t busy_polls;
@@ -45,6 +49,11 @@ typedef struct {
     int acmd41_calls;
     int cmd1_calls;
     int cmd58_calls;
+    int cmd59_calls;
+    int cmd59_before_ready;
+    int command_crc_errors;
+    int write_crc_errors;
+    int zero_crc_reads;
     int cmd16_calls;
     int cmd17_calls;
     int cmd24_calls;
@@ -70,6 +79,8 @@ typedef struct {
     int write_len;
     uint32_t busy_after_write;
     bool cs_high;
+    bool crc_enabled;
+    bool ready;
 } fake_card_t;
 
 static void fake_reset(fake_card_t *c) {
@@ -80,6 +91,7 @@ static void fake_reset(fake_card_t *c) {
     c->acmd41_idle = 1;
     c->acmd41_left = 1;
     c->write_busy_polls = 2;
+    c->read_zero_crc_when_off = true;
     c->cs_high = true;
     for (int i = 0; i < FAKE_SECTORS * 512; i++) {
         c->disk[i] = (uint8_t)((i * 37u + 11u) & 0xFFu);
@@ -95,6 +107,20 @@ static uint16_t fake_crc16(const uint8_t *data, size_t len) {
         }
     }
     return crc;
+}
+
+/* Independent seven-bit polynomial implementation: check transmitted CMD
+ * CRC bytes once the fake card has enabled checking. */
+static uint8_t fake_cmd_crc(const uint8_t *data) {
+    uint8_t crc = 0;
+    for (int i = 0; i < 5; i++) {
+        for (uint8_t bit = 0x80u; bit != 0; bit >>= 1) {
+            bool feedback = ((data[i] & bit) != 0) != ((crc & 0x40u) != 0);
+            crc = (uint8_t)((crc << 1) & 0x7Fu);
+            if (feedback) crc ^= 0x09u;
+        }
+    }
+    return (uint8_t)((crc << 1) | 1u);
 }
 
 static void fake_respond(fake_card_t *c, const uint8_t *bytes, int len) {
@@ -114,9 +140,17 @@ static void fake_handle_cmd(fake_card_t *c) {
     uint32_t arg = ((uint32_t)c->cmd_buf[1] << 24) | ((uint32_t)c->cmd_buf[2] << 16) |
                    ((uint32_t)c->cmd_buf[3] << 8) | (uint32_t)c->cmd_buf[4];
 
+    if ((c->crc_enabled || index == 0 || index == 8 || index == 59) &&
+        c->cmd_buf[5] != fake_cmd_crc(c->cmd_buf)) {
+        c->command_crc_errors++;
+        fake_respond1(c, (uint8_t)(0x08u | (c->ready ? 0 : 1)));
+        return;
+    }
     switch (index) {
     case 0:
         c->cmd0_calls++;
+        c->crc_enabled = false;
+        c->ready = false;
         c->acmd41_left = c->acmd41_idle;
         fake_respond1(c, 0x01);
         break;
@@ -135,6 +169,20 @@ static void fake_handle_cmd(fake_card_t *c) {
         }
         break;
     }
+    case 59:
+        c->cmd59_calls++;
+        if (!c->ready) c->cmd59_before_ready++;
+        if (c->cmd59_no_reply) {
+            fake_respond(c, NULL, 0);
+        } else if (c->cmd59_unsupported) {
+            fake_respond1(c, (uint8_t)(0x04u | (c->ready ? 0 : 1)));
+        } else if (c->cmd59_reject || arg != 1u) {
+            fake_respond1(c, 0x09);
+        } else {
+            c->crc_enabled = true;
+            fake_respond1(c, c->ready ? 0x00 : 0x01);
+        }
+        break;
     case 55:
         c->cmd55_calls++;
         if (c->legacy) {
@@ -167,6 +215,7 @@ static void fake_handle_cmd(fake_card_t *c) {
             fake_respond1(c, 0x01);
         } else {
             c->last_cmd_r1 = 0x00;
+            c->ready = true;
             fake_respond1(c, 0x00);
         }
         break;
@@ -176,6 +225,7 @@ static void fake_handle_cmd(fake_card_t *c) {
             c->acmd41_left--;
             fake_respond1(c, 0x01);
         } else {
+            c->ready = true;
             fake_respond1(c, 0x00);
         }
         break;
@@ -205,6 +255,10 @@ static void fake_handle_cmd(fake_card_t *c) {
         buf[1] = 0xFE;
         memcpy(buf + 2, c->disk + lba * 512u, 512);
         uint16_t crc = fake_crc16(buf + 2, 512);
+        if (c->read_zero_crc_when_off && !c->crc_enabled) {
+            c->zero_crc_reads++;
+            crc = 0;
+        }
         if (c->read_bad_crc > 0) {
             c->read_bad_crc--;
             crc ^= 0xFFFFu;
@@ -291,6 +345,13 @@ static uint8_t fake_xchg(void *ctx, uint8_t out) {
         return 0xFF;
     }
     if (c->write_stage == 3) {
+        uint16_t got = (uint16_t)(((uint16_t)c->write_buf[512] << 8) |
+                                  c->write_buf[513]);
+        if (c->crc_enabled && got != fake_crc16(c->write_buf, 512)) {
+            c->write_crc_errors++;
+            c->write_stage = 0;
+            return 0x0B;
+        }
         c->write_stage = 4;
         c->busy_after_write = (uint32_t)c->write_busy_polls;
         return 0x05;
@@ -409,6 +470,10 @@ static void test_v2_init_read_write(void) {
     CHECK(state.sdhc);
     CHECK_EQ(card.cmd0_calls, 1);
     CHECK_EQ(card.cmd8_calls, 1);
+    CHECK_EQ(card.cmd59_calls, 1);
+    CHECK_EQ(card.cmd59_before_ready, 1);
+    CHECK(card.crc_enabled);
+    CHECK_EQ(card.command_crc_errors, 0);
     CHECK_EQ(card.cmd55_calls, 2);
     CHECK_EQ(card.acmd41_calls, 2);
     CHECK_EQ(card.cmd58_calls, 1);
@@ -439,6 +504,9 @@ static void test_v2_init_read_write(void) {
     memset(read, 0, sizeof read);
     CHECK_EQ(sd_core_read_block(&state, 5, read), SD_OK);
     CHECK_EQ(memcmp(read, write, 512), 0);
+    CHECK_EQ(card.command_crc_errors, 0);
+    CHECK_EQ(card.write_crc_errors, 0);
+    CHECK_EQ(card.zero_crc_reads, 0);
 }
 
 static void test_legacy_init_read(void) {
@@ -477,7 +545,78 @@ static void test_crc_retry(void) {
     CHECK_EQ(sd_core_read_block(&state, 1, read), SD_OK);
     CHECK_EQ(card.cmd17_calls, 2);
     CHECK_EQ(card.crc_errors, 1);
+    CHECK_EQ(card.cmd59_calls, 2);
+    CHECK_EQ(card.cmd59_before_ready, 2);
+    CHECK_EQ(card.zero_crc_reads, 0);
     CHECK_EQ(memcmp(read, card.disk + 512, 512), 0);
+}
+
+/* Cards observed in physical QA return zero CRC with CRC mode off.
+ * Verify the negotiated path reads correct bytes, not a bypass. */
+static void test_crc_negotiation(void) {
+    fake_card_t card;
+    fake_reset(&card);
+    sd_state_t state;
+    sd_core_reset(&state);
+    sd_io_t io = fake_io_for(&card);
+    uint8_t read[512];
+    CHECK(fake_crc16(card.disk, 512) != 0);
+    CHECK_EQ(sd_core_init(&state, &io), SD_OK);
+    CHECK_EQ(card.cmd59_calls, 1);
+    CHECK_EQ(card.cmd59_before_ready, 1);
+    CHECK_EQ(sd_core_read_block(&state, 0, read), SD_OK);
+    CHECK_EQ(memcmp(read, card.disk, 512), 0);
+    CHECK_EQ(card.zero_crc_reads, 0);
+    CHECK_EQ(card.command_crc_errors, 0);
+
+    /* Explicitly unsupported negotiation may still provide correct CRCs.
+       Preserve compatibility, without accepting zero or corrupt CRCs. */
+    fake_reset(&card);
+    card.cmd59_unsupported = true;
+    card.read_zero_crc_when_off = false;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_OK);
+    CHECK(!card.crc_enabled);
+    CHECK_EQ(sd_core_read_block(&state, 0, read), SD_OK);
+    CHECK_EQ(memcmp(read, card.disk, 512), 0);
+    CHECK_EQ(card.cmd59_calls, 1);
+
+    fake_reset(&card);
+    card.cmd59_unsupported = true;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_OK);
+    CHECK_EQ(sd_core_read_block(&state, 0, read), SD_TIMEOUT);
+    CHECK_EQ(card.zero_crc_reads, 3);
+    CHECK_EQ(card.cmd59_calls, 3);
+    CHECK_STR_EQ(sd_core_stage(&state), "read CRC");
+    CHECK(!state.inited);
+    CHECK_EQ(card.write_blocks, 0);
+
+    /* Negotiation transport failures and non-illegal rejections fail
+       before APP_CMD and cannot initiate any block I/O. */
+    fake_reset(&card);
+    card.cmd59_no_reply = true;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_TIMEOUT);
+    CHECK_STR_EQ(sd_core_stage(&state), "CMD59 no reply");
+    CHECK_EQ(card.acmd41_calls, 0);
+    CHECK_EQ(card.cmd17_calls, 0);
+    CHECK_EQ(card.cmd24_calls, 0);
+    CHECK(!state.inited);
+
+    fake_reset(&card);
+    card.cmd59_reject = true;
+    sd_core_reset(&state);
+    io = fake_io_for(&card);
+    CHECK_EQ(sd_core_init(&state, &io), SD_ERROR);
+    CHECK_STR_EQ(sd_core_stage(&state), "CMD59 rejected");
+    CHECK_EQ(card.acmd41_calls, 0);
+    CHECK_EQ(card.cmd17_calls, 0);
+    CHECK_EQ(card.cmd24_calls, 0);
+    CHECK(!state.inited);
 }
 
 /*
@@ -713,6 +852,7 @@ void test_sd_core(void) {
     test_v2_init_read_write();
     test_legacy_init_read();
     test_crc_retry();
+    test_crc_negotiation();
     test_cmd55_no_reply_boot_attempts();
     test_cmd55_transient_recovery();
     test_cmd55_rejected_boot();
